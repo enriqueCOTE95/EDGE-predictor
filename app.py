@@ -1,7 +1,93 @@
 
 import streamlit as st
 
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+
+def format_football_games(games):
+    rows = []
+
+    for game in games:
+        fixture = game.get("fixture", {})
+        teams = game.get("teams", {})
+        goals = game.get("goals", {})
+        league = game.get("league", {})
+
+        match_date = fixture.get("date", "")
+
+        try:
+            local_date = datetime.fromisoformat(
+                match_date
+            ).astimezone(
+                ZoneInfo("America/Mexico_City")
+            )
+            match_time = local_date.strftime("%d/%m/%Y %H:%M")
+        except Exception:
+            match_time = match_date
+
+        home_score = goals.get("home")
+        away_score = goals.get("away")
+
+        score = (
+            f"{home_score} - {away_score}"
+            if home_score is not None and away_score is not None
+            else "Por jugar"
+        )
+
+        rows.append({
+            "Hora México": match_time,
+            "Competición": league.get("name"),
+            "Local": teams.get("home", {}).get("name"),
+            "Visitante": teams.get("away", {}).get("name"),
+            "Marcador": score,
+            "Estado": fixture.get("status", {}).get("long")
+        })
+
+    return rows
+
+
+def format_basketball_games(games):
+    rows = []
+
+    for game in games:
+        teams = game.get("teams", {})
+        scores = game.get("scores", {})
+        league = game.get("league", {})
+
+        match_date = game.get("date", "")
+
+        try:
+            local_date = datetime.fromisoformat(
+                match_date
+            ).astimezone(
+                ZoneInfo("America/Mexico_City")
+            )
+            match_time = local_date.strftime("%d/%m/%Y %H:%M")
+        except Exception:
+            match_time = match_date
+
+        home_score = scores.get("home", {}).get("total")
+        away_score = scores.get("away", {}).get("total")
+
+        score = (
+            f"{home_score} - {away_score}"
+            if home_score is not None and away_score is not None
+            else "Por jugar"
+        )
+
+        rows.append({
+            "Hora México": match_time,
+            "Competición": league.get("name"),
+            "Local": teams.get("home", {}).get("name"),
+            "Visitante": teams.get("away", {}).get("name"),
+            "Marcador": score,
+            "Estado": game.get("status", {}).get("long")
+        })
+
+    return rows
+
+
 from api_client import get_football_fixtures
 from api_client import get_basketball_games
 
