@@ -1,6 +1,10 @@
 
 import streamlit as st
 
+from datetime import date
+from api_client import get_football_fixtures
+from api_client import get_basketball_games
+
 from football_model import predict_football
 from basketball_model import predict_basketball
 from value_engine import evaluate_odds
@@ -193,3 +197,59 @@ st.caption(
     "EDGE · Herramienta experimental de investigación deportiva. "
     "No realiza apuestas ni garantiza resultados."
 )
+
+
+st.divider()
+
+st.header("🔌 CONEXIÓN API-SPORTS")
+
+st.caption(
+    "Consulta automática de partidos mediante API-Sports."
+)
+
+api_date = st.date_input(
+    "Selecciona la fecha de consulta",
+    value=date.today(),
+    key="api_date"
+)
+
+api_date_string = api_date.strftime("%Y-%m-%d")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    if st.button("CONSULTAR FÚTBOL"):
+        try:
+            data = get_football_fixtures(api_date_string)
+            games = data.get("response", [])
+
+            st.success(
+                f"Conexión correcta. Partidos encontrados: {len(games)}"
+            )
+
+            if games:
+                st.json(games[:5])
+            else:
+                st.info("No hay partidos disponibles para esta fecha.")
+
+        except Exception as e:
+            st.error(f"Error en fútbol: {e}")
+
+with col2:
+    if st.button("CONSULTAR BALONCESTO"):
+        try:
+            data = get_basketball_games(api_date_string)
+            games = data.get("response", [])
+
+            st.success(
+                f"Conexión correcta. Partidos encontrados: {len(games)}"
+            )
+
+            if games:
+                st.json(games[:5])
+            else:
+                st.info("No hay partidos disponibles para esta fecha.")
+
+        except Exception as e:
+            st.error(f"Error en baloncesto: {e}")
+
