@@ -1,9 +1,17 @@
 
 import streamlit as st
-
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
+from api_client import get_football_fixtures, get_basketball_games
+from football_model import predict_football
+from basketball_model import predict_basketball
+from value_engine import evaluate_odds
+
+
+# ==========================================
+# FUNCIONES PARA FORMATEAR LOS PARTIDOS
+# ==========================================
 
 def format_football_games(games):
     rows = []
@@ -88,12 +96,9 @@ def format_basketball_games(games):
     return rows
 
 
-from api_client import get_football_fixtures
-from api_client import get_basketball_games
-
-from football_model import predict_football
-from basketball_model import predict_basketball
-from value_engine import evaluate_odds
+# ==========================================
+# CONFIGURACIÓN DE EDGE
+# ==========================================
 
 st.set_page_config(
     page_title="EDGE | Predictor deportivo",
@@ -122,18 +127,24 @@ st.title("📊 EDGE")
 st.caption("PLATAFORMA DE ANÁLISIS Y PREDICCIÓN DEPORTIVA")
 
 st.sidebar.title("EDGE")
+
 sport = st.sidebar.radio(
     "Selecciona el deporte",
     ["Fútbol", "Baloncesto"]
 )
 
 st.sidebar.markdown("---")
-st.sidebar.caption("Versión experimental 1.0")
+st.sidebar.caption("Versión experimental 1.1")
 
-st.warning(
-    "Prototipo inicial: utiliza estadísticas verificadas. "
-    "Todavía no hay conexión automática a partidos ni cuotas reales."
+st.info(
+    "Conexión API-Sports activa. "
+    "Los motores predictivos están en fase de desarrollo."
 )
+
+
+# ==========================================
+# MOTOR DE FÚTBOL
+# ==========================================
 
 if sport == "Fútbol":
 
@@ -143,10 +154,12 @@ if sport == "Fútbol":
 
     with col1:
         home = st.text_input("Equipo local", "Equipo local")
+
         hs = st.number_input(
             "Goles a favor por partido",
             0.0, 6.0, 1.6, 0.1
         )
+
         hc = st.number_input(
             "Goles recibidos por partido",
             0.0, 6.0, 1.0, 0.1
@@ -154,10 +167,12 @@ if sport == "Fútbol":
 
     with col2:
         away = st.text_input("Equipo visitante", "Equipo visitante")
+
         aws = st.number_input(
             "Goles a favor por partido",
             0.0, 6.0, 1.2, 0.1
         )
+
         awc = st.number_input(
             "Goles recibidos por partido",
             0.0, 6.0, 1.4, 0.1
@@ -169,6 +184,7 @@ if sport == "Fútbol":
     )
 
     if st.button("CALCULAR PRONÓSTICO", type="primary"):
+
         r = predict_football(hs, hc, aws, awc, avg)
 
         st.subheader(f"{home} vs {away}")
@@ -190,6 +206,11 @@ if sport == "Fútbol":
             "lesiones, alineaciones ni ajuste Dixon-Coles."
         )
 
+
+# ==========================================
+# MOTOR DE BALONCESTO
+# ==========================================
+
 else:
 
     st.header("🏀 MOTOR PREDICTIVO DE BALONCESTO")
@@ -200,10 +221,12 @@ else:
         home = st.text_input(
             "Equipo local", "Equipo local", key="bh"
         )
+
         hf = st.number_input(
             "Puntos anotados por partido",
             40.0, 160.0, 84.0, 1.0
         )
+
         ha = st.number_input(
             "Puntos recibidos por partido",
             40.0, 160.0, 78.0, 1.0
@@ -213,10 +236,12 @@ else:
         away = st.text_input(
             "Equipo visitante", "Equipo visitante", key="ba"
         )
+
         af = st.number_input(
             "Puntos anotados por partido",
             40.0, 160.0, 80.0, 1.0
         )
+
         aa = st.number_input(
             "Puntos recibidos por partido",
             40.0, 160.0, 83.0, 1.0
@@ -228,6 +253,7 @@ else:
     )
 
     if st.button("CALCULAR PRONÓSTICO", type="primary"):
+
         r = predict_basketball(hf, ha, af, aa, pace)
 
         st.subheader(f"{home} vs {away}")
@@ -246,51 +272,17 @@ else:
             "Todavía no incorpora descanso, lesiones ni ritmo real."
         )
 
-st.divider()
 
-st.header("💹 EVALUADOR DE CUOTAS")
-
-col1, col2 = st.columns(2)
-
-with col1:
-    probability = st.number_input(
-        "Probabilidad estimada (%)",
-        1, 99, 60
-    ) / 100
-
-with col2:
-    odds = st.number_input(
-        "Cuota decimal",
-        1.01, 100.0, 1.80, 0.01
-    )
-
-if st.button("EVALUAR CUOTA"):
-    ev = evaluate_odds(probability, odds)
-
-    st.metric("Valor esperado", f"{ev:+.1%}")
-    st.metric("Probabilidad de equilibrio", f"{1 / odds:.1%}")
-
-    if ev > 0:
-        st.success(
-            "Valor esperado positivo según la probabilidad introducida. "
-            "No garantiza ganancias."
-        )
-    else:
-        st.info("No hay valor esperado positivo con estos datos.")
-
-st.divider()
-st.caption(
-    "EDGE · Herramienta experimental de investigación deportiva. "
-    "No realiza apuestas ni garantiza resultados."
-)
-
+# ==========================================
+# CONEXIÓN AUTOMÁTICA API-SPORTS
+# ==========================================
 
 st.divider()
 
 st.header("🔌 CONEXIÓN API-SPORTS")
 
 st.caption(
-    "Consulta automática de partidos mediante API-Sports."
+    "Consulta automática de partidos de fútbol y baloncesto."
 )
 
 api_date = st.date_input(
@@ -304,38 +296,54 @@ api_date_string = api_date.strftime("%Y-%m-%d")
 col1, col2 = st.columns(2)
 
 with col1:
-    if st.button("CONSULTAR FÚTBOL"):
+
+    if st.button("⚽ CONSULTAR FÚTBOL"):
+
         try:
-            data = get_football_fixtures(api_date_string)
-            games = data.get("response", [])
+            with st.spinner("Consultando partidos de fútbol..."):
+
+                data = get_football_fixtures(api_date_string)
+                games = data.get("response", [])
 
             st.success(
                 f"Conexión correcta. Partidos encontrados: {len(games)}"
             )
 
             if games:
-                st.json(games[:5])
+                st.dataframe(
+                    format_football_games(games),
+                    use_container_width=True,
+                    hide_index=True
+                )
             else:
                 st.info("No hay partidos disponibles para esta fecha.")
 
         except Exception as e:
             st.error(f"Error en fútbol: {e}")
 
+
 with col2:
-    if st.button("CONSULTAR BALONCESTO"):
+
+    if st.button("🏀 CONSULTAR BALONCESTO"):
+
         try:
-            data = get_basketball_games(api_date_string)
-            games = data.get("response", [])
+            with st.spinner("Consultando partidos de baloncesto..."):
+
+                data = get_basketball_games(api_date_string)
+                games = data.get("response", [])
 
             st.success(
                 f"Conexión correcta. Partidos encontrados: {len(games)}"
             )
 
             if games:
-                st.json(games[:5])
+                st.dataframe(
+                    format_basketball_games(games),
+                    use_container_width=True,
+                    hide_index=True
+                )
             else:
                 st.info("No hay partidos disponibles para esta fecha.")
 
         except Exception as e:
             st.error(f"Error en baloncesto: {e}")
-
