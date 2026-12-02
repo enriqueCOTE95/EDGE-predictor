@@ -349,19 +349,26 @@ with col2:
             st.error(f"Error en baloncesto: {e}")
             
             
+
 # ==========================================
-# PRUEBA DE CONEXION FOOTBALL-DATA.ORG
+# PRUEBAS DE CONEXION FOOTBALL-DATA.ORG
 # ==========================================
 
-from football_data_client import get_competitions
+from football_data_client import get_competitions, get_matches
 
 st.divider()
-st.subheader("Prueba de conexión: Football-Data.org")
+st.header("FUENTE DE DATOS: FOOTBALL-DATA.ORG")
+
+
+# ==========================================
+# 1. CONSULTAR COMPETICIONES
+# ==========================================
+
+st.subheader("1. Competiciones disponibles")
 
 if st.button("Consultar competiciones disponibles"):
     try:
         data = get_competitions()
-
         competitions = data.get("competitions", [])
 
         st.success(
@@ -378,36 +385,39 @@ if st.button("Consultar competiciones disponibles"):
                     "País": comp.get("area", {}).get("name")
                 })
 
-            st.dataframe(rows, use_container_width=True)
+            st.dataframe(
+                rows,
+                use_container_width=True,
+                hide_index=True
+            )
         else:
-            st.warning("La API respondió, pero no devolvió competiciones.")
+            st.warning("La API no devolvió competiciones.")
 
     except Exception as e:
         st.error(f"Error de conexión: {e}")
 
 
-from datetime import timedelta
-from football_data_client import get_matches
+# ==========================================
+# 2. CONSULTAR PARTIDOS DE UN DIA
+# ==========================================
 
 st.divider()
-st.subheader("Prueba de partidos históricos y próximos")
+st.subheader("2. Consulta de partidos por fecha")
 
 fecha_prueba = st.date_input(
     "Selecciona una fecha",
-    value=date.today()
+    value=date.today(),
+    key="fecha_prueba"
 )
 
-if st.button("Consultar partidos"):
+if st.button("Consultar partidos de esa fecha"):
     try:
         fecha = fecha_prueba.strftime("%Y-%m-%d")
 
         data = get_matches(fecha, fecha)
-
         matches = data.get("matches", [])
 
-        st.success(
-            f"Partidos recibidos: {len(matches)}"
-        )
+        st.success(f"Partidos recibidos: {len(matches)}")
 
         if matches:
             rows = []
@@ -417,27 +427,33 @@ if st.button("Consultar partidos"):
                 full_time = score.get("fullTime", {})
 
                 rows.append({
-    "Fecha": match.get("utcDate"),
-    "Competición": match.get("competition", {}).get("name"),
-    "Local": match.get("homeTeam", {}).get("name"),
-    "Visitante": match.get("awayTeam", {}).get("name"),
-    "Estado": match.get("status"),
-    "Goles local": score.get("home"),
-    "Goles visitante": score.get("away")
-})
+                    "Fecha UTC": match.get("utcDate"),
+                    "Competición": match.get("competition", {}).get("name"),
+                    "Local": match.get("homeTeam", {}).get("name"),
+                    "Visitante": match.get("awayTeam", {}).get("name"),
+                    "Estado": match.get("status"),
+                    "Goles local": full_time.get("home"),
+                    "Goles visitante": full_time.get("away")
+                })
 
-            st.dataframe(rows, use_container_width=True)
-
-        else:
-            st.warning(
-                "No se encontraron partidos para esa fecha."
+            st.dataframe(
+                rows,
+                use_container_width=True,
+                hide_index=True
             )
+        else:
+            st.info("No se encontraron partidos para esa fecha.")
 
     except Exception as e:
         st.error(f"Error consultando partidos: {e}")
 
+
+# ==========================================
+# 3. CONSULTA DE COBERTURA SEMANAL
+# ==========================================
+
 st.divider()
-st.subheader("Prueba de cobertura semanal")
+st.subheader("3. Prueba de cobertura semanal")
 
 fecha_inicio = st.date_input(
     "Fecha inicial",
@@ -452,10 +468,13 @@ fecha_final = st.date_input(
 )
 
 if st.button("Consultar semana completa"):
+
     if fecha_final < fecha_inicio:
-        st.error("La fecha final no puede ser anterior.")
+        st.error("La fecha final no puede ser anterior a la inicial.")
+
     elif (fecha_final - fecha_inicio).days > 9:
         st.error("Selecciona un rango máximo de 10 días.")
+
     else:
         try:
             data = get_matches(
@@ -476,19 +495,27 @@ if st.button("Consultar semana completa"):
                 rows = []
 
                 for match in matches:
-                    score = match.get("score", {}).get("fullTime", {})
+                    score = match.get("score", {})
+                    full_time = score.get("fullTime", {})
 
                     rows.append({
+                        "Fecha UTC": match.get("utcDate"),
                         "Competición": match.get("competition", {}).get("name"),
                         "Local": match.get("homeTeam", {}).get("name"),
                         "Visitante": match.get("awayTeam", {}).get("name"),
                         "Estado": match.get("status"),
-                        "Goles local": score.get("home"),
-                        "Goles visitante": score.get("away")
+                        "Goles local": full_time.get("home"),
+                        "Goles visitante": full_time.get("away")
                     })
 
-                st.dataframe(rows, use_container_width=True)
+                st.dataframe(
+                    rows,
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+            else:
+                st.warning("No se encontraron partidos en ese periodo.")
 
         except Exception as e:
-            st.error(f"Error: {e}")
-
+            st.error(f"Error consultando la semana: {e}")
