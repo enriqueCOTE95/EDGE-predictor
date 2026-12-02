@@ -574,6 +574,63 @@ with col2:
     )
 
 
+# ==========================================
+# IMPORTAR BASE HISTÓRICA ANTERIOR
+# ==========================================
+
+st.subheader("📂 Recuperar base histórica anterior")
+
+uploaded_csv = st.file_uploader(
+    "Selecciona tu archivo EDGE_futbol_historico.csv",
+    type=["csv"],
+    key="edge_upload_csv"
+)
+
+if uploaded_csv is not None:
+
+    if st.button("IMPORTAR BASE HISTÓRICA"):
+
+        try:
+            imported_df = pd.read_csv(uploaded_csv)
+
+            imported_rows = imported_df.to_dict("records")
+
+            existing_rows = st.session_state.edge_football_rows
+
+            existing_keys = {
+                str(row.get("ID partido"))
+                for row in existing_rows
+                if row.get("ID partido") is not None
+            }
+
+            added = 0
+
+            for row in imported_rows:
+
+                match_id = row.get("ID partido")
+
+                if pd.isna(match_id):
+                    continue
+
+                key = str(int(match_id))
+
+                if key not in existing_keys:
+                    existing_rows.append(row)
+                    existing_keys.add(key)
+                    added += 1
+
+            st.session_state.edge_football_rows = existing_rows
+
+            st.success(
+                f"Importación terminada. "
+                f"Registros agregados: {added}. "
+                f"Total en EDGE: {len(existing_rows)}."
+            )
+
+        except Exception as error:
+            st.error(f"No se pudo importar el archivo: {error}")
+
+
 # Mostrar estadísticas
 
 st.divider()
