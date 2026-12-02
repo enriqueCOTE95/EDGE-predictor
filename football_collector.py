@@ -1,3 +1,4 @@
+i
 import pandas as pd
 
 from datetime import timedelta
@@ -61,11 +62,93 @@ def _format_match(match):
 def _is_empty(value):
     """Comprueba si un campo está vacío, incluyendo NaN."""
 
-    return (
-        value is None
-        or (isinstance(value, str) and value.strip() == "")
-        or pd.isna(value)
+    if value is None:
+        return True
+
+    try:
+        result = pd.isna(value)
+
+        if isinstance(result, bool):
+            return result
+
+    except (TypeError, ValueError):
+        pass
+
+    return isinstance(value, str) and value.strip() == ""
+
+
+def collect_one_block(
+    start_date,
+    end_date,
+    existing_rows=None
+):
+    """
+    Recopila un único bloque de máximo 10 días.
+    Devuelve los partidos, resultados y siguiente fecha.
+    """
+
+    rows = list(existing_rows or [])
+    known_keys = {}
+
+    for index, row in enumerate(rows):
+        known_keys[_match_key(row)] = index
+
+    block_end = min(
+        start_date + timedelta(days=9),
+        end_date
     )
+
+    date_from = start_date.strftime("%Y-%m-%d")
+    date_to = block_end.strftime("%Y-%m-%d")
+
+    data = get_matches(date_from, date_to)
+    matches = data.get("matches", [])
+
+    new_matches = 0
+    updated_matches = 0
+
+    for match in matches:
+
+        row = _format_match(match)
+        key = _match_key(row)
+
+        if key not in known_keys:
+
+            rows.append(row)
+            known_keys[key] = len(rows) - 1
+            new_matches += 1
+
+        else:
+
+            existing_index = known_keys[key]
+            existing_row = rows[existing_index]
+
+            changed = False
+
+            for field, value in row.items():
+
+                if (
+                    _is_empty(existing_row.get(field))
+                    and not _is_empty(value)
+                ):
+                    existing_row[field] = value
+                    changed = True
+
+            if changed:
+                updated_matches += 1
+
+    next_date = block_end + timedelta(days=1)
+
+    return {
+        "rows": rows,
+        "new_matches": new_matches,
+        "updated_matches": updated_matches,
+        "found_matches": len(matches),
+        "start_date": date_from,
+        "end_date": date_to,
+        "next_date": next_date,
+        "finished": next_date > end_date
+    }
 
 
 def collect_batch(
@@ -76,112 +159,75 @@ def collect_batch(
     delay_seconds=7
 ):
     """
-    Recopila partidos en bloques de máximo 10 días.
-    Inserta partidos nuevos y completa campos vacíos
-    de partidos que ya existen.
+    Recopila varios bloques.
+    Conserva compatibilidad con el botón manual existente.
     """
 
     rows = list(existing_rows or [])
     messages = []
 
-    known_keys = {}
-
-    for index, row in enumerate(rows):
-        known_keys[_match_key(row)] = index
-
-    current_date = start_date
     processed_blocks = 0
     new_matches = 0
     updated_matches = 0
     stopped = False
 
+    current_date = start_date
+
     while current_date <= end_date and processed_blocks < max_blocks:
 
-        block_end = min(
-            current_date + timedelta(days=9),
-            end_date
-        )
-
-        date_from = current_date.strftime("%Y-%m-%d")
-        date_to = block_end.strftime("%Y-%m-%d")
-
         try:
-            data = get_matches(date_from, date_to)
-            matches = data.get("matches", [])
 
-            added_in_block = 0
-            updated_in_block = 0
+            result = collect_one_block(
+                start_date=current_date,
+                end_date=end_date,
+                existing_rows=rows
+            )
 
-            for match in matches:
+            rows = result["rows"]
 
-                row = _format_match(match)
-                key = _match_key(row)
-
-                if key not in known_keys:
-
-                    rows.append(row)
-                    known_keys[key] = len(rows) - 1
-
-                    added_in_block += 1
-                    new_matches += 1
-
-                else:
-
-                    existing_index = known_keys[key]
-                    existing_row = rows[existing_index]
-
-                    changed = False
-
-                    for field, value in row.items():
-
-                        if (
-                            _is_empty(existing_row.get(field))
-                            and not _is_empty(value)
-                        ):
-                            existing_row[field] = value
-                            changed = True
-
-                    if changed:
-                        updated_in_block += 1
-                        updated_matches += 1
+            new_matches += result["new_matches"]
+            updated_matches += result["updated_matches"]
 
             messages.append(
-                f"{date_from} a {date_to}: "
-                f"{len(matches)} encontrados, "
-                f"{added_in_block} nuevos, "
-                f"{updated_in_block} actualizados."
+                f"{result['start_date']} a {result['end_date']}: "
+                f"{result['found_matches']} encontrados, "
+                f"{result['new_matches']} nuevos, "
+                f"{result['updated_matches']} actualizados."
             )
+
+            current_date = result["next_date"]
+
+            processed_blocks += 1
+
+            if current_date <= end_date and processed_blocks < max_blocks:
+                time.sleep(delay_seconds)
 
         except Exception as error:
 
             error_text = str(error)
 
             if "HTTP 403" in error_text:
+
                 messages.append(
-                    f"{date_from} a {date_to}: "
+                    f"Error 403 en {current_date}: "
                     "historial restringido por permisos de la cuenta."
                 )
 
             elif "HTTP 429" in error_text:
+
                 messages.append(
                     "Límite de consultas alcanzado. "
-                    "Detuvimos la recopilación para proteger la cuenta."
+                    "Detuvimos la recopilación."
                 )
-                stopped = True
-                break
 
             else:
+
                 messages.append(
-                    f"Error en {date_from} a {date_to}: {error_text}"
+                    f"Error en {current_date}: {error_text}"
                 )
-                stopped = True
-                break
 
-        processed_blocks += 1
-        current_date = block_end + timedelta(days=1)
-
-        if current_date <= end_date and processed_blocks < max_blocks:
-            time.sleep(delay_seconds)
+            stopped = True
+            break
 
     finished = current_date > end_date
 
@@ -194,4 +240,5 @@ def collect_batch(
         "finished": finished,
         "stopped": stopped,
         "next_date": current_date
+    }
     }
