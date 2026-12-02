@@ -548,7 +548,10 @@ st.write(
     "disponibles en Football-Data.org."
 )
 
-# Inicializar almacenamiento de sesión
+
+# ==========================================
+# INICIALIZAR ALMACENAMIENTO DE SESION
+# ==========================================
 
 if "edge_football_rows" not in st.session_state:
     st.session_state.edge_football_rows = []
@@ -558,6 +561,15 @@ if "edge_next_date" not in st.session_state:
 
 if "edge_collection_finished" not in st.session_state:
     st.session_state.edge_collection_finished = False
+
+if "edge_restricted_periods" not in st.session_state:
+    st.session_state.edge_restricted_periods = []
+
+if "edge_progress_start" not in st.session_state:
+    st.session_state.edge_progress_start = None
+
+if "edge_progress_end" not in st.session_state:
+    st.session_state.edge_progress_end = None
 
 
 # ==========================================
@@ -600,6 +612,53 @@ if "edge_github_loaded" not in st.session_state:
         st.error(
             f"No se pudo recuperar la base desde GitHub: {error}"
         )
+
+
+# ==========================================
+# RECUPERAR PROGRESO DE RECOPILACION
+# ==========================================
+
+if "edge_progress_loaded" not in st.session_state:
+
+    try:
+        saved_progress = load_progress()
+
+        if saved_progress:
+
+            next_date = saved_progress.get("next_date")
+
+            if next_date:
+                st.session_state.edge_next_date = date.fromisoformat(
+                    next_date
+                )
+
+            st.session_state.edge_progress_start = (
+                saved_progress.get("start_date")
+            )
+
+            st.session_state.edge_progress_end = (
+                saved_progress.get("end_date")
+            )
+
+            st.session_state.edge_collection_finished = (
+                saved_progress.get("finished", False)
+            )
+
+            st.session_state.edge_restricted_periods = (
+                saved_progress.get("restricted_periods", [])
+            )
+
+            st.success(
+                "Progreso de recopilación recuperado desde GitHub."
+            )
+
+        st.session_state.edge_progress_loaded = True
+
+    except Exception as error:
+        st.error(
+            f"No se pudo recuperar el progreso: {error}"
+        )
+
 
 
 # Selección del periodo
