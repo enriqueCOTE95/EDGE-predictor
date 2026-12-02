@@ -436,3 +436,59 @@ if st.button("Consultar partidos"):
     except Exception as e:
         st.error(f"Error consultando partidos: {e}")
 
+st.divider()
+st.subheader("Prueba de cobertura semanal")
+
+fecha_inicio = st.date_input(
+    "Fecha inicial",
+    value=date(2026, 11, 23),
+    key="fecha_inicio_semanal"
+)
+
+fecha_final = st.date_input(
+    "Fecha final",
+    value=date(2026, 11, 29),
+    key="fecha_final_semanal"
+)
+
+if st.button("Consultar semana completa"):
+    if fecha_final < fecha_inicio:
+        st.error("La fecha final no puede ser anterior.")
+    elif (fecha_final - fecha_inicio).days > 9:
+        st.error("Selecciona un rango máximo de 10 días.")
+    else:
+        try:
+            data = get_matches(
+                fecha_inicio.strftime("%Y-%m-%d"),
+                fecha_final.strftime("%Y-%m-%d")
+            )
+
+            matches = data.get("matches", [])
+
+            st.success(
+                f"Partidos encontrados: {len(matches)}"
+            )
+
+            st.write("Resumen de la consulta:")
+            st.json(data.get("resultSet", {}))
+
+            if matches:
+                rows = []
+
+                for match in matches:
+                    score = match.get("score", {}).get("fullTime", {})
+
+                    rows.append({
+                        "Competición": match.get("competition", {}).get("name"),
+                        "Local": match.get("homeTeam", {}).get("name"),
+                        "Visitante": match.get("awayTeam", {}).get("name"),
+                        "Estado": match.get("status"),
+                        "Goles local": score.get("home"),
+                        "Goles visitante": score.get("away")
+                    })
+
+                st.dataframe(rows, use_container_width=True)
+
+        except Exception as e:
+            st.error(f"Error: {e}")
+
