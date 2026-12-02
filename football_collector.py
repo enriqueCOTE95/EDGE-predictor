@@ -59,9 +59,13 @@ def _format_match(match):
 
 
 def _is_empty(value):
-    """Comprueba si un campo está vacío."""
+    """Comprueba si un campo está vacío, incluyendo NaN."""
 
-    return value is None or value == ""
+    return (
+        value is None
+        or (isinstance(value, str) and value.strip() == "")
+        or pd.isna(value)
+    )
 
 
 def collect_batch(
