@@ -385,3 +385,54 @@ if st.button("Consultar competiciones disponibles"):
     except Exception as e:
         st.error(f"Error de conexión: {e}")
 
+
+from datetime import timedelta
+from football_data_client import get_matches
+
+st.divider()
+st.subheader("Prueba de partidos históricos y próximos")
+
+fecha_prueba = st.date_input(
+    "Selecciona una fecha",
+    value=date.today()
+)
+
+if st.button("Consultar partidos"):
+    try:
+        fecha = fecha_prueba.strftime("%Y-%m-%d")
+
+        data = get_matches(fecha, fecha)
+
+        matches = data.get("matches", [])
+
+        st.success(
+            f"Partidos recibidos: {len(matches)}"
+        )
+
+        if matches:
+            rows = []
+
+            for match in matches:
+                score = match.get("score", {})
+                full_time = score.get("fullTime", {})
+
+                rows.append({
+                    "Competición": match.get("competition", {}).get("name"),
+                    "Local": match.get("homeTeam", {}).get("name"),
+                    "Visitante": match.get("awayTeam", {}).get("name"),
+                    "Fecha": match.get("utcDate"),
+                    "Estado": match.get("status"),
+                    "Goles local": full_time.get("home"),
+                    "Goles visitante": full_time.get("away")
+                })
+
+            st.dataframe(rows, use_container_width=True)
+
+        else:
+            st.warning(
+                "No se encontraron partidos para esa fecha."
+            )
+
+    except Exception as e:
+        st.error(f"Error consultando partidos: {e}")
+
