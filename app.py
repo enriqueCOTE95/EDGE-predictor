@@ -473,7 +473,7 @@ if st.button("Consultar semana completa"):
         st.error("La fecha final no puede ser anterior a la inicial.")
 
     elif (fecha_final - fecha_inicio).days > 9:
-    st.error("Selecciona un rango máximo de 10 días.")
+        st.error("Selecciona un rango máximo de 10 días.")
 
     else:
         try:
