@@ -861,66 +861,387 @@ if st.session_state.edge_next_date:
 
 # Iniciar o continuar recopilación
 
-
 # ==========================================
-# INICIAR O CONTINUAR RECOPILACION
+# RECOPILACION AUTOMATICA EDGE
 # ==========================================
 
-if st.button("🚀 RECOPILAR SIGUIENTE TANDA", type="primary"):
+st.divider()
+st.header("🚀 RECOPILACIÓN AUTOMÁTICA")
+
+st.write(
+    "EDGE recopilará los partidos históricos por bloques, "
+    "guardará cada avance en GitHub y podrá continuar "
+    "desde la última fecha pendiente."
+)
+
+st.caption(
+    "Cada ejecución procesa hasta 4 bloques de máximo 10 días."
+)
+
+if st.button(
+    "🚀 INICIAR / CONTINUAR RECOPILACIÓN AUTOMÁTICA",
+    type="primary"
+):
 
     if historical_end < historical_start:
-        st.error("La fecha final no puede ser anterior a la inicial.")
+
+        st.error(
+            "La fecha final no puede ser anterior a la inicial."
+        )
 
     else:
 
-        if st.session_state.edge_next_date is None:
-            start_to_collect = historical_start
-        else:
-            start_to_collect = st.session_state.edge_next_date
+        selected_start = historical_start.isoformat()
+        selected_end = historical_end.isoformat()
 
-        if start_to_collect > historical_end:
-            st.success("El periodo seleccionado ya está recopilado.")
+        # Detectar si se está trabajando con un periodo diferente
 
-        else:
+        different_period = (
+            st.session_state.edge_progress_start != selected_start
+            or st.session_state.edge_progress_end != selected_end
+        )
 
-            with st.spinner(
-                "Recopilando partidos históricos. Esto puede tardar..."
-            ):
+        if different_period:
 
-                result = collect_batch(
-                    start_date=start_to_collect,
-                    end_date=historical_end,
-                    existing_rows=st.session_state.edge_football_rows,
-                    max_blocks=3,
-                    delay_seconds=7
-                )
+            st.session_state.edge_progress_start = selected_start
+            st.session_state.edge_progress_end = selected_end
+            st.session_state.edge_next_date = historical_start
+            st.session_state.edge_collection_finished = False
+            st.session_state.edge_restricted_periods = []
 
-            # Actualizar la base de datos de la sesión
+        elif st.session_state.edge_next_date is None:
 
-            st.session_state.edge_football_rows = result["rows"]
+            st.session_state.edge_next_date = historical_start
 
-            st.session_state.edge_next_date = result["next_date"]
+        current_date = st.session_state.edge_next_date
 
-            st.session_state.edge_collection_finished = result["finished"]
+        total_new = 0
+        total_updated = 0
+        processed_blocks = 0
+        errors = []
 
-            # Mostrar resultados de la recopilación
+        if current_date > historical_end:
 
             st.success(
-                f"Tanda terminada. "
-                f"Partidos nuevos: {result['new_matches']}"
+                "El periodo seleccionado ya está recopilado."
             )
 
-            for message in result["messages"]:
-                st.write("• " + message)
+        else:
 
-            if result["finished"]:
-                st.success("¡Periodo histórico completado!")
+            progress_bar = st.progress(0)
 
-            elif result["stopped"]:
-                st.warning(
-                    "La recopilación se detuvo por un error o límite. "
-                    "Revisa los mensajes antes de continuar."
+            status_text = st.empty()
+
+            with st.spinner(
+                "EDGE está recopilando y guardando los partidos..."
+            ):
+
+                while (
+                    current_date <= historical_end
+                    and processed_blocks < 4
+                ):
+
+                    block_end = min(
+                        historical_end,
+                        current_date + pd.Timedelta(days=9)
+                    )
+
+                    status_text.write(
+                        f"Consultando del {current_date} "
+                        f"al {block_end}..."
+                    )
+
+                    try:
+
+                        result = collect_one_block(
+                            start_date=current_date,
+                            end_date=historical_end,
+                            existing_rows=(
+                                st.session_state.edge_football_rows
+                            )
+                        )
+
+                        st.session_state.edge_football_rows = (
+                            result["rows"]
+                        )
+
+                        total_new += result["new_matches"]
+                        total_updated += result["updated_matches"]
+
+                        current_date = result["next_date"]
+
+                        st.session_state.edge_next_date = current_date
+
+                        processed_blocks += 1
+
+                        # Guardar base histórica después de cada bloque
+
+                        historical_df = pd.DataFrame(
+                            st.session_state.edge_football_rows
+                        )
+
+                        save_csv(
+                            historical_df.to_csv(index=False)
+                        )
+
+                        # Guardar progreso después de cada bloque
+
+                        progress_data = {
+                            "start_date": selected_start,
+                            "end_date": selected_end,
+                            "next_date": current_date.isoformat(),
+                            "finished": current_date > historical_end,
+                            "restricted_periods": (
+                                st.session_state.edge_restricted_periods
+                            )
+                        }
+
+                        save_progress(progress_data)
+
+                        st.session_state.edge_collection_finished = (
+                            current_date > historical_end
+                        )
+
+                        progress_bar.progress(
+                            min(
+                                processed_blocks / 4,
+                                1.0
+                            )
+                        )
+
+                        if current_date <= historical_end:
+                            time.sleep(7)
+
+                    except Exception as error:
+
+                        error_text = str(error)
+
+                        if "403" in error_text:
+
+                            restricted_period = {
+                                "start_date": current_date.isoformat(),
+                                "end_date": block_end.isoformat()
+                            }
+
+                            st.session_state.edge_restricted_periods.append(
+                                restricted_period
+                            )
+
+                            current_date = block_end + pd.Timedelta(days=1)
+
+                            st.session_state.edge_next_date = current_date
+
+                            progress_data = {
+                                "start_date": selected_start,
+                                "end_date": selected_end,
+                                "next_date": current_date.isoformat(),
+                                "finished": current_date > historical_end,
+                                "restricted_periods": (
+                                    st.session_state.edge_restricted_periods
+                                )
+                            }
+
+                            try:
+                                save_progress(progress_data)
+                            except Exception as save_error:
+                                errors.append(
+                                    "No se pudo guardar el avance después "
+                                    f"del error 403: {save_error}"
+                                )
+                                break
+
+                            errors.append(
+                                f"Periodo restringido: {restricted_period}"
+                            )
+
+                            processed_blocks += 1
+
+                            if current_date <= historical_end:
+                                time.sleep(7)
+
+                        elif "429" in error_text:
+
+                            errors.append(
+                                "La API alcanzó su límite de solicitudes. "
+                                "La fecha pendiente se conservó para "
+                                "continuar más tarde."
+                            )
+                            break
+
+                        else:
+
+                            errors.append(
+                                f"Error desde {current_date}: {error_text}"
+                            )
+                            break
+
+            # ==========================================
+            # RESUMEN DE LA EJECUCION
+            # ==========================================
+
+            st.divider()
+
+            st.subheader("Resultado de la recopilación")
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.metric(
+                "Bloques procesados",
+                processed_blocks
+            )
+
+            col2.metric(
+                "Partidos nuevos",
+                total_new
+            )
+
+            col3.metric(
+                "Partidos actualizados",
+                total_updated
+            )
+
+            st.metric(
+                "Total de partidos en EDGE",
+                len(st.session_state.edge_football_rows)
+            )
+
+            for error_message in errors:
+                st.warning(error_message)
+
+            if current_date > historical_end:
+
+                st.session_state.edge_collection_finished = True
+
+                st.success(
+                    "¡Periodo histórico completado!"
                 )
+
+            else:
+
+                st.info(
+                    "Recopilación pausada. "
+                    f"La próxima fecha pendiente es "
+                    f"{current_date.strftime('%d/%m/%Y')}."
+                )
+
+            # Actualizar el progreso final
+
+            try:
+
+                progress_data = {
+                    "start_date": selected_start,
+                    "end_date": selected_end,
+                    "next_date": current_date.isoformat(),
+                    "finished": current_date > historical_end,
+                    "restricted_periods": (
+                        st.session_state.edge_restricted_periods
+                    )
+                }
+
+                save_progress(progress_data)
+
+                st.success(
+                    "💾 Avance y base histórica respaldados en GitHub."
+                )
+
+            except Exception as error:
+
+                st.error(
+                    f"No se pudo guardar el progreso final: {error}"
+                )
+
+
+# ==========================================
+# RECOPILACION MANUAL ANTERIOR
+# ==========================================
+
+with st.expander("Recopilación manual anterior"):
+
+    if st.button("RECOPILAR SIGUIENTE TANDA"):
+
+        if historical_end < historical_start:
+
+            st.error(
+                "La fecha final no puede ser anterior a la inicial."
+            )
+
+        else:
+
+            if st.session_state.edge_next_date is None:
+                start_to_collect = historical_start
+            else:
+                start_to_collect = st.session_state.edge_next_date
+
+            if start_to_collect > historical_end:
+
+                st.success(
+                    "El periodo seleccionado ya está recopilado."
+                )
+
+            else:
+
+                with st.spinner(
+                    "Recopilando partidos históricos..."
+                ):
+
+                    result = collect_batch(
+                        start_date=start_to_collect,
+                        end_date=historical_end,
+                        existing_rows=(
+                            st.session_state.edge_football_rows
+                        ),
+                        max_blocks=3,
+                        delay_seconds=7
+                    )
+
+                st.session_state.edge_football_rows = result["rows"]
+
+                st.session_state.edge_next_date = result["next_date"]
+
+                st.session_state.edge_collection_finished = (
+                    result["finished"]
+                )
+
+                st.success(
+                    f"Tanda terminada. "
+                    f"Partidos nuevos: {result['new_matches']}"
+                )
+
+                for message in result["messages"]:
+                    st.write("• " + message)
+
+                if result["finished"]:
+                    st.success("¡Periodo histórico completado!")
+
+                elif result["stopped"]:
+                    st.warning(
+                        "La recopilación se detuvo. "
+                        "Revisa los mensajes antes de continuar."
+                    )
+
+                if st.session_state.edge_football_rows:
+
+                    try:
+
+                        historical_df = pd.DataFrame(
+                            st.session_state.edge_football_rows
+                        )
+
+                        save_csv(
+                            historical_df.to_csv(index=False)
+                        )
+
+                        st.success(
+                            "Base histórica respaldada automáticamente "
+                            "en GitHub."
+                        )
+
+                    except Exception as error:
+
+                        st.warning(
+                            f"No se pudo guardar el respaldo: {error}"
+                        )
+
 
             # Guardar automáticamente en GitHub
 
