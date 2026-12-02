@@ -291,6 +291,7 @@ st.caption(
 api_date = st.date_input(
     "Selecciona la fecha de consulta",
     value=date.today(),
+    format="DD/MM/YYYY",
     key="api_date"
 )
 
