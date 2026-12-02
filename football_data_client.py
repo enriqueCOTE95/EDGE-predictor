@@ -6,6 +6,7 @@ import streamlit as st
 BASE_URL = "https://api.football-data.org/v4"
 
 
+
 def _request(endpoint, params=None):
     token = st.secrets.get("FOOTBALL_DATA_TOKEN")
 
@@ -15,10 +16,7 @@ def _request(endpoint, params=None):
         )
 
     url = f"{BASE_URL}/{endpoint}"
-
-    headers = {
-        "X-Auth-Token": token
-    }
+    headers = {"X-Auth-Token": token}
 
     response = requests.get(
         url,
@@ -27,17 +25,13 @@ def _request(endpoint, params=None):
         timeout=25
     )
 
-    if response.status_code == 429:
+    if response.status_code != 200:
         raise RuntimeError(
-            "Se alcanzó el límite de consultas de football-data.org."
+            f"Error HTTP {response.status_code}: {response.text}"
         )
 
-    if response.status_code != 200:
-    raise RuntimeError(
-        f"Error HTTP {response.status_code}: {response.text}"
-    )
+    return response.json()
 
-return response.json()
 
 
 def get_competitions():
