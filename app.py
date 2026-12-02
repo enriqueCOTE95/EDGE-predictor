@@ -831,6 +831,30 @@ if st.button("🚀 RECOPILAR SIGUIENTE TANDA", type="primary"):
 
             st.session_state.edge_collection_finished = result["finished"]
 
+# Guardar automáticamente la base histórica en GitHub
+if st.session_state.edge_football_rows:
+
+    historical_df = pd.DataFrame(
+        st.session_state.edge_football_rows
+    )
+
+    csv_content = historical_df.to_csv(
+        index=False
+    )
+
+    try:
+        save_csv(csv_content)
+
+        st.success(
+            "💾 Base histórica respaldada automáticamente en GitHub."
+        )
+
+    except Exception as error:
+        st.warning(
+            f"La recopilación terminó, pero no se pudo guardar "
+            f"el respaldo en GitHub: {error}"
+        )
+
             st.success(
                 f"Tanda terminada. "
                 f"Partidos nuevos: {result['new_matches']}"
