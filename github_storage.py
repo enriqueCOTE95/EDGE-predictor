@@ -1,5 +1,6 @@
 
 import base64
+import json
 import requests
 import streamlit as st
 
@@ -8,10 +9,16 @@ GITHUB_REPO = "EDGE-predictor"
 GITHUB_BRANCH = "main"
 
 GITHUB_FILE = "data/football_history.csv"
+GITHUB_PROGRESS_FILE = "data/football_progress.json"
 
 API_URL = (
     f"https://api.github.com/repos/"
     f"{GITHUB_OWNER}/{GITHUB_REPO}/contents/{GITHUB_FILE}"
+)
+
+PROGRESS_API_URL = (
+    f"https://api.github.com/repos/"
+    f"{GITHUB_OWNER}/{GITHUB_REPO}/contents/{GITHUB_PROGRESS_FILE}"
 )
 
 
@@ -30,22 +37,22 @@ def _headers():
     }
 
 
-def load_csv():
-    """Descarga el CSV histórico desde GitHub."""
+def _load_github_file(url):
+    """Descarga un archivo de GitHub y devuelve su contenido y SHA."""
 
     response = requests.get(
-        API_URL,
+        url,
         headers=_headers(),
         params={"ref": GITHUB_BRANCH},
         timeout=30
     )
 
     if response.status_code == 404:
-        return None
+        return None, None
 
     if response.status_code != 200:
         raise RuntimeError(
-            f"No se pudo descargar el histórico. "
+            f"No se pudo descargar el archivo. "
             f"Error HTTP {response.status_code}."
         )
 
@@ -54,26 +61,25 @@ def load_csv():
 
     decoded = base64.b64decode(content)
 
-    return decoded.decode("utf-8-sig")
+    return decoded.decode("utf-8-sig"), data.get("sha")
 
 
-def save_csv(csv_content):
-    """Guarda o actualiza el CSV histórico en GitHub."""
+def _save_github_file(url, content, message):
+    """Crea o actualiza un archivo en GitHub."""
 
     headers = _headers()
 
-    # Consultar si el archivo ya existe para obtener su SHA
     response = requests.get(
-        API_URL,
+        url,
         headers=headers,
         params={"ref": GITHUB_BRANCH},
         timeout=30
     )
 
     payload = {
-        "message": "EDGE: actualizar base historica de futbol",
+        "message": message,
         "content": base64.b64encode(
-            csv_content.encode("utf-8")
+            content.encode("utf-8")
         ).decode("utf-8"),
         "branch": GITHUB_BRANCH
     }
@@ -87,9 +93,8 @@ def save_csv(csv_content):
             f"Error HTTP {response.status_code}."
         )
 
-    # Crear o actualizar el archivo
     response = requests.put(
-        API_URL,
+        url,
         headers=headers,
         json=payload,
         timeout=30
@@ -97,11 +102,62 @@ def save_csv(csv_content):
 
     if response.status_code not in (200, 201):
         raise RuntimeError(
-            f"No se pudo guardar el histórico. "
+            f"No se pudo guardar el archivo. "
             f"Error HTTP {response.status_code}."
         )
 
     return True
+
+
+def load_csv():
+    """Descarga el CSV histórico desde GitHub."""
+
+    content, _ = _load_github_file(API_URL)
+
+    return content
+
+
+def save_csv(csv_content):
+    """Guarda o actualiza el CSV histórico en GitHub."""
+
+    return _save_github_file(
+        API_URL,
+        csv_content,
+        "EDGE: actualizar base historica de futbol"
+    )
+
+
+def load_progress():
+    """Recupera el progreso de recopilación desde GitHub."""
+
+    content, _ = _load_github_file(PROGRESS_API_URL)
+
+    if content is None:
+        return None
+
+    try:
+        return json.loads(content)
+
+    except json.JSONDecodeError:
+        raise RuntimeError(
+            "El archivo de progreso de GitHub no contiene JSON válido."
+        )
+
+
+def save_progress(progress):
+    """Guarda el progreso de recopilación en GitHub."""
+
+    content = json.dumps(
+        progress,
+        ensure_ascii=False,
+        indent=4
+    )
+
+    return _save_github_file(
+        PROGRESS_API_URL,
+        content,
+        "EDGE: actualizar progreso de recopilacion historica"
+    )
 
 
 def test_connection():
@@ -125,4 +181,5 @@ def test_connection():
         f"Error al conectar con GitHub: "
         f"HTTP {response.status_code}. "
         f"{response.text[:300]}"
+    )
     )
