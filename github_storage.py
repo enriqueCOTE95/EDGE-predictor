@@ -102,3 +102,27 @@ def save_csv(csv_content):
         )
 
     return True
+
+
+def test_connection():
+    """Comprueba el acceso al repositorio de EDGE."""
+
+    url = (
+        f"https://api.github.com/repos/"
+        f"{GITHUB_OWNER}/{GITHUB_REPO}"
+    )
+
+    response = requests.get(
+        url,
+        headers=_headers(),
+        timeout=20
+    )
+
+    if response.status_code == 200:
+        return True
+
+    raise RuntimeError(
+        f"Error al conectar con GitHub: "
+        f"HTTP {response.status_code}. "
+        f"{response.text[:300]}"
+    )
