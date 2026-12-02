@@ -1,6 +1,12 @@
 import io
 import streamlit as st
-from github_storage import load_csv, save_csv
+
+from github_storage import (
+    load_csv,
+    save_csv,
+    load_progress,
+    save_progress
+)
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
