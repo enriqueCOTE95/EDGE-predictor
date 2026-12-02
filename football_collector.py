@@ -99,6 +99,10 @@ def collect_batch(
         try:
             data = get_matches(date_from, date_to)
             matches = data.get("matches", [])
+            
+            if matches:
+               st.write("PRUEBA DE ESTRUCTURA DEL PARTIDO:")
+               st.json(matches[0])
 
             added_in_block = 0
 
