@@ -554,6 +554,48 @@ if "edge_collection_finished" not in st.session_state:
     st.session_state.edge_collection_finished = False
 
 
+# ==========================================
+# RECUPERAR BASE HISTORICA DESDE GITHUB
+# ==========================================
+
+if "edge_github_loaded" not in st.session_state:
+
+    try:
+        github_csv = load_csv()
+
+        if github_csv:
+
+            github_df = pd.read_csv(
+                io.StringIO(github_csv)
+            )
+
+            if "ID partido" not in github_df.columns:
+                raise ValueError(
+                    "El CSV de GitHub no contiene la columna ID partido."
+                )
+
+            github_rows = github_df.to_dict("records")
+
+            st.session_state.edge_football_rows = github_rows
+
+            st.success(
+                f"Base histórica recuperada desde GitHub: "
+                f"{len(github_rows)} partidos."
+            )
+
+        else:
+            st.info(
+                "Todavía no existe una base histórica en GitHub."
+            )
+
+        st.session_state.edge_github_loaded = True
+
+    except Exception as error:
+        st.error(
+            f"No se pudo recuperar la base desde GitHub: {error}"
+        )
+
+
 # Selección del periodo
 
 col1, col2 = st.columns(2)
