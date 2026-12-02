@@ -796,6 +796,11 @@ if st.session_state.edge_next_date:
 
 # Iniciar o continuar recopilación
 
+
+# ==========================================
+# INICIAR O CONTINUAR RECOPILACION
+# ==========================================
+
 if st.button("🚀 RECOPILAR SIGUIENTE TANDA", type="primary"):
 
     if historical_end < historical_start:
@@ -825,37 +830,17 @@ if st.button("🚀 RECOPILAR SIGUIENTE TANDA", type="primary"):
                     delay_seconds=7
                 )
 
+            # Actualizar la base de datos de la sesión
+
             st.session_state.edge_football_rows = result["rows"]
 
             st.session_state.edge_next_date = result["next_date"]
 
             st.session_state.edge_collection_finished = result["finished"]
 
-# Guardar automáticamente la base histórica en GitHub
-if st.session_state.edge_football_rows:
+            # Mostrar resultados de la recopilación
 
-    historical_df = pd.DataFrame(
-        st.session_state.edge_football_rows
-    )
-
-    csv_content = historical_df.to_csv(
-        index=False
-    )
-
-    try:
-        save_csv(csv_content)
-
-        st.success(
-            "💾 Base histórica respaldada automáticamente en GitHub."
-        )
-
-    except Exception as error:
-        st.warning(
-            f"La recopilación terminó, pero no se pudo guardar "
-            f"el respaldo en GitHub: {error}"
-        )
-
-        st.success(
+            st.success(
                 f"Tanda terminada. "
                 f"Partidos nuevos: {result['new_matches']}"
             )
@@ -871,6 +856,31 @@ if st.session_state.edge_football_rows:
                     "La recopilación se detuvo por un error o límite. "
                     "Revisa los mensajes antes de continuar."
                 )
+
+            # Guardar automáticamente en GitHub
+
+            if st.session_state.edge_football_rows:
+
+                historical_df = pd.DataFrame(
+                    st.session_state.edge_football_rows
+                )
+
+                csv_content = historical_df.to_csv(
+                    index=False
+                )
+
+                try:
+                    save_csv(csv_content)
+
+                    st.success(
+                        "💾 Base histórica respaldada automáticamente en GitHub."
+                    )
+
+                except Exception as error:
+                    st.warning(
+                        f"La recopilación terminó, pero no se pudo guardar "
+                        f"el respaldo en GitHub: {error}"
+                    )
 
 
 # Descargar base histórica
