@@ -574,19 +574,38 @@ with col2:
         key="historical_end"
     )
 
+
 st.divider()
-st.subheader("🔗 Prueba de conexión con GitHub")
+st.subheader("💾 Respaldo permanente en GitHub")
 
-if st.button("PROBAR CONEXIÓN GITHUB"):
+if st.button("GUARDAR BASE HISTÓRICA EN GITHUB", type="primary"):
 
-    try:
-        if test_connection():
-            st.success(
-                "Conexión correcta con el repositorio EDGE."
+    rows = st.session_state.edge_football_rows
+
+    if not rows:
+        st.error(
+            "La base está vacía. No se guardó nada en GitHub."
+        )
+
+    else:
+        try:
+            historical_df = pd.DataFrame(rows)
+
+            csv_content = historical_df.to_csv(
+                index=False
             )
 
-    except Exception as error:
-        st.error(str(error))
+            save_csv(csv_content)
+
+            st.success(
+                f"Respaldo guardado correctamente. "
+                f"Partidos almacenados: {len(historical_df)}."
+            )
+
+        except Exception as error:
+            st.error(
+                f"No se pudo guardar el respaldo: {error}"
+            )
 
 
 # ==========================================
