@@ -8,6 +8,9 @@ from football_model import predict_football
 from basketball_model import predict_basketball
 from value_engine import evaluate_odds
 
+import pandas as pd
+
+from football_collector import collect_batch
 
 # ==========================================
 # FUNCIONES PARA FORMATEAR LOS PARTIDOS
@@ -519,3 +522,161 @@ if st.button("Consultar semana completa"):
 
         except Exception as e:
             st.error(f"Error consultando la semana: {e}")
+
+
+# ==========================================
+# CENTRO DE DATOS HISTORICOS EDGE
+# ==========================================
+
+st.divider()
+
+st.header("🗄️ CENTRO DE DATOS HISTÓRICOS")
+
+st.write(
+    "Recopilación de partidos de todas las competiciones "
+    "disponibles en Football-Data.org."
+)
+
+# Inicializar almacenamiento de sesión
+
+if "edge_football_rows" not in st.session_state:
+    st.session_state.edge_football_rows = []
+
+if "edge_next_date" not in st.session_state:
+    st.session_state.edge_next_date = None
+
+if "edge_collection_finished" not in st.session_state:
+    st.session_state.edge_collection_finished = False
+
+
+# Selección del periodo
+
+col1, col2 = st.columns(2)
+
+with col1:
+    historical_start = st.date_input(
+        "Fecha inicial histórica",
+        value=date(2023, 10, 1),
+        key="historical_start"
+    )
+
+with col2:
+    historical_end = st.date_input(
+        "Fecha final histórica",
+        value=date.today(),
+        key="historical_end"
+    )
+
+
+# Mostrar estadísticas
+
+st.divider()
+
+total_matches = len(st.session_state.edge_football_rows)
+
+st.metric(
+    "Partidos acumulados en esta sesión",
+    total_matches
+)
+
+if st.session_state.edge_next_date:
+    st.info(
+        "Próxima fecha pendiente: "
+        + st.session_state.edge_next_date.strftime("%d/%m/%Y")
+    )
+
+
+# Iniciar o continuar recopilación
+
+if st.button("🚀 RECOPILAR SIGUIENTE TANDA", type="primary"):
+
+    if historical_end < historical_start:
+        st.error("La fecha final no puede ser anterior a la inicial.")
+
+    else:
+
+        if st.session_state.edge_next_date is None:
+            start_to_collect = historical_start
+        else:
+            start_to_collect = st.session_state.edge_next_date
+
+        if start_to_collect > historical_end:
+            st.success("El periodo seleccionado ya está recopilado.")
+
+        else:
+
+            with st.spinner(
+                "Recopilando partidos históricos. Esto puede tardar..."
+            ):
+
+                result = collect_batch(
+                    start_date=start_to_collect,
+                    end_date=historical_end,
+                    existing_rows=st.session_state.edge_football_rows,
+                    max_blocks=3,
+                    delay_seconds=7
+                )
+
+            st.session_state.edge_football_rows = result["rows"]
+
+            st.session_state.edge_next_date = result["next_date"]
+
+            st.session_state.edge_collection_finished = result["finished"]
+
+            st.success(
+                f"Tanda terminada. "
+                f"Partidos nuevos: {result['new_matches']}"
+            )
+
+            for message in result["messages"]:
+                st.write("• " + message)
+
+            if result["finished"]:
+                st.success("¡Periodo histórico completado!")
+
+            elif result["stopped"]:
+                st.warning(
+                    "La recopilación se detuvo por un error o límite. "
+                    "Revisa los mensajes antes de continuar."
+                )
+
+
+# Descargar base histórica
+
+if st.session_state.edge_football_rows:
+
+    st.divider()
+
+    df_history = pd.DataFrame(
+        st.session_state.edge_football_rows
+    )
+
+    st.subheader("📊 Base histórica recopilada")
+
+    st.dataframe(
+        df_history,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    csv_data = df_history.to_csv(
+        index=False
+    ).encode("utf-8-sig")
+
+    st.download_button(
+        label="⬇️ DESCARGAR BASE HISTÓRICA CSV",
+        data=csv_data,
+        file_name="EDGE_futbol_historico.csv",
+        mime="text/csv"
+    )
+
+
+# Reiniciar recopilación
+
+if st.button("Reiniciar recopilación de esta sesión"):
+
+    st.session_state.edge_football_rows = []
+    st.session_state.edge_next_date = None
+    st.session_state.edge_collection_finished = False
+
+    st.rerun()
