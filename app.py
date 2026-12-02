@@ -1,4 +1,5 @@
 import io
+import time
 import streamlit as st
 
 from github_storage import (
