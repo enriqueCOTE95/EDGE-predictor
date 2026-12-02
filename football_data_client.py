@@ -32,9 +32,12 @@ def _request(endpoint, params=None):
             "Se alcanzó el límite de consultas de football-data.org."
         )
 
-    response.raise_for_status()
+    if response.status_code != 200:
+    raise RuntimeError(
+        f"Error HTTP {response.status_code}: {response.text}"
+    )
 
-    return response.json()
+return response.json()
 
 
 def get_competitions():
