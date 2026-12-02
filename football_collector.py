@@ -59,8 +59,17 @@ def _format_match(match):
     }
 
 
+
 def _is_empty(value):
     """Comprueba si un campo está vacío, incluyendo NaN."""
+
+    if value is None:
+        return True
+
+    try:
+        return bool(pd.isna(value))
+    except (TypeError, ValueError):
+        return isinstance(value, str) and value.strip() == ""
 
     if value is None:
         return True
