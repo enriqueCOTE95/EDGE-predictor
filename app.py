@@ -962,33 +962,31 @@ if st.button(
                             )
                         )
 
-                    
-# Preparar los nuevos datos sin avanzar todavía el cursor
+                        # Preparar los nuevos datos sin avanzar todavía el cursor
 
-new_rows = result["rows"]
+                        new_rows = result["rows"]
 
-historical_df = pd.DataFrame(new_rows)
+                        historical_df = pd.DataFrame(new_rows)
 
-# Primero guardar los partidos en GitHub
-save_csv(
-    historical_df.to_csv(index=False)
-)
+                        # Primero guardar los partidos en GitHub
 
-# Solo después de confirmar el guardado, actualizar la sesión
+                        save_csv(
+                            historical_df.to_csv(index=False)
+                        )
 
-st.session_state.edge_football_rows = new_rows
+                        # Solo después de confirmar el guardado, actualizar la sesión
 
-total_new += result["new_matches"]
-total_updated += result["updated_matches"]
+                        st.session_state.edge_football_rows = new_rows
 
-current_date = result["next_date"]
+                        total_new += result["new_matches"]
+                        total_updated += result["updated_matches"]
 
-st.session_state.edge_next_date = current_date
+                        current_date = result["next_date"]
 
-processed_blocks += 1
+                        st.session_state.edge_next_date = current_date
 
-                    
-                    
+                        processed_blocks += 1
+
                         # Guardar progreso después de cada bloque
 
                         progress_data = {
