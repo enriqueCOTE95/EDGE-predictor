@@ -7,6 +7,7 @@ from football_data_client import get_matches
 
 def _match_key(match):
     """Identificador único para evitar partidos duplicados."""
+
     match_id = match.get("ID partido")
 
     if match_id is not None:
@@ -24,7 +25,11 @@ def _format_match(match):
     """Convierte la respuesta de la API en una fila uniforme."""
 
     competition = match.get("competition") or {}
-    area = competition.get("area") or {}
+
+    # El área puede venir directamente en el partido.
+    # Conservamos la segunda opción como respaldo.
+    area = match.get("area") or competition.get("area") or {}
+
     home = match.get("homeTeam") or {}
     away = match.get("awayTeam") or {}
     score = match.get("score") or {}
@@ -65,6 +70,7 @@ def collect_batch(
     """
     Recopila partidos en bloques de máximo 10 días.
     Procesa hasta 3 bloques por ejecución.
+    Evita duplicados y controla errores de la API.
     """
 
     rows = list(existing_rows or [])
