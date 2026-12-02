@@ -148,7 +148,6 @@ st.sidebar.markdown("---")
 st.sidebar.caption("Versión experimental 1.1")
 
 st.info(
-    "Conexión API-Sports activa. "
     "Los motores predictivos están en fase de desarrollo."
 )
 
