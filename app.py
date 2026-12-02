@@ -1248,32 +1248,6 @@ with st.expander("Recopilación manual anterior"):
                         )
 
 
-            # Guardar automáticamente en GitHub
-
-            if st.session_state.edge_football_rows:
-
-                historical_df = pd.DataFrame(
-                    st.session_state.edge_football_rows
-                )
-
-                csv_content = historical_df.to_csv(
-                    index=False
-                )
-
-                try:
-                    save_csv(csv_content)
-
-                    st.success(
-                        "💾 Base histórica respaldada automáticamente en GitHub."
-                    )
-
-                except Exception as error:
-                    st.warning(
-                        f"La recopilación terminó, pero no se pudo guardar "
-                        f"el respaldo en GitHub: {error}"
-                    )
-
-
 # Descargar base histórica
 
 if st.session_state.edge_football_rows:
