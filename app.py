@@ -962,9 +962,21 @@ if st.button(
                             )
                         )
 
-                     st.session_state.edge_football_rows = (
-    result["rows"]
+                    
+# Preparar los nuevos datos sin avanzar todavía el cursor
+
+new_rows = result["rows"]
+
+historical_df = pd.DataFrame(new_rows)
+
+# Primero guardar los partidos en GitHub
+save_csv(
+    historical_df.to_csv(index=False)
 )
+
+# Solo después de confirmar el guardado, actualizar la sesión
+
+st.session_state.edge_football_rows = new_rows
 
 total_new += result["new_matches"]
 total_updated += result["updated_matches"]
@@ -975,15 +987,8 @@ st.session_state.edge_next_date = current_date
 
 processed_blocks += 1
 
-# Guardar base histórica después de cada bloque
-
-historical_df = pd.DataFrame(
-    st.session_state.edge_football_rows
-)
-
-save_csv(
-    historical_df.to_csv(index=False)
-)
+                    
+                    
                         # Guardar progreso después de cada bloque
 
                         progress_data = {
