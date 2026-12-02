@@ -417,14 +417,14 @@ if st.button("Consultar partidos"):
                 full_time = score.get("fullTime", {})
 
                 rows.append({
-                    "Competición": match.get("competition", {}).get("name"),
-                    "Local": match.get("homeTeam", {}).get("name"),
-                    "Visitante": match.get("awayTeam", {}).get("name"),
-                    "Fecha": match.get("utcDate"),
-                    "Estado": match.get("status"),
-                    "Goles local": full_time.get("home"),
-                    "Goles visitante": full_time.get("away")
-                })
+    "Fecha": match.get("utcDate"),
+    "Competición": match.get("competition", {}).get("name"),
+    "Local": match.get("homeTeam", {}).get("name"),
+    "Visitante": match.get("awayTeam", {}).get("name"),
+    "Estado": match.get("status"),
+    "Goles local": score.get("home"),
+    "Goles visitante": score.get("away")
+})
 
             st.dataframe(rows, use_container_width=True)
 
