@@ -25,9 +25,6 @@ def _format_match(match):
     """Convierte la respuesta de la API en una fila uniforme."""
 
     competition = match.get("competition") or {}
-
-    # El área puede venir directamente en el partido.
-    # Conservamos la segunda opción como respaldo.
     area = match.get("area") or competition.get("area") or {}
 
     home = match.get("homeTeam") or {}
@@ -60,6 +57,12 @@ def _format_match(match):
     }
 
 
+def _is_empty(value):
+    """Comprueba si un campo está vacío."""
+
+    return value is None or value == ""
+
+
 def collect_batch(
     start_date,
     end_date,
@@ -69,21 +72,22 @@ def collect_batch(
 ):
     """
     Recopila partidos en bloques de máximo 10 días.
-    Procesa hasta 3 bloques por ejecución.
-    Evita duplicados y controla errores de la API.
+    Inserta partidos nuevos y completa campos vacíos
+    de partidos que ya existen.
     """
 
     rows = list(existing_rows or [])
     messages = []
 
-    known_keys = {
-        _match_key(row)
-        for row in rows
-    }
+    known_keys = {}
+
+    for index, row in enumerate(rows):
+        known_keys[_match_key(row)] = index
 
     current_date = start_date
     processed_blocks = 0
     new_matches = 0
+    updated_matches = 0
     stopped = False
 
     while current_date <= end_date and processed_blocks < max_blocks:
@@ -99,26 +103,52 @@ def collect_batch(
         try:
             data = get_matches(date_from, date_to)
             matches = data.get("matches", [])
-            
+
             added_in_block = 0
+            updated_in_block = 0
 
             for match in matches:
+
                 row = _format_match(match)
                 key = _match_key(row)
 
                 if key not in known_keys:
+
                     rows.append(row)
-                    known_keys.add(key)
+                    known_keys[key] = len(rows) - 1
+
                     added_in_block += 1
                     new_matches += 1
+
+                else:
+
+                    existing_index = known_keys[key]
+                    existing_row = rows[existing_index]
+
+                    changed = False
+
+                    for field, value in row.items():
+
+                        if (
+                            _is_empty(existing_row.get(field))
+                            and not _is_empty(value)
+                        ):
+                            existing_row[field] = value
+                            changed = True
+
+                    if changed:
+                        updated_in_block += 1
+                        updated_matches += 1
 
             messages.append(
                 f"{date_from} a {date_to}: "
                 f"{len(matches)} encontrados, "
-                f"{added_in_block} nuevos."
+                f"{added_in_block} nuevos, "
+                f"{updated_in_block} actualizados."
             )
 
         except Exception as error:
+
             error_text = str(error)
 
             if "HTTP 403" in error_text:
@@ -155,6 +185,7 @@ def collect_batch(
         "messages": messages,
         "processed_blocks": processed_blocks,
         "new_matches": new_matches,
+        "updated_matches": updated_matches,
         "finished": finished,
         "stopped": stopped,
         "next_date": current_date
