@@ -574,8 +574,9 @@ with col2:
     )
 
 
+
 # ==========================================
-# IMPORTAR BASE HISTÓRICA ANTERIOR
+# IMPORTAR Y FUSIONAR BASE HISTÓRICA ANTERIOR
 # ==========================================
 
 st.subheader("📂 Recuperar base histórica anterior")
@@ -586,50 +587,119 @@ uploaded_csv = st.file_uploader(
     key="edge_upload_csv"
 )
 
+
+def is_empty(value):
+    """Detecta valores vacíos, incluyendo NaN."""
+    if value is None:
+        return True
+
+    try:
+        if pd.isna(value):
+            return True
+    except (TypeError, ValueError):
+        pass
+
+    return isinstance(value, str) and value.strip() == ""
+
+
+def normalize_match_id(value):
+    """Normaliza el ID para evitar diferencias entre 535190 y 535190.0."""
+    if is_empty(value):
+        return None
+
+    value = str(value).strip()
+
+    try:
+        numeric_value = float(value)
+
+        if numeric_value.is_integer():
+            return str(int(numeric_value))
+
+    except (ValueError, TypeError):
+        pass
+
+    return value
+
+
 if uploaded_csv is not None:
 
-    if st.button("IMPORTAR BASE HISTÓRICA"):
+    if st.button("IMPORTAR Y FUSIONAR BASE HISTÓRICA"):
 
         try:
             imported_df = pd.read_csv(uploaded_csv)
-
             imported_rows = imported_df.to_dict("records")
 
             existing_rows = st.session_state.edge_football_rows
 
-            existing_keys = {
-                str(row.get("ID partido"))
-                for row in existing_rows
-                if row.get("ID partido") is not None
-            }
+            # Crear índice de partidos que EDGE ya tiene
+            existing_keys = {}
+
+            for index, row in enumerate(existing_rows):
+                key = normalize_match_id(row.get("ID partido"))
+
+                if key is not None:
+                    existing_keys[key] = index
 
             added = 0
+            updated = 0
+            unchanged = 0
 
-            for row in imported_rows:
+            for imported_row in imported_rows:
 
-                match_id = row.get("ID partido")
+                key = normalize_match_id(
+                    imported_row.get("ID partido")
+                )
 
-                if pd.isna(match_id):
+                if key is None:
                     continue
 
-                key = str(int(match_id))
-
+                # Si el partido no existe, agregarlo
                 if key not in existing_keys:
-                    existing_rows.append(row)
-                    existing_keys.add(key)
+
+                    existing_rows.append(imported_row)
+                    existing_keys[key] = len(existing_rows) - 1
                     added += 1
+
+                else:
+                    # Si existe, completar únicamente campos vacíos
+                    index = existing_keys[key]
+                    current_row = existing_rows[index]
+
+                    changed = False
+
+                    for field, value in imported_row.items():
+
+                        if (
+                            is_empty(current_row.get(field))
+                            and not is_empty(value)
+                        ):
+                            current_row[field] = value
+                            changed = True
+
+                    if changed:
+                        updated += 1
+                    else:
+                        unchanged += 1
 
             st.session_state.edge_football_rows = existing_rows
 
-            st.success(
-                f"Importación terminada. "
-                f"Registros agregados: {added}. "
-                f"Total en EDGE: {len(existing_rows)}."
+            st.success("Fusión de base histórica terminada.")
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.metric("Partidos agregados", added)
+            col2.metric("Partidos actualizados", updated)
+            col3.metric("Sin cambios", unchanged)
+
+            st.info(
+                f"Total acumulado en EDGE: "
+                f"{len(existing_rows)} partidos."
             )
 
         except Exception as error:
-            st.error(f"No se pudo importar el archivo: {error}")
-
+            st.error(
+                f"No se pudo importar la base histórica: {error}"
+            )
 
 # Mostrar estadísticas
 
