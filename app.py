@@ -574,6 +574,19 @@ with col2:
         key="historical_end"
     )
 
+st.divider()
+st.subheader("🔗 Prueba de conexión con GitHub")
+
+if st.button("PROBAR CONEXIÓN GITHUB"):
+
+    try:
+        if test_connection():
+            st.success(
+                "Conexión correcta con el repositorio EDGE."
+            )
+
+    except Exception as error:
+        st.error(str(error))
 
 
 # ==========================================
