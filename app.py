@@ -347,3 +347,41 @@ with col2:
 
         except Exception as e:
             st.error(f"Error en baloncesto: {e}")
+            
+            
+# ==========================================
+# PRUEBA DE CONEXION FOOTBALL-DATA.ORG
+# ==========================================
+
+from football_data_client import get_competitions
+
+st.divider()
+st.subheader("Prueba de conexión: Football-Data.org")
+
+if st.button("Consultar competiciones disponibles"):
+    try:
+        data = get_competitions()
+
+        competitions = data.get("competitions", [])
+
+        st.success(
+            f"Conexión correcta. Competiciones recibidas: {len(competitions)}"
+        )
+
+        if competitions:
+            rows = []
+
+            for comp in competitions:
+                rows.append({
+                    "Competición": comp.get("name"),
+                    "Código": comp.get("code"),
+                    "País": comp.get("area", {}).get("name")
+                })
+
+            st.dataframe(rows, use_container_width=True)
+        else:
+            st.warning("La API respondió, pero no devolvió competiciones.")
+
+    except Exception as e:
+        st.error(f"Error de conexión: {e}")
+
