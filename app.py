@@ -463,12 +463,14 @@ st.subheader("3. Prueba de cobertura semanal")
 fecha_inicio = st.date_input(
     "Fecha inicial",
     value=date(2026, 11, 23),
+    format="DD/MM/YYYY",
     key="fecha_inicio_semanal"
 )
 
 fecha_final = st.date_input(
     "Fecha final",
     value=date(2026, 11, 29),
+    format="DD/MM/YYYY",
     key="fecha_final_semanal"
 )
 
