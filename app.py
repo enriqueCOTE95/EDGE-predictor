@@ -855,7 +855,7 @@ if st.session_state.edge_football_rows:
             f"el respaldo en GitHub: {error}"
         )
 
-            st.success(
+        st.success(
                 f"Tanda terminada. "
                 f"Partidos nuevos: {result['new_matches']}"
             )
