@@ -962,29 +962,28 @@ if st.button(
                             )
                         )
 
-                        st.session_state.edge_football_rows = (
-                            result["rows"]
-                        )
+                     st.session_state.edge_football_rows = (
+    result["rows"]
+)
 
-                        total_new += result["new_matches"]
-                        total_updated += result["updated_matches"]
+total_new += result["new_matches"]
+total_updated += result["updated_matches"]
 
-                        current_date = result["next_date"]
+current_date = result["next_date"]
 
-                        st.session_state.edge_next_date = current_date
+st.session_state.edge_next_date = current_date
 
-                        processed_blocks += 1
+processed_blocks += 1
 
-                        # Guardar base histórica después de cada bloque
+# Guardar base histórica después de cada bloque
 
-                        historical_df = pd.DataFrame(
-                            st.session_state.edge_football_rows
-                        )
+historical_df = pd.DataFrame(
+    st.session_state.edge_football_rows
+)
 
-                        save_csv(
-                            historical_df.to_csv(index=False)
-                        )
-
+save_csv(
+    historical_df.to_csv(index=False)
+)
                         # Guardar progreso después de cada bloque
 
                         progress_data = {
