@@ -411,6 +411,7 @@ st.subheader("2. Consulta de partidos por fecha")
 fecha_prueba = st.date_input(
     "Selecciona una fecha",
     value=date.today(),
+    format="DD/MM/YYYY",
     key="fecha_prueba"
 )
 
