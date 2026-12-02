@@ -17,7 +17,7 @@ from value_engine import evaluate_odds
 
 import pandas as pd
 
-from football_collector import collect_batch
+from football_collector import collect_batch, collect_one_block
 
 # ==========================================
 # FUNCIONES PARA FORMATEAR LOS PARTIDOS
