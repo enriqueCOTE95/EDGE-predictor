@@ -561,7 +561,7 @@ with col1:
     historical_start = st.date_input(
         "Fecha inicial histórica",
         value=date(2023, 10, 1),
-        format="DD/MM/YYYY"
+        format="DD/MM/YYYY",
         key="historical_start"
     )
 
@@ -569,7 +569,7 @@ with col2:
     historical_end = st.date_input(
         "Fecha final histórica",
         value=date.today(),
-        format="DD/MM/YYYY"
+        format="DD/MM/YYYY",
         key="historical_end"
     )
 
