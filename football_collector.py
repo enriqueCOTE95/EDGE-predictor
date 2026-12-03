@@ -8,6 +8,7 @@ from football_data_client import get_matches
 
 def _match_key(match):
     """Genera una clave única para identificar cada partido."""
+
     match_id = match.get("ID partido")
 
     if match_id is not None:
@@ -22,7 +23,8 @@ def _match_key(match):
 
 
 def _format_match(match):
-    """Convierte un partido de football-data.org al formato de EDGE."""
+    """Convierte un partido al formato histórico de EDGE."""
+
     competition = match.get("competition") or {}
     area = match.get("area") or competition.get("area") or {}
     season = match.get("season") or {}
@@ -57,6 +59,7 @@ def _format_match(match):
 
 def _is_empty(value):
     """Comprueba si un campo está vacío, incluyendo NaN."""
+
     if value is None:
         return True
 
@@ -68,26 +71,53 @@ def _is_empty(value):
 
 def collect_one_block(start_date, end_date, existing_rows=None):
     """
-    Recopila un bloque de máximo 10 días y combina
-    los resultados con los partidos existentes.
+    Recopila un bloque de máximo 10 días.
+
+    IMPORTANTE:
+    Si la consulta falla o la respuesta no es válida,
+    lanza un error y NO devuelve una fecha siguiente.
     """
+
     if existing_rows is None:
         existing_rows = []
 
     start_date = pd.to_datetime(start_date).date()
     end_date = pd.to_datetime(end_date).date()
 
+    if end_date < start_date:
+        raise ValueError(
+            "La fecha final no puede ser anterior a la inicial."
+        )
+
     block_end = min(
         end_date,
         start_date + timedelta(days=9)
     )
 
+    # Si falla, la excepción se propaga.
+    # No se avanza ninguna fecha.
     data = get_matches(
         start_date.isoformat(),
         block_end.isoformat()
     )
 
-    matches = data.get("matches", [])
+    # Validación adicional antes de procesar.
+    if not isinstance(data, dict):
+        raise RuntimeError(
+            "La respuesta de la API no es un objeto válido."
+        )
+
+    if "matches" not in data:
+        raise RuntimeError(
+            "La respuesta no contiene la lista de partidos."
+        )
+
+    matches = data["matches"]
+
+    if not isinstance(matches, list):
+        raise RuntimeError(
+            "La lista de partidos tiene un formato incorrecto."
+        )
 
     rows_by_key = {
         _match_key(row): row.copy()
@@ -98,24 +128,43 @@ def collect_one_block(start_date, end_date, existing_rows=None):
     updated_matches = 0
 
     for match in matches:
+
+        if not isinstance(match, dict):
+            raise RuntimeError(
+                "Se recibió un partido con formato incorrecto."
+            )
+
+        if match.get("id") is None:
+            raise RuntimeError(
+                "Se recibió un partido sin identificador."
+            )
+
         formatted = _format_match(match)
         key = _match_key(formatted)
 
         if key not in rows_by_key:
+
             rows_by_key[key] = formatted
             new_matches += 1
+
         else:
+
             existing = rows_by_key[key]
             changed = False
 
             for field, value in formatted.items():
-                if _is_empty(existing.get(field)) and not _is_empty(value):
+
+                if (
+                    _is_empty(existing.get(field))
+                    and not _is_empty(value)
+                ):
                     existing[field] = value
                     changed = True
 
             if changed:
                 updated_matches += 1
 
+    # Solo se llega aquí si la respuesta fue válida.
     next_date = block_end + timedelta(days=1)
     finished = next_date > end_date
 
@@ -127,7 +176,8 @@ def collect_one_block(start_date, end_date, existing_rows=None):
         "start_date": start_date,
         "end_date": block_end,
         "next_date": next_date,
-        "finished": finished
+        "finished": finished,
+        "validated": True
     }
 
 
@@ -140,9 +190,11 @@ def collect_batch(
 ):
     """
     Recopila varios bloques consecutivos.
-    Respeta el límite de fechas de la API y permite
-    continuar desde la siguiente fecha pendiente.
+
+    Si un bloque falla, se detiene y conserva
+    como próxima fecha la fecha que falló.
     """
+
     if existing_rows is None:
         existing_rows = []
 
@@ -158,14 +210,29 @@ def collect_batch(
     finished = False
     stopped = False
 
-    while current_date <= final_date and processed_blocks < max_blocks:
+    if final_date < current_date:
+        raise ValueError(
+            "La fecha final no puede ser anterior a la inicial."
+        )
+
+    while (
+        current_date <= final_date
+        and processed_blocks < max_blocks
+    ):
 
         try:
+
             result = collect_one_block(
                 start_date=current_date,
                 end_date=final_date,
                 existing_rows=all_rows
             )
+
+            # No aceptar resultados que no estén validados.
+            if result.get("validated") is not True:
+                raise RuntimeError(
+                    "El bloque no fue validado correctamente."
+                )
 
             all_rows = result["rows"]
 
@@ -191,23 +258,11 @@ def collect_batch(
                 time.sleep(delay_seconds)
 
         except Exception as error:
-            error_text = str(error)
 
-            if "403" in error_text:
-                messages.append(
-                    f"Acceso restringido por la API en el bloque "
-                    f"que comienza el {current_date}."
-                )
-            elif "429" in error_text:
-                messages.append(
-                    "Límite de solicitudes alcanzado. "
-                    "Puedes volver a intentarlo más tarde."
-                )
-            else:
-                messages.append(
-                    f"Error al recopilar desde {current_date}: "
-                    f"{error_text}"
-                )
+            messages.append(
+                f"Bloque NO completado desde {current_date}. "
+                f"La fecha se conserva para reintentar. Error: {error}"
+            )
 
             stopped = True
             break
