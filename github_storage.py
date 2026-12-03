@@ -110,11 +110,26 @@ def _save_github_file(url, content, message):
 
 
 def load_csv():
-    """Descarga el CSV histórico desde GitHub."""
+    """Descarga el CSV histórico directamente desde GitHub."""
 
-    content, _ = _load_github_file(API_URL)
+    raw_url = (
+        "https://raw.githubusercontent.com/"
+        "enriqueCOTE95/EDGE-predictor/"
+        "main/data/football_history.csv"
+    )
 
-    return content
+    response = requests.get(
+        raw_url,
+        timeout=60
+    )
+
+    if response.status_code != 200:
+        raise RuntimeError(
+            f"No se pudo descargar la base histórica. "
+            f"Error HTTP {response.status_code}."
+        )
+
+    return response.content.decode("utf-8-sig")
 
 
 def save_csv(csv_content):
