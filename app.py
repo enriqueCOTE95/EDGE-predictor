@@ -1053,68 +1053,24 @@ if st.button(
                         if current_date <= historical_end:
                             time.sleep(7)
 
+                    
                     except Exception as error:
 
-                        error_text = str(error)
+                        errors.append(
+                            f"El bloque que comienza el "
+                            f"{current_date} NO se completó. "
+                            f"EDGE conserva esta fecha para reintentar. "
+                            f"Detalle: {error}"
+                        )
 
-                        if "403" in error_text:
+                        # MUY IMPORTANTE:
+                        # No avanzar la fecha.
+                        # No marcar el bloque como completado.
+                        # No guardar un progreso que lo salte.
 
-                            restricted_period = {
-                                "start_date": current_date.isoformat(),
-                                "end_date": block_end.isoformat()
-                            }
+                        st.session_state.edge_next_date = current_date
 
-                            st.session_state.edge_restricted_periods.append(
-                                restricted_period
-                            )
-
-                            current_date = block_end + pd.Timedelta(days=1)
-
-                            st.session_state.edge_next_date = current_date
-
-                            progress_data = {
-                                "start_date": selected_start,
-                                "end_date": selected_end,
-                                "next_date": current_date.isoformat(),
-                                "finished": current_date > historical_end,
-                                "restricted_periods": (
-                                    st.session_state.edge_restricted_periods
-                                )
-                            }
-
-                            try:
-                                save_progress(progress_data)
-                            except Exception as save_error:
-                                errors.append(
-                                    "No se pudo guardar el avance después "
-                                    f"del error 403: {save_error}"
-                                )
-                                break
-
-                            errors.append(
-                                f"Periodo restringido: {restricted_period}"
-                            )
-
-                            processed_blocks += 1
-
-                            if current_date <= historical_end:
-                                time.sleep(7)
-
-                        elif "429" in error_text:
-
-                            errors.append(
-                                "La API alcanzó su límite de solicitudes. "
-                                "La fecha pendiente se conservó para "
-                                "continuar más tarde."
-                            )
-                            break
-
-                        else:
-
-                            errors.append(
-                                f"Error desde {current_date}: {error_text}"
-                            )
-                            break
+                        break
 
             # ==========================================
             # RESUMEN DE LA EJECUCION
