@@ -896,13 +896,16 @@ if st.button(
 
         # Detectar si se está trabajando con un periodo diferente
 
-            st.write("DEBUG - Inicio guardado:", st.session_state.edge_progress_start)
-            st.write("DEBUG - Final guardado:", st.session_state.edge_progress_end)
+        st.write("DEBUG - Inicio guardado:", st.session_state.edge_progress_start)
+        st.write("DEBUG - Final guardado:", st.session_state.edge_progress_end)
+        st.write("DEBUG - Inicio seleccionado:", selected_start)
+        st.write("DEBUG - Final seleccionado:", selected_end)
+        st.write("DEBUG - Próxima fecha:", st.session_state.edge_next_date)
 
-            st.write("DEBUG - Inicio seleccionado:", selected_start)
-            st.write("DEBUG - Final seleccionado:", selected_end)
-
-            st.write("DEBUG - Próxima fecha:", st.session_state.edge_next_date)
+        different_period = (
+            st.session_state.edge_progress_start != selected_start
+            or st.session_state.edge_progress_end != selected_end
+        )
 
         different_period = (
             st.session_state.edge_progress_start != selected_start
