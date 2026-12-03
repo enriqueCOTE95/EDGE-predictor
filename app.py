@@ -1159,6 +1159,41 @@ if st.button(
 
 with st.expander("Recopilación manual anterior"):
 
+    
+    if st.button("🔎 VERIFICAR PERIODO SIN MODIFICAR LA BASE"):
+
+        if historical_end < historical_start:
+            st.error("La fecha final no puede ser anterior a la inicial.")
+
+        elif (historical_end - historical_start).days > 9:
+            st.warning("Selecciona un periodo máximo de 10 días.")
+
+        else:
+            try:
+                with st.spinner("Consultando directamente la API..."):
+
+                    result = collect_one_block(
+                        start_date=historical_start,
+                        end_date=historical_end,
+                        existing_rows=[]
+                    )
+
+                st.success(
+                    f"Consulta terminada. "
+                    f"Partidos encontrados: {result['found_matches']}"
+                )
+
+                if result["rows"]:
+                    st.dataframe(
+                        pd.DataFrame(result["rows"]),
+                        use_container_width=True
+                    )
+                else:
+                    st.warning("La API no devolvió partidos para este periodo.")
+
+            except Exception as error:
+                st.error(f"Error durante la verificación: {error}")
+
     if st.button("RECOPILAR SIGUIENTE TANDA"):
 
         if historical_end < historical_start:
