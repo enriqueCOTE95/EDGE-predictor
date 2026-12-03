@@ -681,6 +681,34 @@ with col2:
         key="historical_end"
     )
 
+# COMPROBACION TEMPORAL DEL PROGRESO
+
+st.subheader("🔍 Diagnóstico del progreso")
+
+st.write(
+    "Inicio guardado:",
+    st.session_state.get("edge_progress_start")
+)
+
+st.write(
+    "Final guardado:",
+    st.session_state.get("edge_progress_end")
+)
+
+st.write(
+    "Inicio seleccionado:",
+    historical_start.isoformat()
+)
+
+st.write(
+    "Final seleccionado:",
+    historical_end.isoformat()
+)
+
+st.write(
+    "Próxima fecha:",
+    st.session_state.get("edge_next_date")
+)
 
 st.divider()
 st.subheader("💾 Respaldo permanente en GitHub")
