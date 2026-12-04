@@ -1189,6 +1189,104 @@ with st.expander("Recopilación manual anterior"):
             except Exception as error:
                 st.error(f"Error durante la verificación: {error}")
 
+
+    # ==========================================
+    # RECUPERAR PERIODOS HISTORICOS FALTANTES
+    # Esta herramienta NO modifica football_progress.json.
+    # ==========================================
+
+    st.divider()
+    st.subheader("🔧 Recuperar periodos históricos faltantes")
+    st.caption(
+        "Consulta un periodo de hasta 10 días, fusiona los partidos "
+        "por ID y guarda el CSV solo si hay cambios. "
+        "No modifica la próxima fecha de recopilación."
+    )
+
+    recovery_periods = {
+        "Julio 2025 (11 al 20)": (date(2025, 7, 11), date(2025, 7, 20)),
+        "Julio 2025 (21 al 30)": (date(2025, 7, 21), date(2025, 7, 30)),
+        "Agosto 2025 (10 al 19)": (date(2025, 8, 10), date(2025, 8, 19)),
+        "Agosto 2025 (20 al 29)": (date(2025, 8, 20), date(2025, 8, 29)),
+        "Agosto 28 a septiembre 6 de 2025": (date(2025, 8, 28), date(2025, 9, 6)),
+        "Septiembre 2025 (17 al 26)": (date(2025, 9, 17), date(2025, 9, 26)),
+        "Septiembre 27 a octubre 6 de 2025": (date(2025, 9, 27), date(2025, 10, 6)),
+        "Octubre 2025 (17 al 26)": (date(2025, 10, 17), date(2025, 10, 26)),
+        "Octubre 27 a noviembre 5 de 2025": (date(2025, 10, 27), date(2025, 11, 5)),
+        "Noviembre 2025 (6 al 15)": (date(2025, 11, 6), date(2025, 11, 15)),
+        "Noviembre 2025 (16 al 25)": (date(2025, 11, 16), date(2025, 11, 25)),
+        "Noviembre 26 a diciembre 5 de 2025": (date(2025, 11, 26), date(2025, 12, 5)),
+        "Diciembre 2025 (6 al 15)": (date(2025, 12, 6), date(2025, 12, 15)),
+    }
+
+    selected_recovery_period = st.selectbox(
+        "Selecciona el periodo que quieres recuperar",
+        list(recovery_periods.keys()),
+        key="edge_selected_recovery_period"
+    )
+
+    if st.button(
+        "🔧 CONSULTAR Y RECUPERAR ESTE PERIODO",
+        key="edge_recover_historical_period"
+    ):
+        recovery_start, recovery_end = recovery_periods[
+            selected_recovery_period
+        ]
+
+        try:
+            with st.spinner(
+                f"Consultando del {recovery_start} al {recovery_end}..."
+            ):
+                recovery_result = collect_one_block(
+                    start_date=recovery_start,
+                    end_date=recovery_end,
+                    existing_rows=st.session_state.edge_football_rows
+                )
+
+            if recovery_result.get("validated") is not True:
+                raise RuntimeError(
+                    "La consulta no superó la validación. "
+                    "No se guardó ningún cambio."
+                )
+
+            added_count = recovery_result["new_matches"]
+            updated_count = recovery_result["updated_matches"]
+
+            if added_count > 0 or updated_count > 0:
+                recovered_df = pd.DataFrame(recovery_result["rows"])
+                save_csv(recovered_df.to_csv(index=False))
+                st.session_state.edge_football_rows = recovery_result["rows"]
+
+                st.success(
+                    f"Periodo recuperado y guardado en GitHub. "
+                    f"Partidos encontrados por la API: "
+                    f"{recovery_result['found_matches']}. "
+                    f"Nuevos: {added_count}. "
+                    f"Actualizados: {updated_count}."
+                )
+            else:
+                st.info(
+                    f"Consulta validada. La API encontró "
+                    f"{recovery_result['found_matches']} partidos, "
+                    "pero no hubo registros nuevos ni campos por completar. "
+                    "El CSV no necesitó cambios."
+                )
+
+            st.write(
+                "Próxima fecha de la recopilación principal:",
+                st.session_state.edge_next_date
+            )
+            st.caption(
+                "El archivo de progreso no fue modificado."
+            )
+
+        except Exception as error:
+            st.error(
+                f"No se pudo completar la recuperación de este periodo: "
+                f"{error}. No se avanzó el progreso principal."
+            )
+
+
     if st.button("RECOPILAR SIGUIENTE TANDA"):
 
         if historical_end < historical_start:
