@@ -25,7 +25,12 @@ def _setting(name, default=None):
 
 
 EDGE_ENV = str(_setting("EDGE_ENV", "production")).strip().lower()
-GITHUB_BRANCH = str(_setting("GITHUB_BRANCH", "main")).strip()
+DEFAULT_GITHUB_BRANCH = (
+    "edge-v2-development" if EDGE_ENV == "development" else "main"
+)
+GITHUB_BRANCH = str(
+    _setting("GITHUB_BRANCH", DEFAULT_GITHUB_BRANCH)
+).strip()
 
 if not GITHUB_BRANCH:
     raise RuntimeError("GITHUB_BRANCH no puede estar vacío.")
