@@ -1,11 +1,34 @@
 import base64
 import json
+import os
 import requests
 import streamlit as st
 
+
 GITHUB_OWNER = "enriqueCOTE95"
 GITHUB_REPO = "EDGE-predictor"
-GITHUB_BRANCH = "main"
+
+
+def _setting(name, default=None):
+    """Lee primero variables de entorno y después Streamlit Secrets."""
+    value = os.getenv(name)
+
+    if value:
+        return value
+
+    try:
+        value = st.secrets.get(name)
+    except Exception:
+        value = None
+
+    return value if value else default
+
+
+EDGE_ENV = str(_setting("EDGE_ENV", "production")).strip().lower()
+GITHUB_BRANCH = str(_setting("GITHUB_BRANCH", "main")).strip()
+
+if not GITHUB_BRANCH:
+    raise RuntimeError("GITHUB_BRANCH no puede estar vacío.")
 
 GITHUB_FILE = "data/football_history.csv"
 GITHUB_PROGRESS_FILE = "data/football_progress.json"
@@ -21,12 +44,23 @@ PROGRESS_API_URL = (
 )
 
 
+def _assert_write_target():
+    """Impide que el entorno de desarrollo escriba en producción."""
+    if EDGE_ENV == "development" and GITHUB_BRANCH == "main":
+        raise RuntimeError(
+            "Protección de EDGE: el entorno está marcado como desarrollo, "
+            "pero GITHUB_BRANCH apunta a main. No se realizó ningún cambio. "
+            "Configura GITHUB_BRANCH=edge-v2-development."
+        )
+
+
 def _headers():
-    token = st.secrets.get("GITHUB_TOKEN")
+    token = _setting("GITHUB_TOKEN")
 
     if not token:
         raise RuntimeError(
-            "No se encontró GITHUB_TOKEN en Streamlit Secrets."
+            "No se encontró GITHUB_TOKEN en Streamlit Secrets "
+            "ni en las variables de entorno."
         )
 
     return {
@@ -37,8 +71,7 @@ def _headers():
 
 
 def _load_github_file(url):
-    """Descarga un archivo de GitHub y devuelve su contenido y SHA."""
-
+    """Descarga un archivo de la rama configurada y devuelve contenido y SHA."""
     response = requests.get(
         url,
         headers=_headers(),
@@ -57,15 +90,14 @@ def _load_github_file(url):
 
     data = response.json()
     content = data.get("content", "")
-
     decoded = base64.b64decode(content)
 
     return decoded.decode("utf-8-sig"), data.get("sha")
 
 
 def _save_github_file(url, content, message):
-    """Crea o actualiza un archivo en GitHub."""
-
+    """Crea o actualiza un archivo exclusivamente en la rama configurada."""
+    _assert_write_target()
     headers = _headers()
 
     response = requests.get(
@@ -109,31 +141,19 @@ def _save_github_file(url, content, message):
 
 
 def load_csv():
-    """Descarga el CSV histórico directamente desde GitHub."""
+    """Descarga el CSV histórico desde la rama configurada."""
+    content, _ = _load_github_file(API_URL)
 
-    raw_url = (
-        "https://raw.githubusercontent.com/"
-        "enriqueCOTE95/EDGE-predictor/"
-        "main/data/football_history.csv"
-    )
-
-    response = requests.get(
-        raw_url,
-        timeout=60
-    )
-
-    if response.status_code != 200:
+    if content is None:
         raise RuntimeError(
-            f"No se pudo descargar la base histórica. "
-            f"Error HTTP {response.status_code}."
+            f"No existe {GITHUB_FILE} en la rama {GITHUB_BRANCH}."
         )
 
-    return response.content.decode("utf-8-sig")
+    return content
 
 
 def save_csv(csv_content):
-    """Guarda o actualiza el CSV histórico en GitHub."""
-
+    """Guarda o actualiza el CSV en la rama configurada."""
     return _save_github_file(
         API_URL,
         csv_content,
@@ -142,8 +162,7 @@ def save_csv(csv_content):
 
 
 def load_progress():
-    """Recupera el progreso de recopilación desde GitHub."""
-
+    """Recupera el progreso de recopilación desde la rama configurada."""
     content, _ = _load_github_file(PROGRESS_API_URL)
 
     if content is None:
@@ -159,8 +178,7 @@ def load_progress():
 
 
 def save_progress(progress):
-    """Guarda el progreso de recopilación en GitHub."""
-
+    """Guarda el progreso de recopilación en la rama configurada."""
     content = json.dumps(
         progress,
         ensure_ascii=False,
@@ -175,8 +193,7 @@ def save_progress(progress):
 
 
 def test_connection():
-    """Comprueba el acceso al repositorio de EDGE."""
-
+    """Comprueba el acceso al repositorio y muestra la rama configurada."""
     url = (
         f"https://api.github.com/repos/"
         f"{GITHUB_OWNER}/{GITHUB_REPO}"
@@ -196,4 +213,3 @@ def test_connection():
         f"HTTP {response.status_code}. "
         f"{response.text[:300]}"
     )
-    
