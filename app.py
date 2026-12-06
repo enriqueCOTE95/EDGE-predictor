@@ -112,7 +112,7 @@ def format_basketball_games(games):
 # ==========================================
 
 st.set_page_config(
-    page_title="EDGE | Predictor deportivo",
+    page_title="EDGE V2 | Desarrollo | Predictor deportivo",
     page_icon="📊",
     layout="wide"
 )
@@ -134,10 +134,10 @@ div[data-testid="stMetric"] {
 </style>
 """, unsafe_allow_html=True)
 
-st.title("📊 EDGE")
-st.caption("PLATAFORMA DE ANÁLISIS Y PREDICCIÓN DEPORTIVA")
+st.title("📊 EDGE V2 — DESARROLLO")
+st.caption("PLATAFORMA DE ANÁLISIS Y PREDICCIÓN DEPORTIVA | ENTORNO DE DESARROLLO")
 
-st.sidebar.title("EDGE")
+st.sidebar.title("EDGE V2 · DEV")
 
 sport = st.sidebar.radio(
     "Selecciona el deporte",
@@ -145,7 +145,7 @@ sport = st.sidebar.radio(
 )
 
 st.sidebar.markdown("---")
-st.sidebar.caption("Versión experimental 1.1")
+st.sidebar.caption("V2 · DESARROLLO")
 
 st.info(
     "Los motores predictivos están en fase de desarrollo."
