@@ -78,6 +78,41 @@ def github_write(path,content,token,sha,message):
     if r.status_code not in (200,201):
         raise RuntimeError(f"No se pudo guardar {path}: HTTP {r.status_code} {r.text[:250]}")
 
+def github_write_many(files,token,message):
+    """Publish multiple files in one Git commit (atomic branch update)."""
+    if BRANCH!="edge-v2-development":
+        raise RuntimeError("Bloqueo de seguridad: live sync solo escribe en edge-v2-development.")
+    api=f"https://api.github.com/repos/{OWNER}/{REPO}"
+    headers=_gh_headers(token)
+    ref=requests.get(f"{api}/git/ref/heads/{BRANCH}",headers=headers,timeout=TIMEOUT)
+    ref.raise_for_status()
+    parent_sha=ref.json()["object"]["sha"]
+    parent=requests.get(f"{api}/git/commits/{parent_sha}",headers=headers,timeout=TIMEOUT)
+    parent.raise_for_status()
+    base_tree=parent.json()["tree"]["sha"]
+    tree=[]
+    for path,value in files.items():
+        blob=requests.post(f"{api}/git/blobs",headers=headers,
+            json={"content":value,"encoding":"utf-8"},timeout=TIMEOUT)
+        blob.raise_for_status()
+        tree.append({"path":path,"mode":"100644","type":"blob","sha":blob.json()["sha"]})
+    created_tree=requests.post(f"{api}/git/trees",headers=headers,
+        json={"base_tree":base_tree,"tree":tree},timeout=TIMEOUT)
+    created_tree.raise_for_status()
+    commit=requests.post(f"{api}/git/commits",headers=headers,
+        json={"message":message,"tree":created_tree.json()["sha"],"parents":[parent_sha]},
+        timeout=TIMEOUT)
+    commit.raise_for_status()
+    updated=requests.patch(f"{api}/git/refs/heads/{BRANCH}",headers=headers,
+        json={"sha":commit.json()["sha"],"force":False},timeout=TIMEOUT)
+    if updated.status_code not in (200,201):
+        raise RuntimeError(
+            "No se pudo publicar el commit atómico; la rama pudo cambiar durante "
+            f"la sincronización. No se publicó ningún archivo. HTTP {updated.status_code}: "
+            f"{updated.text[:250]}"
+        )
+    return commit.json()["sha"]
+
 def read_csv_rows(content):
     if not content: return []
     return [{f:(row.get(f,"") or "") for f in FIELDS}
@@ -198,9 +233,11 @@ def run_sync():
         "last_successful_sync":now if not failures else state.get("last_successful_sync"),
         "sources":results,"records_total":len(merged),"records_received_this_run":len(incoming),
         "records_added":added,"records_updated":changed,"partial_failure":bool(failures)})
-    github_write(LIVE_PATH,csv_text(merged),gh,csv_sha,"EDGE: sincronizar calendario y resultados")
-    github_write(STATE_PATH,json.dumps(state,ensure_ascii=False,indent=2),gh,state_sha,
-                 "EDGE: actualizar estado de sincronización")
+    commit_sha=github_write_many({
+        LIVE_PATH:csv_text(merged),
+        STATE_PATH:json.dumps(state,ensure_ascii=False,indent=2)
+    },gh,"EDGE: sincronizar calendario y estado en un solo commit")
+    state["github_commit"]=commit_sha
     return state
 
 if __name__=="__main__":
