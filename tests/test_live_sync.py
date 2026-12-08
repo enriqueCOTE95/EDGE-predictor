@@ -78,4 +78,32 @@ class LiveSyncTests(unittest.TestCase):
         self.assertEqual(restored[0]["home_team"], "León")
         self.assertEqual(restored[0]["competition"], "Primera División")
 
+
+    def test_atomic_write_publishes_both_files_in_one_commit(self):
+        from unittest.mock import patch, Mock
+        import live_sync
+        def response(payload, status=200):
+            item=Mock()
+            item.status_code=status
+            item.json.return_value=payload
+            item.text=""
+            item.raise_for_status.return_value=None
+            return item
+        with patch.object(live_sync.requests,"get",side_effect=[
+            response({"object":{"sha":"parent-sha"}}),
+            response({"tree":{"sha":"base-tree"}})
+        ]) as get, patch.object(live_sync.requests,"post",side_effect=[
+            response({"sha":"blob-csv"}), response({"sha":"blob-state"}),
+            response({"sha":"new-tree"}), response({"sha":"new-commit"})
+        ]) as post, patch.object(live_sync.requests,"patch",return_value=response({"ok":True})) as patch_ref:
+            sha=live_sync.github_write_many(
+                {"data/football_live_matches.csv":"a,b\\n1,2\\n",
+                 "data/football_sync_state.json":"{}"},
+                "test-token","atomic test"
+            )
+        self.assertEqual(sha,"new-commit")
+        self.assertEqual(post.call_count,4)
+        self.assertEqual(patch_ref.call_count,1)
+        self.assertEqual(patch_ref.call_args.kwargs["json"]["force"],False)
+
 if __name__=="__main__": unittest.main()
