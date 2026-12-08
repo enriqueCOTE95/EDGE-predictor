@@ -6,6 +6,8 @@ on:
       - edge-v2-development
     paths:
       - "live_sync.py"
+      - "live_data.py"
+      - "pages/**"
       - "tests/**"
       - ".github/workflows/edge-v2-tests.yml"
   pull_request:
