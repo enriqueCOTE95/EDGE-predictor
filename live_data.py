@@ -1,0 +1,69 @@
+"""Lectura segura del calendario incremental de EDGE V2."""
+from __future__ import annotations
+import base64
+import csv
+import io
+import json
+import requests
+
+OWNER, REPO = "enriqueCOTE95", "EDGE-predictor"
+LIVE_PATH = "data/football_live_matches.csv"
+STATE_PATH = "data/football_sync_state.json"
+TIMEOUT = 25
+
+
+def _headers(token):
+    if not token:
+        raise RuntimeError("Falta GITHUB_TOKEN para consultar el calendario EDGE.")
+    return {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+
+
+def _read_file(path, token, branch):
+    if branch != "edge-v2-development":
+        raise RuntimeError("Bloqueo EDGE: el calendario V2 solo se lee desde edge-v2-development.")
+    url = f"https://api.github.com/repos/{OWNER}/{REPO}/contents/{path}"
+    headers = _headers(token)
+    response = requests.get(url, headers=headers, params={"ref": branch}, timeout=TIMEOUT)
+    if response.status_code == 404:
+        return None
+    response.raise_for_status()
+    payload = response.json()
+    content = payload.get("content") or ""
+    if not content.strip() or payload.get("encoding") == "none":
+        raw_headers = dict(headers)
+        raw_headers["Accept"] = "application/vnd.github.raw+json"
+        raw = requests.get(url, headers=raw_headers, params={"ref": branch}, timeout=60)
+        raw.raise_for_status()
+        return raw.content.decode("utf-8-sig")
+    try:
+        return base64.b64decode(content).decode("utf-8-sig")
+    except Exception as exc:
+        raise RuntimeError(f"El archivo {path} no se pudo decodificar como UTF-8: {exc}") from exc
+
+
+def load_live_matches(token, branch="edge-v2-development"):
+    content = _read_file(LIVE_PATH, token, branch)
+    if content is None:
+        return []
+    return [
+        {key: (value or "") for key, value in row.items()}
+        for row in csv.DictReader(io.StringIO(content))
+        if row.get("record_key")
+    ]
+
+
+def load_sync_state(token, branch="edge-v2-development"):
+    content = _read_file(STATE_PATH, token, branch)
+    if content is None:
+        return {}
+    try:
+        state = json.loads(content)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("El estado de sincronización no contiene JSON válido.") from exc
+    if not isinstance(state, dict):
+        raise RuntimeError("El estado de sincronización tiene una estructura inválida.")
+    return state
