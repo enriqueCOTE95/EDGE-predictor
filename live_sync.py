@@ -40,12 +40,33 @@ def _gh_headers(token):
 
 def github_read(path,token):
     url=f"https://api.github.com/repos/{OWNER}/{REPO}/contents/{path}"
-    r=requests.get(url,headers=_gh_headers(token),params={"ref":BRANCH},timeout=TIMEOUT)
+    headers=_gh_headers(token)
+    r=requests.get(url,headers=headers,params={"ref":BRANCH},timeout=TIMEOUT)
     if r.status_code==404: return None,None
     r.raise_for_status()
     payload=r.json()
-    if not payload.get("content"): raise RuntimeError(f"GitHub devolvió contenido vacío para {path}")
-    return base64.b64decode(payload["content"]).decode("utf-8-sig"),payload.get("sha")
+    content=payload.get("content") or ""
+    encoding=payload.get("encoding")
+
+    # GitHub may omit Base64 content for larger files and report encoding="none".
+    # Retry the same branch/path using its raw media type instead of treating
+    # an existing file as empty or failing the complete synchronization.
+    if not content.strip() or encoding=="none":
+        raw_headers=dict(headers)
+        raw_headers["Accept"]="application/vnd.github.raw+json"
+        raw=requests.get(url,headers=raw_headers,params={"ref":BRANCH},timeout=60)
+        if raw.status_code!=200:
+            raise RuntimeError(
+                f"GitHub encontró {path}, pero falló la descarga raw: "
+                f"HTTP {raw.status_code}"
+            )
+        return raw.content.decode("utf-8-sig"),payload.get("sha")
+
+    try:
+        decoded=base64.b64decode(content).decode("utf-8-sig")
+    except Exception as exc:
+        raise RuntimeError(f"No se pudo decodificar {path} como UTF-8 desde GitHub: {exc}") from exc
+    return decoded,payload.get("sha")
 
 def github_write(path,content,token,sha,message):
     if BRANCH!="edge-v2-development":
