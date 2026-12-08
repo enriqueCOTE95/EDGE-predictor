@@ -69,6 +69,26 @@ class LiveSyncTests(unittest.TestCase):
         updated = next(x for x in merged_again if x["record_key"] == first["record_key"])
         self.assertEqual((updated["status"], updated["home_score"]), ("FINISHED", "3"))
 
+    def test_merge_preserves_existing_scores_when_provider_returns_blanks(self):
+        from live_sync import merge_rows
+        old = {
+            "record_key": "feed:football:44", "status": "FINISHED",
+            "home_score": "2", "away_score": "1",
+            "home_halftime_score": "1", "away_halftime_score": "0",
+            "retrieved_at": "old",
+        }
+        partial = {
+            "record_key": "feed:football:44", "status": "FINISHED",
+            "home_score": "", "away_score": "",
+            "home_halftime_score": "", "away_halftime_score": "",
+            "retrieved_at": "new",
+        }
+        merged, added, changed = merge_rows([old], [partial])
+        self.assertEqual((added, changed), (0, 0))
+        self.assertEqual(merged[0]["home_score"], "2")
+        self.assertEqual(merged[0]["away_score"], "1")
+        self.assertEqual(merged[0]["home_halftime_score"], "1")
+
     def test_csv_round_trip_preserves_accents_and_all_fields(self):
         from live_sync import csv_text, read_csv_rows, FIELDS
         row = {field: "" for field in FIELDS}
