@@ -1,0 +1,190 @@
+"""Incremental sync for current, recent and upcoming matches.
+
+This module is separate from the historical collector and never writes the
+protected historical CSV or progress file.
+"""
+from __future__ import annotations
+import base64, csv, io, json, os, sys
+from datetime import date, datetime, timedelta, timezone
+from typing import Any
+from zoneinfo import ZoneInfo
+import requests
+
+OWNER, REPO = "enriqueCOTE95", "EDGE-predictor"
+BRANCH = os.getenv("EDGE_GITHUB_BRANCH", "edge-v2-development")
+LIVE_PATH, STATE_PATH = "data/football_live_matches.csv", "data/football_sync_state.json"
+TIMEOUT = 30
+MEXICO = ZoneInfo("America/Mexico_City")
+FIELDS = ["record_key","source","source_match_id","sport","competition_id","competition",
+"country","season","kickoff_utc","home_team_id","home_team","away_team_id","away_team",
+"status","home_score","away_score","home_halftime_score","away_halftime_score","venue",
+"source_updated_at","retrieved_at"]
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+def date_window(today=None, lookback_days=3, future_days=10):
+    today = today or utc_now().astimezone(MEXICO).date()
+    return max(date(2026,12,4), today-timedelta(days=lookback_days)), today+timedelta(days=future_days)
+
+def chunks(start, end, max_days=10):
+    cursor=start
+    while cursor<=end:
+        block_end=min(end,cursor+timedelta(days=max_days-1))
+        yield cursor,block_end
+        cursor=block_end+timedelta(days=1)
+
+def _gh_headers(token):
+    return {"Authorization":f"Bearer {token}","Accept":"application/vnd.github+json",
+            "X-GitHub-Api-Version":"2022-11-28"}
+
+def github_read(path,token):
+    url=f"https://api.github.com/repos/{OWNER}/{REPO}/contents/{path}"
+    r=requests.get(url,headers=_gh_headers(token),params={"ref":BRANCH},timeout=TIMEOUT)
+    if r.status_code==404: return None,None
+    r.raise_for_status()
+    payload=r.json()
+    if not payload.get("content"): raise RuntimeError(f"GitHub devolvió contenido vacío para {path}")
+    return base64.b64decode(payload["content"]).decode("utf-8-sig"),payload.get("sha")
+
+def github_write(path,content,token,sha,message):
+    if BRANCH!="edge-v2-development":
+        raise RuntimeError("Bloqueo de seguridad: live sync solo escribe en edge-v2-development.")
+    url=f"https://api.github.com/repos/{OWNER}/{REPO}/contents/{path}"
+    body={"message":message,"content":base64.b64encode(content.encode("utf-8")).decode("ascii"),"branch":BRANCH}
+    if sha: body["sha"]=sha
+    r=requests.put(url,headers=_gh_headers(token),json=body,timeout=TIMEOUT)
+    if r.status_code not in (200,201):
+        raise RuntimeError(f"No se pudo guardar {path}: HTTP {r.status_code} {r.text[:250]}")
+
+def read_csv_rows(content):
+    if not content: return []
+    return [{f:(row.get(f,"") or "") for f in FIELDS}
+            for row in csv.DictReader(io.StringIO(content)) if row.get("record_key")]
+
+def csv_text(rows):
+    out=io.StringIO()
+    writer=csv.DictWriter(out,fieldnames=FIELDS,extrasaction="ignore")
+    writer.writeheader()
+    for row in sorted(rows,key=lambda x:(str(x.get("kickoff_utc","")),str(x.get("sport","")),str(x.get("competition","")))):
+        writer.writerow({f:row.get(f,"") for f in FIELDS})
+    return out.getvalue()
+
+def _row(source,sport,match_id,comp_id,comp,country,season,kickoff,home_id,home,away_id,away,
+         status,home_score=None,away_score=None,home_ht=None,away_ht=None,venue=None,updated=None):
+    if match_id is None or not home or not away or not kickoff:
+        raise ValueError(f"Registro incompleto de {source}: falta ID, equipo o fecha")
+    return {"record_key":f"{source}:{sport}:{match_id}","source":source,"source_match_id":str(match_id),
+    "sport":sport,"competition_id":str(comp_id or ""),"competition":str(comp or ""),
+    "country":str(country or ""),"season":str(season or ""),"kickoff_utc":str(kickoff),
+    "home_team_id":str(home_id or ""),"home_team":str(home),"away_team_id":str(away_id or ""),
+    "away_team":str(away),"status":str(status or "UNKNOWN"),
+    "home_score":"" if home_score is None else str(home_score),
+    "away_score":"" if away_score is None else str(away_score),
+    "home_halftime_score":"" if home_ht is None else str(home_ht),
+    "away_halftime_score":"" if away_ht is None else str(away_ht),
+    "venue":str(venue or ""),"source_updated_at":str(updated or ""),"retrieved_at":utc_now().isoformat()}
+
+def normalize_football_data(m):
+    c=m.get("competition") or {}; a=m.get("area") or c.get("area") or {}
+    s=m.get("season") or {}; h=m.get("homeTeam") or {}; v=m.get("awayTeam") or {}
+    sc=m.get("score") or {}; ft=sc.get("fullTime") or {}; ht=sc.get("halfTime") or {}
+    return _row("football-data","football",m.get("id"),c.get("id"),c.get("name"),a.get("name"),
+        s.get("startDate"),m.get("utcDate"),h.get("id"),h.get("name"),v.get("id"),v.get("name"),
+        m.get("status"),ft.get("home"),ft.get("away"),ht.get("home"),ht.get("away"),
+        m.get("venue"),m.get("lastUpdated"))
+
+def normalize_apisports_football(g):
+    f=g.get("fixture") or {}; l=g.get("league") or {}; t=g.get("teams") or {}
+    h=t.get("home") or {}; a=t.get("away") or {}; goals=g.get("goals") or {}
+    ht=(g.get("score") or {}).get("halftime") or {}
+    return _row("api-sports","football",f.get("id"),l.get("id"),l.get("name"),l.get("country"),
+        l.get("season"),f.get("date"),h.get("id"),h.get("name"),a.get("id"),a.get("name"),
+        (f.get("status") or {}).get("short"),goals.get("home"),goals.get("away"),
+        ht.get("home"),ht.get("away"),(f.get("venue") or {}).get("name"),f.get("timestamp"))
+
+def normalize_apisports_basketball(g):
+    l=g.get("league") or {}; t=g.get("teams") or {}; h=t.get("home") or {}; a=t.get("away") or {}
+    sc=g.get("scores") or {}; hs=sc.get("home") or {}; aws=sc.get("away") or {}
+    return _row("api-sports","basketball",g.get("id"),l.get("id"),l.get("name"),l.get("country"),
+        l.get("season"),g.get("date"),h.get("id"),h.get("name"),a.get("id"),a.get("name"),
+        (g.get("status") or {}).get("short"),hs.get("total"),aws.get("total"),venue=g.get("arena"),
+        updated=g.get("date"))
+
+def fetch_football_data(start,end,token):
+    rows=[]
+    for lo,hi in chunks(start,end,10):
+        r=requests.get("https://api.football-data.org/v4/matches",headers={"X-Auth-Token":token},
+            params={"dateFrom":lo.isoformat(),"dateTo":hi.isoformat()},timeout=TIMEOUT)
+        if r.status_code!=200: raise RuntimeError(f"Football-Data {lo}–{hi}: HTTP {r.status_code} {r.text[:200]}")
+        data=r.json(); matches=data.get("matches")
+        if not isinstance(matches,list): raise RuntimeError("Football-Data no devolvió una lista válida")
+        count=(data.get("resultSet") or {}).get("count")
+        if count is not None and int(count)!=len(matches): raise RuntimeError("Contador Football-Data inconsistente")
+        rows.extend(normalize_football_data(x) for x in matches)
+    return rows
+
+def fetch_apisports(sport,start,end,token):
+    base="https://v3.football.api-sports.io" if sport=="football" else "https://v1.basketball.api-sports.io"
+    endpoint="fixtures" if sport=="football" else "games"
+    normalize=normalize_apisports_football if sport=="football" else normalize_apisports_basketball
+    rows=[]; day=start
+    while day<=end:
+        r=requests.get(f"{base}/{endpoint}",headers={"x-apisports-key":token},
+            params={"date":day.isoformat(),"timezone":"America/Mexico_City"},timeout=TIMEOUT)
+        if r.status_code!=200: raise RuntimeError(f"API-Sports {sport} {day}: HTTP {r.status_code}")
+        data=r.json()
+        if data.get("errors"): raise RuntimeError(f"API-Sports {sport} {day}: {data['errors']}")
+        games=data.get("response")
+        if not isinstance(games,list): raise RuntimeError(f"API-Sports {sport} {day}: respuesta inválida")
+        rows.extend(normalize(x) for x in games); day+=timedelta(days=1)
+    return rows
+
+def merge_rows(existing,incoming):
+    by_key={r["record_key"]:r.copy() for r in existing if r.get("record_key")}
+    added=changed=0
+    for row in incoming:
+        key=row["record_key"]; old=by_key.get(key)
+        if old is None: by_key[key]=row; added+=1
+        elif {k:v for k,v in old.items() if k!="retrieved_at"}!={k:v for k,v in row.items() if k!="retrieved_at"}:
+            by_key[key]=row; changed+=1
+    return list(by_key.values()),added,changed
+
+def run_sync():
+    if BRANCH!="edge-v2-development": raise RuntimeError("Bloqueo: rama destino no autorizada.")
+    gh=os.getenv("EDGE_GITHUB_TOKEN"); fd=os.getenv("FOOTBALL_DATA_TOKEN")
+    if not gh or not fd: raise RuntimeError("Faltan EDGE_GITHUB_TOKEN o FOOTBALL_DATA_TOKEN.")
+    today=utc_now().astimezone(MEXICO).date(); start,end=date_window(today)
+    csv_data,csv_sha=github_read(LIVE_PATH,gh); state_data,state_sha=github_read(STATE_PATH,gh)
+    existing=read_csv_rows(csv_data)
+    state=json.loads(state_data) if state_data else {"schema_version":1,"sources":{}}
+    providers=[("football-data",lambda:fetch_football_data(start,end,fd))]
+    api_key=os.getenv("API_SPORTS_KEY")
+    if api_key and os.getenv("EDGE_SYNC_API_SPORTS","false").lower()=="true":
+        providers += [("api-sports-football",lambda:fetch_apisports("football",start,end,api_key)),
+                      ("api-sports-basketball",lambda:fetch_apisports("basketball",start,end,api_key))]
+    incoming=[]; results={}; failures=[]
+    for name,fn in providers:
+        try:
+            data=fn(); incoming.extend(data); results[name]={"status":"ok","received":len(data)}
+        except Exception as exc:
+            failures.append(name); results[name]={"status":"error","message":str(exc)[:400]}
+    if not incoming:
+        raise RuntimeError("Ninguna fuente entregó datos; no se guardó nada. "+json.dumps(results,ensure_ascii=False))
+    merged,added,changed=merge_rows(existing,incoming); now=utc_now().isoformat()
+    state.update({"schema_version":1,"last_attempt":now,
+        "last_window":{"from":start.isoformat(),"to":end.isoformat()},
+        "last_successful_sync":now if not failures else state.get("last_successful_sync"),
+        "sources":results,"records_total":len(merged),"records_received_this_run":len(incoming),
+        "records_added":added,"records_updated":changed,"partial_failure":bool(failures)})
+    github_write(LIVE_PATH,csv_text(merged),gh,csv_sha,"EDGE: sincronizar calendario y resultados")
+    github_write(STATE_PATH,json.dumps(state,ensure_ascii=False,indent=2),gh,state_sha,
+                 "EDGE: actualizar estado de sincronización")
+    return state
+
+if __name__=="__main__":
+    try:
+        result=run_sync(); print(json.dumps(result,ensure_ascii=False,indent=2))
+        if result.get("partial_failure"): sys.exit(2)
+    except Exception as exc:
+        print(f"EDGE LIVE SYNC ERROR: {exc}",file=sys.stderr); sys.exit(1)
