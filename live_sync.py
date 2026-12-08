@@ -202,8 +202,19 @@ def merge_rows(existing,incoming):
     for row in incoming:
         key=row["record_key"]; old=by_key.get(key)
         if old is None: by_key[key]=row; added+=1
-        elif {k:v for k,v in old.items() if k!="retrieved_at"}!={k:v for k,v in row.items() if k!="retrieved_at"}:
-            by_key[key]=row; changed+=1
+        else:
+            # Una respuesta parcial no debe borrar datos válidos ya recibidos
+            # del mismo proveedor; sí se aceptan cambios explícitos no vacíos.
+            merged=old.copy()
+            for field,value in row.items():
+                if value not in (None,"") or not merged.get(field):
+                    merged[field]=value
+            if {k:v for k,v in old.items() if k!="retrieved_at"}!={k:v for k,v in merged.items() if k!="retrieved_at"}:
+                by_key[key]=merged
+                changed+=1
+            else:
+                merged["retrieved_at"]=row.get("retrieved_at",old.get("retrieved_at",""))
+                by_key[key]=merged
     return list(by_key.values()),added,changed
 
 def run_sync():
