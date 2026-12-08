@@ -24,4 +24,58 @@ class LiveSyncTests(unittest.TestCase):
     def test_csv_round_trip(self):
         self.assertEqual(read_csv_rows(csv_text([{"record_key":"k","sport":"football"}]))[0]["record_key"],"k")
 
+
+    def test_api_sports_football_normalization(self):
+        from live_sync import normalize_apisports_football
+        row = normalize_apisports_football({
+            "fixture": {"id": 501, "date": "2026-12-08T19:00:00+00:00",
+                        "status": {"short": "FT"}, "venue": {"name": "Estadio"}},
+            "league": {"id": 2, "name": "Liga", "country": "País", "season": 2026},
+            "teams": {"home": {"id": 10, "name": "Local"},
+                      "away": {"id": 20, "name": "Visitante"}},
+            "goals": {"home": 2, "away": 1},
+            "score": {"halftime": {"home": 1, "away": 0}},
+        })
+        self.assertEqual(row["record_key"], "api-sports:football:501")
+        self.assertEqual(row["home_score"], "2")
+        self.assertEqual(row["home_halftime_score"], "1")
+        self.assertEqual(row["venue"], "Estadio")
+
+    def test_basketball_normalization(self):
+        from live_sync import normalize_apisports_basketball
+        row = normalize_apisports_basketball({
+            "id": 77, "date": "2026-12-08T20:00:00Z",
+            "league": {"id": 5, "name": "Basket League", "country": "País", "season": "2026"},
+            "teams": {"home": {"id": 1, "name": "Local"},
+                      "away": {"id": 2, "name": "Visita"}},
+            "scores": {"home": {"total": 90}, "away": {"total": 85}},
+            "status": {"short": "FT"}, "arena": "Arena",
+        })
+        self.assertEqual(row["record_key"], "api-sports:basketball:77")
+        self.assertEqual((row["home_score"], row["away_score"]), ("90", "85"))
+        self.assertEqual(row["sport"], "basketball")
+
+    def test_merge_is_idempotent_and_source_isolated(self):
+        from live_sync import merge_rows
+        first = {"record_key": "feed:football:1", "status": "SCHEDULED",
+                 "home_score": "", "retrieved_at": "old"}
+        duplicate = dict(first, status="FINISHED", home_score="3", retrieved_at="new")
+        other_source = dict(first, record_key="other:football:1")
+        merged, added, changed = merge_rows([first], [duplicate, other_source])
+        self.assertEqual((added, changed), (1, 1))
+        self.assertEqual(len(merged), 2)
+        merged_again, added_again, changed_again = merge_rows(merged, [duplicate, other_source])
+        self.assertEqual((added_again, changed_again), (0, 0))
+        updated = next(x for x in merged_again if x["record_key"] == first["record_key"])
+        self.assertEqual((updated["status"], updated["home_score"]), ("FINISHED", "3"))
+
+    def test_csv_round_trip_preserves_accents_and_all_fields(self):
+        from live_sync import csv_text, read_csv_rows, FIELDS
+        row = {field: "" for field in FIELDS}
+        row.update(record_key="feed:football:9", sport="football",
+                   home_team="León", competition="Primera División")
+        restored = read_csv_rows(csv_text([row]))
+        self.assertEqual(restored[0]["home_team"], "León")
+        self.assertEqual(restored[0]["competition"], "Primera División")
+
 if __name__=="__main__": unittest.main()
