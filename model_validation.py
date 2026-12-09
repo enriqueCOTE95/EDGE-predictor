@@ -170,6 +170,15 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                         "actual_over_2_5": int(hg + ag >= 3),
                         "predicted_btts_yes": prediction["btts_yes"],
                         "actual_btts_yes": int(hg > 0 and ag > 0),
+                        "total_goal_markets": {
+                            line: {
+                                "over_probability": values["over"],
+                                "under_probability": values["under"],
+                                "actual_over": int(hg + ag > float(line)),
+                                "actual_under": int(hg + ag < float(line)),
+                            }
+                            for line, values in prediction["total_goals_markets"].items()
+                        },
                         "actual_1x2": actual,
                         "actual_scoreline_probability": exact_probability,
                         "top5_scoreline_hit": int(top5_hit),
@@ -234,7 +243,21 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
             "description": "Frecuencia 1X2 previa de la competición con suavizado Laplace.",
         },
         "markets": {
-            "over_2_5": _binary_metrics(evaluated, "predicted_over_2_5", "actual_over_2_5"),
+            "total_goals": {
+                line: {
+                    "over": _binary_metrics(
+                        [{"p": x["total_goal_markets"][line]["over_probability"],
+                          "y": x["total_goal_markets"][line]["actual_over"]} for x in evaluated],
+                        "p", "y",
+                    ),
+                    "under": _binary_metrics(
+                        [{"p": x["total_goal_markets"][line]["under_probability"],
+                          "y": x["total_goal_markets"][line]["actual_under"]} for x in evaluated],
+                        "p", "y",
+                    ),
+                }
+                for line in evaluated[0]["total_goal_markets"]
+            },
             "btts_yes": _binary_metrics(evaluated, "predicted_btts_yes", "actual_btts_yes"),
         },
         "scorelines": {
