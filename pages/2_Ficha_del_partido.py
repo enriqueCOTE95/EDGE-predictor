@@ -449,7 +449,15 @@ def render_match_detail(match, historical_csv, selected_key):
     
 
 calendar_days = selected_calendar.copy()
-calendar_days["fecha_local"] = calendar_days["kickoff_mexico"].dt.strftime("%A %d %B %Y").fillna("Fecha por confirmar")
+dias_es = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+meses_es = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+
+def fecha_espanol(valor):
+    if pd.isna(valor):
+        return "Fecha por confirmar"
+    return f"{dias_es[valor.weekday()]} {valor.day} de {meses_es[valor.month - 1]} de {valor.year}"
+
+calendar_days["fecha_local"] = calendar_days["kickoff_mexico"].apply(fecha_espanol)
 for day, day_frame in calendar_days.groupby("fecha_local", sort=False):
     st.markdown(f"#### {day}")
     for competition, comp_frame in day_frame.groupby("competition", sort=False):
