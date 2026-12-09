@@ -1,0 +1,51 @@
+import unittest
+import pandas as pd
+
+from historical_analysis import parse_history_csv
+from model_validation import walk_forward_backtest
+
+
+class WalkForwardTests(unittest.TestCase):
+    def test_only_scores_after_minimum_prior_sample(self):
+        rows = [
+            "ID partido,Fecha UTC,Competición,Código competición,ID equipo local,Local,ID equipo visitante,Visitante,Estado,Goles local,Goles visitante"
+        ]
+        for i in range(6):
+            rows.append(
+                f"{i+1},2026-01-{i+1:02d}T12:00:00Z,Liga,LG,10,A,20,B,FINISHED,2,1"
+            )
+        rows.append("7,2026-01-07T12:00:00Z,Liga,LG,10,A,20,B,FINISHED,1,0")
+        frame = parse_history_csv("\n".join(rows))
+        result = walk_forward_backtest(frame, min_team_matches=5, min_competition_matches=5)
+        self.assertEqual(result["matches_evaluated"], 2)
+        self.assertEqual(result["method"], "strict_chronological_walk_forward")
+        self.assertLess(result["first_test_kickoff"], result["last_test_kickoff"])
+
+    def test_simultaneous_matches_do_not_train_each_other(self):
+        rows = [
+            "ID partido,Fecha UTC,Competición,Código competición,ID equipo local,Local,ID equipo visitante,Visitante,Estado,Goles local,Goles visitante"
+        ]
+        for i in range(5):
+            rows.append(
+                f"{i+1},2026-01-{i+1:02d}T12:00:00Z,Liga,LG,10,A,20,B,FINISHED,2,1"
+            )
+        rows.extend([
+            "6,2026-01-06T12:00:00Z,Liga,LG,10,A,20,B,FINISHED,2,0",
+            "7,2026-01-06T12:00:00Z,Liga,LG,10,A,20,B,FINISHED,0,0",
+        ])
+        frame = parse_history_csv("\n".join(rows))
+        result = walk_forward_backtest(frame, min_team_matches=5, min_competition_matches=5)
+        self.assertEqual(result["matches_evaluated"], 2)
+
+    def test_insufficient_history_returns_clear_reason(self):
+        rows = [
+            "ID partido,Fecha UTC,Competición,Código competición,ID equipo local,Local,ID equipo visitante,Visitante,Estado,Goles local,Goles visitante",
+            "1,2026-01-01T12:00:00Z,Liga,LG,10,A,20,B,FINISHED,1,0",
+        ]
+        result = walk_forward_backtest(parse_history_csv("\n".join(rows)))
+        self.assertEqual(result["matches_evaluated"], 0)
+        self.assertIn("No hubo", result["reason"])
+
+
+if __name__ == "__main__":
+    unittest.main()
