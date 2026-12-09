@@ -99,31 +99,36 @@ if filtered.empty:
 
 # Calendario tipo centro de partidos: agrupado por fecha y competición.
 st.markdown("### Calendario de partidos")
-st.caption("Todos los encuentros recibidos, agrupados por día y liga. Selecciona uno para abrir su análisis completo.")
+st.caption("Todos los encuentros recibidos, agrupados por día y liga. Selecciona un filtro y abre el partido para consultar su análisis.")
 
 status_upper = filtered["status"].astype(str).str.upper()
-today_mex = pd.Timestamp.now(tz=ZoneInfo("America/Mexico_City")).date()
-today_tab, live_tab, upcoming_tab, results_tab = st.tabs(
-    ["Todos", "En vivo", "Próximos", "Resultados"]
+calendar_filter = st.segmented_control(
+    "Vista",
+    options=["Todos", "En vivo", "Próximos", "Resultados"],
+    default="Todos",
+    key="calendar_filter",
 )
-with today_tab:
-    calendar_view = filtered.copy()
-with live_tab:
-    calendar_view = filtered[status_upper.str.contains("IN_PLAY|LIVE|1H|2H|HT|PAUSED", regex=True, na=False)].copy()
-with upcoming_tab:
-    calendar_view = filtered[status_upper.isin(["SCHEDULED", "TIMED", "NS", "NOT_STARTED"])].copy()
-with results_tab:
-    calendar_view = filtered[status_upper.map(has_confirmed_final_score)].copy()
-
-# Recalcular la selección según la pestaña activa.
-active_tab = st.session_state.get("active_calendar_tab", "Todos")
-# Streamlit tabs no exponen el tab activo; el calendario principal muestra todos
-# los encuentros y las secciones de estado sirven como accesos rápidos.
 selected_calendar = filtered.copy()
-if "calendar_selected_key" not in st.session_state or st.session_state["calendar_selected_key"] not in filtered["record_key"].tolist():
-    st.session_state["calendar_selected_key"] = filtered.iloc[0]["record_key"]
+if calendar_filter == "En vivo":
+    selected_calendar = selected_calendar[
+        status_upper.str.contains("IN_PLAY|LIVE|1H|2H|HT|PAUSED", regex=True, na=False)
+    ]
+elif calendar_filter == "Próximos":
+    selected_calendar = selected_calendar[
+        status_upper.isin(["SCHEDULED", "TIMED", "NS", "NOT_STARTED"])
+    ]
+elif calendar_filter == "Resultados":
+    selected_calendar = selected_calendar[
+        status_upper.map(has_confirmed_final_score)
+    ]
 
-selected_key = st.session_state["calendar_selected_key"]
+if selected_calendar.empty:
+    st.info("No hay partidos en esta categoría con los filtros actuales.")
+    st.stop()
+
+if "calendar_selected_key" not in st.session_state or st.session_state["calendar_selected_key"] not in selected_calendar["record_key"].tolist():
+    st.session_state["calendar_selected_key"] = selected_calendar.iloc[0]["record_key"]
+
 calendar_days = selected_calendar.copy()
 calendar_days["fecha_local"] = calendar_days["kickoff_mexico"].dt.strftime("%A %d %B %Y").fillna("Fecha por confirmar")
 for day, day_frame in calendar_days.groupby("fecha_local", sort=False):
@@ -154,7 +159,8 @@ selected_key = st.selectbox(
     key="detail_match_selector",
 )
 st.session_state["calendar_selected_key"] = selected_key
-match = filtered.loc[filtered["record_key"] == selected_key].iloc[0]
+st.session_state["calendar_selected_key"] = selected_key
+match = selected_calendar.loc[selected_calendar["record_key"] == selected_key].iloc[0]
 
 st.divider()
 st.subheader(f"{match['home_team']}  vs  {match['away_team']}")
