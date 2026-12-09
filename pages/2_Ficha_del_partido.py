@@ -1,4 +1,5 @@
 """Ficha individual de partido para EDGE V2."""
+import math
 import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -243,10 +244,66 @@ else:
             )
 
             st.write("Marcadores exactos más probables:")
-            st.dataframe(pd.DataFrame([
-                {"Marcador": f"{x['home']} - {x['away']}", "Probabilidad": f"{x['probability']:.1%}"}
-                for x in prediction["top_scorelines"]
-            ]), use_container_width=True, hide_index=True)
+            actual_home = pd.to_numeric(pd.Series([match["home_score"]]), errors="coerce").iloc[0]
+            actual_away = pd.to_numeric(pd.Series([match["away_score"]]), errors="coerce").iloc[0]
+            has_actual = (
+                has_confirmed_final_score(status)
+                and pd.notna(actual_home) and pd.notna(actual_away)
+            )
+            actual_score = (
+                f"{int(actual_home)} - {int(actual_away)}" if has_actual else None
+            )
+            top_score_rows = []
+            for item in prediction["top_scorelines"]:
+                score = f"{item['home']} - {item['away']}"
+                top_score_rows.append({
+                    "Marcador": score,
+                    "Probabilidad estimada": f"{item['probability']:.2%}",
+                    "Resultado real": "← Resultado final" if has_actual and score == actual_score else "",
+                })
+            st.dataframe(
+                pd.DataFrame(top_score_rows),
+                use_container_width=True,
+                hide_index=True,
+            )
+
+            if has_actual:
+                st.markdown("##### Pronóstico reconstruido vs resultado final")
+                predicted_probs = {
+                    "Victoria local": prediction["home_win"],
+                    "Empate": prediction["draw"],
+                    "Victoria visitante": prediction["away_win"],
+                }
+                predicted_outcome = max(predicted_probs, key=predicted_probs.get)
+                actual_outcome = (
+                    "Victoria local" if actual_home > actual_away
+                    else "Empate" if actual_home == actual_away
+                    else "Victoria visitante"
+                )
+                top5_hit = any(
+                    item["home"] == int(actual_home) and item["away"] == int(actual_away)
+                    for item in prediction["top_scorelines"]
+                )
+                lam_h, lam_a = prediction["home_lambda"], prediction["away_lambda"]
+                exact_probability = (
+                    math.exp(-lam_h) * lam_h ** int(actual_home) / math.factorial(int(actual_home))
+                    * math.exp(-lam_a) * lam_a ** int(actual_away) / math.factorial(int(actual_away))
+                )
+                r1, r2, r3 = st.columns(3)
+                r1.metric("Marcador final", actual_score)
+                r2.metric("Pronóstico 1X2", predicted_outcome)
+                r3.metric("Acierto 1X2", "Sí" if predicted_outcome == actual_outcome else "No")
+                st.caption(
+                    f"¿El marcador final estuvo entre los 5 más probables? "
+                    f"{'Sí' if top5_hit else 'No'} · "
+                    f"Probabilidad Poisson del marcador final: {exact_probability:.2%}."
+                )
+                st.info(
+                    "Esta comparación reconstruye el pronóstico usando únicamente partidos "
+                    "anteriores al inicio del encuentro. Es una consulta individual, no sustituye "
+                    "el backtest global ni demuestra rentabilidad."
+                )
+
             st.caption(
                 f"λ local: {prediction['home_lambda']:.2f} · "
                 f"λ visitante: {prediction['away_lambda']:.2f} · "
