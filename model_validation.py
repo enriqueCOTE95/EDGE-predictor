@@ -1,4 +1,4 @@
-"""Validación walk-forward cronológica y sin fuga de información."""
+"""Validación walk-forward cronológica, métricas probabilísticas y auditoría."""
 from __future__ import annotations
 
 import math
@@ -30,13 +30,71 @@ def _scores(probabilities, actual):
     )
 
 
+def _binary_metrics(items, probability_key, actual_key):
+    if not items:
+        return {"log_loss": None, "brier": None, "accuracy": None, "calibration": []}
+    eps = 1e-15
+    losses, briers, correct = [], [], 0
+    bins = defaultdict(list)
+    for item in items:
+        p = min(1 - eps, max(eps, float(item[probability_key])))
+        y = int(item[actual_key])
+        losses.append(-(y * math.log(p) + (1 - y) * math.log(1 - p)))
+        briers.append((p - y) ** 2)
+        correct += int((p >= 0.5) == bool(y))
+        bucket = min(9, int(p * 10))
+        bins[bucket].append((p, y))
+    calibration = []
+    for bucket in range(10):
+        values = bins.get(bucket, [])
+        if values:
+            calibration.append({
+                "range": f"{bucket / 10:.1f}-{(bucket + 1) / 10:.1f}",
+                "matches": len(values),
+                "mean_probability": sum(x[0] for x in values) / len(values),
+                "observed_frequency": sum(x[1] for x in values) / len(values),
+            })
+    n = len(items)
+    return {
+        "log_loss": sum(losses) / n,
+        "brier": sum(briers) / n,
+        "accuracy": correct / n,
+        "calibration": calibration,
+    }
+
+
+def _competition_metrics(items):
+    groups = defaultdict(list)
+    for item in items:
+        groups[(item["competition_code"], item["competition"])].append(item)
+    report = []
+    for (code, name), rows in sorted(groups.items(), key=lambda pair: (-len(pair[1]), pair[0])):
+        n = len(rows)
+        if n < 30:
+            continue
+        ll, bs, correct = [], [], 0
+        for item in rows:
+            score = _scores(item["probabilities"], item["actual_1x2"])
+            ll.append(score[0])
+            bs.append(score[1])
+            correct += score[2]
+        report.append({
+            "competition_code": code,
+            "competition": name,
+            "matches": n,
+            "accuracy_1x2": correct / n,
+            "log_loss_1x2": sum(ll) / n,
+            "top_scoreline_hit_rate": sum(x["top5_scoreline_hit"] for x in rows) / n,
+        })
+    return report
+
+
 def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                           min_competition_matches=5, baseline_alpha=1.0):
     """Predice cada partido solo con partidos anteriores.
 
-    El baseline es la frecuencia histórica 1X2 de la competición, suavizada
-    con Laplace. Los partidos simultáneos se predicen antes de actualizar
-    cualquier historial del mismo kickoff.
+    Los partidos simultáneos se predicen antes de actualizar el historial.
+    Las probabilidades exactas de marcador se calculan con Poisson sin truncar.
     """
     required = {
         "kickoff_dt", "home_goals", "away_goals", "ID equipo local",
@@ -70,9 +128,8 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
             hg, ag = int(row["home_goals"]), int(row["away_goals"])
             actual = 0 if hg > ag else 1 if hg == ag else 2
             counts = comp_outcomes[comp_key]
-            alpha = baseline_alpha
             baseline_probs = [
-                (counts[i] + alpha) / (sum(counts) + 3 * alpha)
+                (counts[i] + baseline_alpha) / (sum(counts) + 3 * baseline_alpha)
                 for i in range(3)
             ]
             league_rows = comp_history[comp_key]
@@ -91,17 +148,33 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                     probabilities = [
                         prediction["home_win"], prediction["draw"], prediction["away_win"]
                     ]
+                    lam_h, lam_a = prediction["home_lambda"], prediction["away_lambda"]
+                    exact_probability = (
+                        math.exp(-lam_h) * lam_h ** hg / math.factorial(hg)
+                        * math.exp(-lam_a) * lam_a ** ag / math.factorial(ag)
+                    )
+                    top_scores = prediction["top_scorelines"]
+                    top5_hit = any(s["home"] == hg and s["away"] == ag for s in top_scores)
+                    top1 = top_scores[0]
                     evaluated.append({
                         "kickoff": kickoff,
+                        "competition_code": comp_code,
+                        "competition": comp_name,
                         "actual_home_goals": hg,
                         "actual_away_goals": ag,
-                        "predicted_home_goals": prediction["home_lambda"],
-                        "predicted_away_goals": prediction["away_lambda"],
+                        "predicted_home_goals": lam_h,
+                        "predicted_away_goals": lam_a,
                         "probabilities": probabilities,
                         "baseline_probabilities": baseline_probs,
                         "predicted_over_2_5": prediction["over_2_5"],
+                        "actual_over_2_5": int(hg + ag >= 3),
                         "predicted_btts_yes": prediction["btts_yes"],
+                        "actual_btts_yes": int(hg > 0 and ag > 0),
                         "actual_1x2": actual,
+                        "actual_scoreline_probability": exact_probability,
+                        "top5_scoreline_hit": int(top5_hit),
+                        "top1_scoreline_hit": int(top1["home"] == hg and top1["away"] == ag),
+                        "top1_scoreline": f'{top1["home"]}-{top1["away"]}',
                     })
             pending_updates.append(row)
 
@@ -130,7 +203,7 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
 
     model_ll, model_brier, model_correct = [], [], 0
     base_ll, base_brier, base_correct = [], [], 0
-    home_errors, away_errors, over_correct, btts_correct = [], [], 0, 0
+    home_errors, away_errors = [], []
     for item in evaluated:
         actual = item["actual_1x2"]
         ll, bs, correct = _scores(item["probabilities"], actual)
@@ -141,12 +214,8 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
         base_ll.append(ll)
         base_brier.append(bs)
         base_correct += correct
-
-        hg, ag = item["actual_home_goals"], item["actual_away_goals"]
-        home_errors.append(abs(item["predicted_home_goals"] - hg))
-        away_errors.append(abs(item["predicted_away_goals"] - ag))
-        over_correct += int((item["predicted_over_2_5"] >= 0.5) == (hg + ag > 2.5))
-        btts_correct += int((item["predicted_btts_yes"] >= 0.5) == (hg > 0 and ag > 0))
+        home_errors.append(abs(item["predicted_home_goals"] - item["actual_home_goals"]))
+        away_errors.append(abs(item["predicted_away_goals"] - item["actual_away_goals"]))
 
     n = len(evaluated)
     return {
@@ -164,10 +233,21 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
             "accuracy": base_correct / n,
             "description": "Frecuencia 1X2 previa de la competición con suavizado Laplace.",
         },
+        "markets": {
+            "over_2_5": _binary_metrics(evaluated, "predicted_over_2_5", "actual_over_2_5"),
+            "btts_yes": _binary_metrics(evaluated, "predicted_btts_yes", "actual_btts_yes"),
+        },
+        "scorelines": {
+            "top1_hit_rate": sum(x["top1_scoreline_hit"] for x in evaluated) / n,
+            "top5_hit_rate": sum(x["top5_scoreline_hit"] for x in evaluated) / n,
+            "mean_exact_score_probability": sum(x["actual_scoreline_probability"] for x in evaluated) / n,
+            "exact_score_log_loss": sum(
+                -math.log(max(1e-15, x["actual_scoreline_probability"])) for x in evaluated
+            ) / n,
+        },
+        "competition_breakdown_min_30": _competition_metrics(evaluated),
         "mae_home_goals": sum(home_errors) / n,
         "mae_away_goals": sum(away_errors) / n,
-        "accuracy_over_under_2_5": over_correct / n,
-        "accuracy_btts": btts_correct / n,
         "predictions": evaluated,
         "method": "strict_chronological_walk_forward",
     }
