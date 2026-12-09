@@ -1,6 +1,12 @@
 """Ejecuta y resume el backtest cronológico sobre el histórico protegido."""
 import json
+import sys
 from pathlib import Path
+
+# Permite ejecutar el script desde scripts/ sin perder los módulos de la raíz.
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from historical_analysis import parse_history_csv
 from model_validation import walk_forward_backtest
