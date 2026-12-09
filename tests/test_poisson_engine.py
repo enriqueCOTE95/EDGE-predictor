@@ -25,6 +25,20 @@ class PoissonEngineTests(unittest.TestCase):
             self.assertGreaterEqual(result[key], 0)
             self.assertLessEqual(result[key], 1)
         self.assertAlmostEqual(result["over_2_5"] + result["under_2_5"], 1.0)
+        self.assertEqual(
+            list(result["total_goals_markets"]),
+            ["0.5", "1.5", "2.5", "3.5", "4.5", "5.5", "6.5"],
+        )
+        for market in result["total_goals_markets"].values():
+            self.assertAlmostEqual(market["over"] + market["under"], 1.0)
+        self.assertGreater(
+            result["total_goals_markets"]["0.5"]["over"],
+            result["total_goals_markets"]["3.5"]["over"],
+        )
+        self.assertGreater(
+            result["total_goals_markets"]["3.5"]["under"],
+            result["total_goals_markets"]["0.5"]["under"],
+        )
 
     def test_requires_minimum_venue_sample(self):
         home = {"matches": 4, "gf": 1.8, "ga": 1.0}
@@ -38,6 +52,11 @@ class PoissonEngineTests(unittest.TestCase):
         rates = estimate_expected_goals(home, away, 1.5, 1.1)
         self.assertAlmostEqual(rates["home_lambda"], 2.0 * 2.0 / 1.5)
         self.assertAlmostEqual(rates["away_lambda"], 1.0 * 1.0 / 1.1)
+
+    def test_rejects_integer_total_goal_lines(self):
+        from poisson_engine import _total_goals_markets
+        with self.assertRaises(ValueError):
+            _total_goals_markets(2.5, lines=(2.0,))
 
     def test_rejects_invalid_or_extreme_rates(self):
         with self.assertRaises(ValueError):
