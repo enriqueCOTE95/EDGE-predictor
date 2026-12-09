@@ -1,0 +1,154 @@
+"""Motor Poisson base para fútbol. No consulta datos ni genera cuotas."""
+from __future__ import annotations
+
+import math
+
+
+def _valid_rate(value):
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return None
+    return value if math.isfinite(value) and value > 0 else None
+
+
+def _poisson_pmf(lam, max_goals):
+    if lam < 0 or not math.isfinite(lam):
+        raise ValueError("La expectativa de goles debe ser finita y no negativa.")
+    probs = [math.exp(-lam)]
+    for goals in range(1, max_goals + 1):
+        probs.append(probs[-1] * lam / goals)
+    total = sum(probs)
+    return [p / total for p in probs]
+
+
+def predict_from_rates(
+    home_lambda,
+    away_lambda,
+    *,
+    max_goals=10,
+    min_lambda=0.05,
+    max_lambda=5.0,
+):
+    """Distribución de marcador y mercados derivados de dos tasas Poisson."""
+    home_lambda = _valid_rate(home_lambda)
+    away_lambda = _valid_rate(away_lambda)
+    if home_lambda is None or away_lambda is None:
+        raise ValueError("Se requieren expectativas de gol positivas y válidas.")
+    if not isinstance(max_goals, int) or max_goals < 5:
+        raise ValueError("max_goals debe ser un entero de al menos 5.")
+    if not (min_lambda <= home_lambda <= max_lambda and min_lambda <= away_lambda <= max_lambda):
+        raise ValueError("Expectativa fuera del rango de control; revisar la muestra.")
+
+    home_p = _poisson_pmf(home_lambda, max_goals)
+    away_p = _poisson_pmf(away_lambda, max_goals)
+    p_home = p_draw = p_away = p_over25 = p_btts = 0.0
+    scorelines = []
+    for hg, hp in enumerate(home_p):
+        for ag, ap in enumerate(away_p):
+            probability = hp * ap
+            scorelines.append((hg, ag, probability))
+            if hg > ag:
+                p_home += probability
+            elif hg == ag:
+                p_draw += probability
+            else:
+                p_away += probability
+            if hg + ag >= 3:
+                p_over25 += probability
+            if hg > 0 and ag > 0:
+                p_btts += probability
+
+    # La masa truncada se normaliza por separado en cada equipo; los mercados
+    # suman 100% dentro de la matriz de marcadores mostrada.
+    total_1x2 = p_home + p_draw + p_away
+    top_scores = sorted(scorelines, key=lambda item: item[2], reverse=True)[:5]
+    return {
+        "home_lambda": round(home_lambda, 4),
+        "away_lambda": round(away_lambda, 4),
+        "expected_total": round(home_lambda + away_lambda, 4),
+        "home_win": p_home / total_1x2,
+        "draw": p_draw / total_1x2,
+        "away_win": p_away / total_1x2,
+        "over_2_5": p_over25,
+        "under_2_5": 1.0 - p_over25,
+        "btts_yes": p_btts,
+        "btts_no": 1.0 - p_btts,
+        "top_scorelines": [
+            {"home": h, "away": a, "probability": p}
+            for h, a, p in top_scores
+        ],
+        "model": "independent_poisson_baseline",
+        "max_goals": max_goals,
+    }
+
+
+def estimate_expected_goals(
+    home_home_summary,
+    away_away_summary,
+    league_home_avg,
+    league_away_avg,
+    *,
+    min_team_matches=5,
+    max_lambda=5.0,
+):
+    """Estima lambdas con ataque/defensa local-visitante y promedios de liga.
+
+    Los promedios de liga son goles del local y visitante, respectivamente.
+    Requiere muestras venue-specific suficientes; no inventa fallback.
+    """
+    lh = _valid_rate(league_home_avg)
+    la = _valid_rate(league_away_avg)
+    if lh is None or la is None:
+        return None
+    if (home_home_summary.get("matches", 0) < min_team_matches
+            or away_away_summary.get("matches", 0) < min_team_matches):
+        return None
+    hgf = _valid_rate(home_home_summary.get("gf"))
+    hga = _valid_rate(home_home_summary.get("ga"))
+    agf = _valid_rate(away_away_summary.get("gf"))
+    aga = _valid_rate(away_away_summary.get("ga"))
+    if None in (hgf, hga, agf, aga):
+        # Un promedio de goles recibidos/anotados igual a cero es posible.
+        # Se permite cero en métricas de equipo, pero no tasas de liga.
+        def nonnegative(value):
+            try:
+                x = float(value)
+                return x if math.isfinite(x) and x >= 0 else None
+            except (TypeError, ValueError):
+                return None
+        hgf, hga, agf, aga = map(nonnegative, (
+            home_home_summary.get("gf"), home_home_summary.get("ga"),
+            away_away_summary.get("gf"), away_away_summary.get("ga")
+        ))
+    if None in (hgf, hga, agf, aga):
+        return None
+
+    home_attack = hgf / lh
+    away_defence = aga / lh
+    away_attack = agf / la
+    home_defence = hga / la
+    home_lambda = lh * home_attack * away_defence
+    away_lambda = la * away_attack * home_defence
+    if not (0.05 <= home_lambda <= max_lambda and 0.05 <= away_lambda <= max_lambda):
+        return None
+    return {
+        "home_lambda": home_lambda,
+        "away_lambda": away_lambda,
+        "home_attack_strength": home_attack,
+        "away_defence_weakness": away_defence,
+        "away_attack_strength": away_attack,
+        "home_defence_weakness": home_defence,
+    }
+
+
+def predict_match(home_home_summary, away_away_summary, league_home_avg, league_away_avg,
+                  *, min_team_matches=5):
+    rates = estimate_expected_goals(
+        home_home_summary, away_away_summary, league_home_avg, league_away_avg,
+        min_team_matches=min_team_matches,
+    )
+    if rates is None:
+        return {"available": False, "reason": "Muestra insuficiente o tasas no válidas."}
+    result = predict_from_rates(rates["home_lambda"], rates["away_lambda"])
+    return {"available": True, **rates, **result}
