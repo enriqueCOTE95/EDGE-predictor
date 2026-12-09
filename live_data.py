@@ -11,6 +11,14 @@ LIVE_PATH = "data/football_live_matches.csv"
 STATE_PATH = "data/football_sync_state.json"
 TIMEOUT = 25
 
+FINAL_STATUSES = {"FINISHED", "AWARDED", "FT", "AET", "PEN", "AOT", "AWD", "WO"}
+
+
+def has_confirmed_final_score(status):
+    """True solo cuando el proveedor marca el encuentro como final."""
+    return str(status or "").strip().upper() in FINAL_STATUSES
+
+
 
 def _headers(token):
     if not token:
