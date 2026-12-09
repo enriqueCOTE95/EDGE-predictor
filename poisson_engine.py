@@ -22,6 +22,26 @@ def _poisson_pmf(lam, max_goals):
     return [p / total for p in probs]
 
 
+def _total_goals_markets(total_lambda, lines=(0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5)):
+    """Probabilidades Over/Under de goles totales usando Poisson exacta."""
+    markets = {}
+    for line in lines:
+        if not isinstance(line, (int, float)) or line < 0 or float(line).is_integer():
+            raise ValueError("Las líneas deben ser números no enteros positivos, como 2.5.")
+        cutoff = math.floor(line)
+        probability_under = math.exp(-total_lambda) * sum(
+            total_lambda ** goals / math.factorial(goals)
+            for goals in range(cutoff + 1)
+        )
+        probability_over = 1.0 - probability_under
+        key = f"{line:.1f}"
+        markets[key] = {
+            "over": probability_over,
+            "under": probability_under,
+        }
+    return markets
+
+
 def predict_from_rates(
     home_lambda,
     away_lambda,
@@ -59,19 +79,19 @@ def predict_from_rates(
             if hg > 0 and ag > 0:
                 p_btts += probability
 
-    # La masa truncada se normaliza por separado en cada equipo; los mercados
-    # suman 100% dentro de la matriz de marcadores mostrada.
     total_1x2 = p_home + p_draw + p_away
     top_scores = sorted(scorelines, key=lambda item: item[2], reverse=True)[:5]
+    expected_total = home_lambda + away_lambda
     return {
         "home_lambda": round(home_lambda, 4),
         "away_lambda": round(away_lambda, 4),
-        "expected_total": round(home_lambda + away_lambda, 4),
+        "expected_total": round(expected_total, 4),
         "home_win": p_home / total_1x2,
         "draw": p_draw / total_1x2,
         "away_win": p_away / total_1x2,
         "over_2_5": p_over25,
         "under_2_5": 1.0 - p_over25,
+        "total_goals_markets": _total_goals_markets(expected_total),
         "btts_yes": p_btts,
         "btts_no": 1.0 - p_btts,
         "top_scorelines": [
@@ -109,8 +129,6 @@ def estimate_expected_goals(
     agf = _valid_rate(away_away_summary.get("gf"))
     aga = _valid_rate(away_away_summary.get("ga"))
     if None in (hgf, hga, agf, aga):
-        # Un promedio de goles recibidos/anotados igual a cero es posible.
-        # Se permite cero en métricas de equipo, pero no tasas de liga.
         def nonnegative(value):
             try:
                 x = float(value)
