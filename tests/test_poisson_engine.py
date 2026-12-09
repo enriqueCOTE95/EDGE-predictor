@@ -1,0 +1,50 @@
+import unittest
+
+from poisson_engine import (
+    estimate_expected_goals, predict_from_rates, predict_match,
+)
+
+
+class PoissonEngineTests(unittest.TestCase):
+    def test_equal_rates_produce_symmetric_win_probabilities(self):
+        result = predict_from_rates(1.4, 1.4)
+        self.assertAlmostEqual(result["home_win"], result["away_win"], places=10)
+        self.assertGreater(result["draw"], 0)
+        self.assertAlmostEqual(
+            result["home_win"] + result["draw"] + result["away_win"], 1.0, places=10
+        )
+
+    def test_higher_home_rate_increases_home_win_probability(self):
+        low = predict_from_rates(0.8, 1.5)
+        high = predict_from_rates(2.0, 1.5)
+        self.assertGreater(high["home_win"], low["home_win"])
+
+    def test_market_probabilities_are_bounded(self):
+        result = predict_from_rates(1.7, 1.1)
+        for key in ("home_win", "draw", "away_win", "over_2_5", "under_2_5", "btts_yes", "btts_no"):
+            self.assertGreaterEqual(result[key], 0)
+            self.assertLessEqual(result[key], 1)
+        self.assertAlmostEqual(result["over_2_5"] + result["under_2_5"], 1.0)
+
+    def test_requires_minimum_venue_sample(self):
+        home = {"matches": 4, "gf": 1.8, "ga": 1.0}
+        away = {"matches": 8, "gf": 1.2, "ga": 1.5}
+        self.assertIsNone(estimate_expected_goals(home, away, 1.5, 1.1))
+        self.assertFalse(predict_match(home, away, 1.5, 1.1)["available"])
+
+    def test_estimates_lambdas_from_relative_strength(self):
+        home = {"matches": 8, "gf": 2.0, "ga": 1.0}
+        away = {"matches": 8, "gf": 1.0, "ga": 2.0}
+        rates = estimate_expected_goals(home, away, 1.5, 1.1)
+        self.assertAlmostEqual(rates["home_lambda"], 2.0 * 2.0 / 1.5)
+        self.assertAlmostEqual(rates["away_lambda"], 1.0 * 1.0 / 1.1)
+
+    def test_rejects_invalid_or_extreme_rates(self):
+        with self.assertRaises(ValueError):
+            predict_from_rates(0, 1.2)
+        with self.assertRaises(ValueError):
+            predict_from_rates(7.0, 1.2)
+
+
+if __name__ == "__main__":
+    unittest.main()
