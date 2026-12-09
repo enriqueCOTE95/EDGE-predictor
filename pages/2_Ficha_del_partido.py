@@ -8,8 +8,9 @@ import streamlit as st
 
 from live_data import has_confirmed_final_score, load_historical_csv, load_live_matches, load_sync_state
 from historical_analysis import (
-    parse_history_csv, team_history, summarize_team, competition_goal_average
+    parse_history_csv, team_history, summarize_team, competition_goal_averages
 )
+from poisson_engine import predict_match
 
 st.set_page_config(page_title="EDGE V2 | Ficha del partido", page_icon="📋", layout="wide")
 
@@ -161,7 +162,7 @@ else:
         away_away = team_history(
             history, match.get("away_team_id", ""), match["away_team"], cutoff, venue="away", limit=5
         )
-        league_avg, league_count = competition_goal_average(
+        league_home_avg, league_away_avg, league_count = competition_goal_averages(
             history, match["competition"], cutoff, match.get("competition_id", "")
         )
         hsum, asum = summarize_team(home_history), summarize_team(away_history)
@@ -196,19 +197,49 @@ else:
                 f"{asplit['gf'] if asplit['gf'] is not None else 'N/D'} GF / "
                 f"{asplit['ga'] if asplit['ga'] is not None else 'N/D'} GC"
             )
-        st.metric("Promedio de goles por equipo en la competición", league_avg if league_avg is not None else "Sin muestra")
-        st.caption(f"Partidos previos de la competición usados para el promedio: {league_count}")
-        if hsum["matches"] < 5 or asum["matches"] < 5:
-            st.warning("Muestra insuficiente: no se habilita todavía un pronóstico basado en estos datos.")
+        avg_cols = st.columns(2)
+        avg_cols[0].metric("Media de gol local en competición", league_home_avg if league_home_avg is not None else "N/D")
+        avg_cols[1].metric("Media de gol visitante en competición", league_away_avg if league_away_avg is not None else "N/D")
+        st.caption(f"Partidos previos de la competición usados para las medias: {league_count}")
+        prediction = predict_match(
+            hsplit, asplit, league_home_avg, league_away_avg, min_team_matches=5
+        )
+        st.session_state["edge_current_prediction"] = prediction
+        if prediction.get("available"):
+            st.success("Muestra mínima alcanzada: estimación Poisson experimental disponible.")
+            pcols = st.columns(3)
+            pcols[0].metric("Victoria local", f"{prediction['home_win']:.1%}")
+            pcols[1].metric("Empate", f"{prediction['draw']:.1%}")
+            pcols[2].metric("Victoria visitante", f"{prediction['away_win']:.1%}")
+            mcols = st.columns(3)
+            mcols[0].metric("Más de 2.5 goles", f"{prediction['over_2_5']:.1%}")
+            mcols[1].metric("Ambos anotan", f"{prediction['btts_yes']:.1%}")
+            mcols[2].metric("Goles esperados", f"{prediction['expected_total']:.2f}")
+            st.write("Marcadores exactos más probables:")
+            st.dataframe(pd.DataFrame([
+                {"Marcador": f"{x['home']} - {x['away']}", "Probabilidad": f"{x['probability']:.1%}"}
+                for x in prediction["top_scorelines"]
+            ]), use_container_width=True, hide_index=True)
+            st.caption(
+                f"λ local: {prediction['home_lambda']:.2f} · "
+                f"λ visitante: {prediction['away_lambda']:.2f} · "
+                "Modelo Poisson independiente experimental; no validado aún fuera de muestra."
+            )
+        else:
+            st.warning("Pronóstico bloqueado: " + prediction["reason"])
     except Exception as exc:
         st.error(f"No se pudo calcular el análisis histórico: {exc}")
 
 st.markdown("#### Análisis y pronóstico")
-st.warning(
-    "Pronóstico no disponible todavía para este encuentro. EDGE no debe convertir "
-    "datos ausentes en estadísticas estimadas ni mostrar probabilidades sin una "
-    "muestra histórica comparable, validada y anterior al inicio del partido."
-)
+prediction = st.session_state.get("edge_current_prediction")
+if match["sport"] == "football" and prediction and prediction.get("available"):
+    st.info("Las probabilidades anteriores son una línea base experimental. No son garantía de resultado ni han superado todavía una validación temporal.")
+else:
+    st.warning(
+        "Pronóstico no disponible todavía para este encuentro. EDGE no debe convertir "
+        "datos ausentes en estadísticas estimadas ni mostrar probabilidades sin una "
+        "muestra histórica comparable, validada y anterior al inicio del partido."
+    )
 st.caption(
     "La siguiente fase conectará forma reciente, rendimiento local/visitante, "
     "fuerza de competición, descanso y disponibilidad de jugadores cuando existan "
