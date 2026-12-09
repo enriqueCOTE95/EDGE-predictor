@@ -126,8 +126,310 @@ if selected_calendar.empty:
     st.info("No hay partidos en esta categoría con los filtros actuales.")
     st.stop()
 
-if "calendar_selected_key" not in st.session_state or st.session_state["calendar_selected_key"] not in selected_calendar["record_key"].tolist():
-    st.session_state["calendar_selected_key"] = selected_calendar.iloc[0]["record_key"]
+if st.session_state.get("calendar_selected_key") not in selected_calendar["record_key"].tolist():
+    st.session_state["calendar_selected_key"] = None
+
+
+def render_match_detail(match, historical_csv, selected_key):
+    """Renderiza el análisis justo debajo del partido seleccionado."""
+    st.divider()
+    st.subheader(f"{match['home_team']}  vs  {match['away_team']}")
+    st.caption(" · ".join(x for x in [str(match["competition"]), str(match["country"]), str(match["season"])] if x))
+    
+    kickoff = match["kickoff_mexico"]
+    left, center, right = st.columns([2, 1, 2])
+    with left:
+        st.markdown("### " + str(match["home_team"]))
+    with center:
+        if has_confirmed_final_score(match["status"]) and str(match["home_score"]).strip() and str(match["away_score"]).strip():
+            st.markdown("## " + str(match["home_score"]) + " - " + str(match["away_score"]))
+        else:
+            st.markdown("## VS")
+    with right:
+        st.markdown("### " + str(match["away_team"]))
+    
+    status = str(match["status"] or "UNKNOWN").upper()
+    if status in {"CANCELLED", "POSTPONED"}:
+        st.warning(f"Estado del encuentro: {status}. No se interpreta el marcador como resultado.")
+    elif has_confirmed_final_score(status):
+        st.success("Encuentro finalizado según el estado reportado por la fuente.")
+    else:
+        st.info(f"Estado reportado por la fuente: {status}. El resultado todavía no se considera final.")
+    
+    a, b, c = st.columns(3)
+    a.metric("Fecha y hora (México)", kickoff.strftime("%d/%m/%Y %H:%M") if pd.notna(kickoff) else "No disponible")
+    b.metric("Deporte", "Fútbol" if match["sport"] == "football" else "Baloncesto" if match["sport"] == "basketball" else str(match["sport"]))
+    c.metric("Sede", str(match["venue"]) if str(match["venue"]).strip() else "No informada")
+    
+    st.markdown("#### Procedencia y control de datos")
+    details = [
+        {"Campo": "Proveedor", "Valor": match["source"]},
+        {"Campo": "ID del partido en la fuente", "Valor": match["source_match_id"]},
+        {"Campo": "Actualización del proveedor (UTC)", "Valor": match["source_updated_at"] or "No informada"},
+        {"Campo": "Registro recibido por EDGE (UTC)", "Valor": match["retrieved_at"] or "No informado"},
+        {"Campo": "Inicio original (UTC)", "Valor": match["kickoff_utc"] or "No informado"},
+    ]
+    st.dataframe(pd.DataFrame(details), use_container_width=True, hide_index=True)
+    
+    prediction = None
+    st.markdown("#### Rendimiento histórico previo al partido")
+    if match["sport"] != "football":
+        st.info("El análisis histórico de baloncesto se incorporará con su propia base y métricas.")
+    elif not historical_csv:
+        st.warning("No se pudo recuperar la base histórica; no se mostrarán estadísticas estimadas.")
+    else:
+        try:
+            history = parse_history_csv(historical_csv)
+            cutoff = match["kickoff_utc"]
+            home_history = team_history(
+                history, match.get("home_team_id", ""), match["home_team"], cutoff, limit=10
+            )
+            away_history = team_history(
+                history, match.get("away_team_id", ""), match["away_team"], cutoff, limit=10
+            )
+            home_home = team_history(
+                history, match.get("home_team_id", ""), match["home_team"], cutoff, venue="home", limit=5
+            )
+            away_away = team_history(
+                history, match.get("away_team_id", ""), match["away_team"], cutoff, venue="away", limit=5
+            )
+            league_home_avg, league_away_avg, league_count = competition_goal_averages(
+                history, match["competition"], cutoff, match.get("competition_id", "")
+            )
+            hsum, asum = summarize_team(home_history), summarize_team(away_history)
+            hsplit, asplit = summarize_team(home_home), summarize_team(away_away)
+    
+            st.caption(
+                f"Filtro temporal estricto: solo partidos FINISHED anteriores a "
+                f"{cutoff}. Base elegible: {len(history):,} partidos."
+            )
+            hcol, acol = st.columns(2)
+            with hcol:
+                st.markdown("**" + str(match["home_team"]) + "**")
+                x, y, z = st.columns(3)
+                x.metric("Muestra reciente", hsum["matches"])
+                y.metric("Goles a favor", hsum["gf"] if hsum["gf"] is not None else "N/D")
+                z.metric("Goles recibidos", hsum["ga"] if hsum["ga"] is not None else "N/D")
+                st.write("Forma reciente (antiguo → nuevo):", hsum["form"])
+                st.caption(
+                    f"Como local: {hsplit['matches']} partidos · "
+                    f"{hsplit['gf'] if hsplit['gf'] is not None else 'N/D'} GF / "
+                    f"{hsplit['ga'] if hsplit['ga'] is not None else 'N/D'} GC"
+                )
+            with acol:
+                st.markdown("**" + str(match["away_team"]) + "**")
+                x, y, z = st.columns(3)
+                x.metric("Muestra reciente", asum["matches"])
+                y.metric("Goles a favor", asum["gf"] if asum["gf"] is not None else "N/D")
+                z.metric("Goles recibidos", asum["ga"] if asum["ga"] is not None else "N/D")
+                st.write("Forma reciente (antiguo → nuevo):", asum["form"])
+                st.caption(
+                    f"Como visitante: {asplit['matches']} partidos · "
+                    f"{asplit['gf'] if asplit['gf'] is not None else 'N/D'} GF / "
+                    f"{asplit['ga'] if asplit['ga'] is not None else 'N/D'} GC"
+                )
+            avg_cols = st.columns(2)
+            avg_cols[0].metric("Media de gol local en competición", league_home_avg if league_home_avg is not None else "N/D")
+            avg_cols[1].metric("Media de gol visitante en competición", league_away_avg if league_away_avg is not None else "N/D")
+            st.caption(f"Partidos previos de la competición usados para las medias: {league_count}")
+            prediction = predict_match(
+                hsplit, asplit, league_home_avg, league_away_avg, min_team_matches=5
+            )
+            if prediction.get("available"):
+                # Compatibilidad defensiva entre versiones desplegadas del motor.
+                if "total_goals_markets" not in prediction:
+                    # Compatibilidad con un motor Poisson antiguo aún cargado en caché.
+                    total_lambda = float(prediction["home_lambda"]) + float(prediction["away_lambda"])
+                    legacy_markets = {}
+                    for goal_line in (0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5):
+                        cutoff = math.floor(goal_line)
+                        under_probability = math.exp(-total_lambda) * sum(
+                            total_lambda ** goals / math.factorial(goals)
+                            for goals in range(cutoff + 1)
+                        )
+                        legacy_markets[f"{goal_line:.1f}"] = {
+                            "over": 1.0 - under_probability,
+                            "under": under_probability,
+                        }
+                    prediction["total_goals_markets"] = legacy_markets
+                st.success("Muestra mínima alcanzada: estimación Poisson experimental disponible.")
+                pcols = st.columns(3)
+                pcols[0].metric("Victoria local", f"{prediction['home_win']:.1%}")
+                pcols[1].metric("Empate", f"{prediction['draw']:.1%}")
+                pcols[2].metric("Victoria visitante", f"{prediction['away_win']:.1%}")
+                mcols = st.columns(3)
+                mcols[0].metric("Más de 2.5 goles", f"{prediction['over_2_5']:.1%}")
+                mcols[1].metric("Ambos anotan", f"{prediction['btts_yes']:.1%}")
+                mcols[2].metric("Goles esperados", f"{prediction['expected_total']:.2f}")
+    
+                st.markdown("##### Escalera de goles totales")
+                st.caption(
+                    "Probabilidades experimentales calculadas con la distribución Poisson "
+                    "del total de goles. Over y Under son complementarios."
+                )
+                goal_rows = []
+                for line, values in prediction["total_goals_markets"].items():
+                    goal_rows.append({
+                        "Línea": f"{line}",
+                        "Over": f"{values['over']:.1%}",
+                        "Under": f"{values['under']:.1%}",
+                        "Cuota justa Over": f"{(1 / values['over']):.2f}" if values["over"] > 0 else "—",
+                        "Cuota justa Under": f"{(1 / values['under']):.2f}" if values["under"] > 0 else "—",
+                    })
+                st.dataframe(
+                    pd.DataFrame(goal_rows),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+                st.caption(
+                    "Las cuotas justas son el inverso matemático de la probabilidad estimada; "
+                    "no son cuotas ofrecidas por una casa ni una recomendación de apuesta. "
+                    "El valor esperado solo podrá calcularse al incorporar cuotas reales "
+                    "con proveedor y hora de captura."
+                )
+    
+                with st.expander("Probar una cuota manualmente (simulador)", expanded=False):
+                    st.caption(
+                        "Introduce cuotas decimales de una misma línea Over/Under. "
+                        "Este cálculo usa la probabilidad Poisson sin calibrar y no consulta "
+                        "casas de apuestas ni representa una recomendación."
+                    )
+                    available_lines = list(prediction["total_goals_markets"].keys())
+                    chosen_line = st.selectbox(
+                        "Línea de goles", available_lines, key=f"odds_line_{selected_key}"
+                    )
+                    odds_col1, odds_col2 = st.columns(2)
+                    over_price = odds_col1.number_input(
+                        "Cuota decimal Over", min_value=1.01, value=1.90, step=0.01,
+                        key=f"odds_over_{selected_key}_{chosen_line}"
+                    )
+                    under_price = odds_col2.number_input(
+                        "Cuota decimal Under", min_value=1.01, value=1.90, step=0.01,
+                        key=f"odds_under_{selected_key}_{chosen_line}"
+                    )
+                    model_over = prediction["total_goals_markets"][chosen_line]["over"]
+                    try:
+                        odds_result = analyze_two_way_market(
+                            model_over, over_price, under_price
+                        )
+                        st.write(
+                            f"Margen implícito del mercado: "
+                            f"{odds_result['market']['overround']:.2%}"
+                        )
+                        ev1, ev2 = st.columns(2)
+                        ev1.metric(
+                            "EDGE Over vs mercado sin margen",
+                            f"{odds_result['over']['edge_percentage_points']:+.2f} pp"
+                        )
+                        ev2.metric(
+                            "EDGE Under vs mercado sin margen",
+                            f"{odds_result['under']['edge_percentage_points']:+.2f} pp"
+                        )
+                        ev3, ev4 = st.columns(2)
+                        ev3.metric(
+                            "EV teórico Over por unidad",
+                            f"{odds_result['over']['expected_value_per_unit']:+.2%}"
+                        )
+                        ev4.metric(
+                            "EV teórico Under por unidad",
+                            f"{odds_result['under']['expected_value_per_unit']:+.2%}"
+                        )
+                        st.caption(
+                            f"Probabilidad de modelo Over: {model_over:.1%} · "
+                            f"Under: {1-model_over:.1%}. "
+                            "El EV depende de que estas probabilidades sean fiables; "
+                            "el simulador no conoce límites, comisiones ni cuotas reales."
+                        )
+                    except ValueError as exc:
+                        st.error(str(exc))
+    
+                st.write("Marcadores exactos más probables:")
+                actual_home = pd.to_numeric(pd.Series([match["home_score"]]), errors="coerce").iloc[0]
+                actual_away = pd.to_numeric(pd.Series([match["away_score"]]), errors="coerce").iloc[0]
+                has_actual = (
+                    has_confirmed_final_score(status)
+                    and pd.notna(actual_home) and pd.notna(actual_away)
+                )
+                actual_score = (
+                    f"{int(actual_home)} - {int(actual_away)}" if has_actual else None
+                )
+                top_score_rows = []
+                for item in prediction["top_scorelines"]:
+                    score = f"{item['home']} - {item['away']}"
+                    top_score_rows.append({
+                        "Marcador": score,
+                        "Probabilidad estimada": f"{item['probability']:.2%}",
+                        "Resultado real": "← Resultado final" if has_actual and score == actual_score else "",
+                    })
+                st.dataframe(
+                    pd.DataFrame(top_score_rows),
+                    use_container_width=True,
+                    hide_index=True,
+                )
+    
+                if has_actual:
+                    st.markdown("##### Pronóstico reconstruido vs resultado final")
+                    predicted_probs = {
+                        "Victoria local": prediction["home_win"],
+                        "Empate": prediction["draw"],
+                        "Victoria visitante": prediction["away_win"],
+                    }
+                    predicted_outcome = max(predicted_probs, key=predicted_probs.get)
+                    actual_outcome = (
+                        "Victoria local" if actual_home > actual_away
+                        else "Empate" if actual_home == actual_away
+                        else "Victoria visitante"
+                    )
+                    top5_hit = any(
+                        item["home"] == int(actual_home) and item["away"] == int(actual_away)
+                        for item in prediction["top_scorelines"]
+                    )
+                    lam_h, lam_a = prediction["home_lambda"], prediction["away_lambda"]
+                    exact_probability = (
+                        math.exp(-lam_h) * lam_h ** int(actual_home) / math.factorial(int(actual_home))
+                        * math.exp(-lam_a) * lam_a ** int(actual_away) / math.factorial(int(actual_away))
+                    )
+                    r1, r2, r3 = st.columns(3)
+                    r1.metric("Marcador final", actual_score)
+                    r2.metric("Pronóstico 1X2", predicted_outcome)
+                    r3.metric("Acierto 1X2", "Sí" if predicted_outcome == actual_outcome else "No")
+                    st.caption(
+                        f"¿El marcador final estuvo entre los 5 más probables? "
+                        f"{'Sí' if top5_hit else 'No'} · "
+                        f"Probabilidad Poisson del marcador final: {exact_probability:.2%}."
+                    )
+                    st.info(
+                        "Esta comparación reconstruye el pronóstico usando únicamente partidos "
+                        "anteriores al inicio del encuentro. Es una consulta individual, no sustituye "
+                        "el backtest global ni demuestra rentabilidad."
+                    )
+    
+                st.caption(
+                    f"λ local: {prediction['home_lambda']:.2f} · "
+                    f"λ visitante: {prediction['away_lambda']:.2f} · "
+                    "Modelo Poisson independiente experimental; no validado aún fuera de muestra."
+                )
+            else:
+                st.warning("Pronóstico bloqueado: " + prediction["reason"])
+        except Exception as exc:
+            st.error(f"No se pudo calcular el análisis histórico: {exc}")
+    
+    st.markdown("#### Análisis y pronóstico")
+    if match["sport"] == "football" and prediction and prediction.get("available"):
+        st.info("Las probabilidades anteriores son una línea base experimental. No son garantía de resultado ni han superado todavía una validación temporal.")
+    else:
+        st.warning(
+            "Pronóstico no disponible todavía para este encuentro. EDGE no debe convertir "
+            "datos ausentes en estadísticas estimadas ni mostrar probabilidades sin una "
+            "muestra histórica comparable, validada y anterior al inicio del partido."
+        )
+    st.caption(
+        "La siguiente fase conectará forma reciente, rendimiento local/visitante, "
+        "fuerza de competición, descanso y disponibilidad de jugadores cuando existan "
+        "fuentes verificables. Las cuotas se mostrarán solo si se recibe una cotización "
+        "real con proveedor y hora de captura."
+    )
+    
 
 calendar_days = selected_calendar.copy()
 calendar_days["fecha_local"] = calendar_days["kickoff_mexico"].dt.strftime("%A %d %B %Y").fillna("Fecha por confirmar")
@@ -149,313 +451,8 @@ for day, day_frame in calendar_days.groupby("fecha_local", sort=False):
                     if st.button("Ver análisis", key=f"open_{fixture['record_key']}", use_container_width=True):
                         st.session_state["calendar_selected_key"] = fixture["record_key"]
                         st.rerun()
-
-st.divider()
-selected_key = st.selectbox(
-    "Partido seleccionado para la ficha detallada",
-    filtered["record_key"].tolist(),
-    index=filtered["record_key"].tolist().index(st.session_state["calendar_selected_key"]),
-    format_func=lambda key: filtered.loc[filtered["record_key"] == key, "match_label"].iloc[0],
-    key="detail_match_selector",
-)
-st.session_state["calendar_selected_key"] = selected_key
-st.session_state["calendar_selected_key"] = selected_key
-match = selected_calendar.loc[selected_calendar["record_key"] == selected_key].iloc[0]
-
-st.divider()
-st.subheader(f"{match['home_team']}  vs  {match['away_team']}")
-st.caption(" · ".join(x for x in [str(match["competition"]), str(match["country"]), str(match["season"])] if x))
-
-kickoff = match["kickoff_mexico"]
-left, center, right = st.columns([2, 1, 2])
-with left:
-    st.markdown("### " + str(match["home_team"]))
-with center:
-    if has_confirmed_final_score(match["status"]) and str(match["home_score"]).strip() and str(match["away_score"]).strip():
-        st.markdown("## " + str(match["home_score"]) + " - " + str(match["away_score"]))
-    else:
-        st.markdown("## VS")
-with right:
-    st.markdown("### " + str(match["away_team"]))
-
-status = str(match["status"] or "UNKNOWN").upper()
-if status in {"CANCELLED", "POSTPONED"}:
-    st.warning(f"Estado del encuentro: {status}. No se interpreta el marcador como resultado.")
-elif has_confirmed_final_score(status):
-    st.success("Encuentro finalizado según el estado reportado por la fuente.")
-else:
-    st.info(f"Estado reportado por la fuente: {status}. El resultado todavía no se considera final.")
-
-a, b, c = st.columns(3)
-a.metric("Fecha y hora (México)", kickoff.strftime("%d/%m/%Y %H:%M") if pd.notna(kickoff) else "No disponible")
-b.metric("Deporte", "Fútbol" if match["sport"] == "football" else "Baloncesto" if match["sport"] == "basketball" else str(match["sport"]))
-c.metric("Sede", str(match["venue"]) if str(match["venue"]).strip() else "No informada")
-
-st.markdown("#### Procedencia y control de datos")
-details = [
-    {"Campo": "Proveedor", "Valor": match["source"]},
-    {"Campo": "ID del partido en la fuente", "Valor": match["source_match_id"]},
-    {"Campo": "Actualización del proveedor (UTC)", "Valor": match["source_updated_at"] or "No informada"},
-    {"Campo": "Registro recibido por EDGE (UTC)", "Valor": match["retrieved_at"] or "No informado"},
-    {"Campo": "Inicio original (UTC)", "Valor": match["kickoff_utc"] or "No informado"},
-]
-st.dataframe(pd.DataFrame(details), use_container_width=True, hide_index=True)
-
-prediction = None
-st.markdown("#### Rendimiento histórico previo al partido")
-if match["sport"] != "football":
-    st.info("El análisis histórico de baloncesto se incorporará con su propia base y métricas.")
-elif not historical_csv:
-    st.warning("No se pudo recuperar la base histórica; no se mostrarán estadísticas estimadas.")
-else:
-    try:
-        history = parse_history_csv(historical_csv)
-        cutoff = match["kickoff_utc"]
-        home_history = team_history(
-            history, match.get("home_team_id", ""), match["home_team"], cutoff, limit=10
-        )
-        away_history = team_history(
-            history, match.get("away_team_id", ""), match["away_team"], cutoff, limit=10
-        )
-        home_home = team_history(
-            history, match.get("home_team_id", ""), match["home_team"], cutoff, venue="home", limit=5
-        )
-        away_away = team_history(
-            history, match.get("away_team_id", ""), match["away_team"], cutoff, venue="away", limit=5
-        )
-        league_home_avg, league_away_avg, league_count = competition_goal_averages(
-            history, match["competition"], cutoff, match.get("competition_id", "")
-        )
-        hsum, asum = summarize_team(home_history), summarize_team(away_history)
-        hsplit, asplit = summarize_team(home_home), summarize_team(away_away)
-
-        st.caption(
-            f"Filtro temporal estricto: solo partidos FINISHED anteriores a "
-            f"{cutoff}. Base elegible: {len(history):,} partidos."
-        )
-        hcol, acol = st.columns(2)
-        with hcol:
-            st.markdown("**" + str(match["home_team"]) + "**")
-            x, y, z = st.columns(3)
-            x.metric("Muestra reciente", hsum["matches"])
-            y.metric("Goles a favor", hsum["gf"] if hsum["gf"] is not None else "N/D")
-            z.metric("Goles recibidos", hsum["ga"] if hsum["ga"] is not None else "N/D")
-            st.write("Forma reciente (antiguo → nuevo):", hsum["form"])
-            st.caption(
-                f"Como local: {hsplit['matches']} partidos · "
-                f"{hsplit['gf'] if hsplit['gf'] is not None else 'N/D'} GF / "
-                f"{hsplit['ga'] if hsplit['ga'] is not None else 'N/D'} GC"
-            )
-        with acol:
-            st.markdown("**" + str(match["away_team"]) + "**")
-            x, y, z = st.columns(3)
-            x.metric("Muestra reciente", asum["matches"])
-            y.metric("Goles a favor", asum["gf"] if asum["gf"] is not None else "N/D")
-            z.metric("Goles recibidos", asum["ga"] if asum["ga"] is not None else "N/D")
-            st.write("Forma reciente (antiguo → nuevo):", asum["form"])
-            st.caption(
-                f"Como visitante: {asplit['matches']} partidos · "
-                f"{asplit['gf'] if asplit['gf'] is not None else 'N/D'} GF / "
-                f"{asplit['ga'] if asplit['ga'] is not None else 'N/D'} GC"
-            )
-        avg_cols = st.columns(2)
-        avg_cols[0].metric("Media de gol local en competición", league_home_avg if league_home_avg is not None else "N/D")
-        avg_cols[1].metric("Media de gol visitante en competición", league_away_avg if league_away_avg is not None else "N/D")
-        st.caption(f"Partidos previos de la competición usados para las medias: {league_count}")
-        prediction = predict_match(
-            hsplit, asplit, league_home_avg, league_away_avg, min_team_matches=5
-        )
-        if prediction.get("available"):
-            # Compatibilidad defensiva entre versiones desplegadas del motor.
-            if "total_goals_markets" not in prediction:
-                # Compatibilidad con un motor Poisson antiguo aún cargado en caché.
-                total_lambda = float(prediction["home_lambda"]) + float(prediction["away_lambda"])
-                legacy_markets = {}
-                for goal_line in (0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5):
-                    cutoff = math.floor(goal_line)
-                    under_probability = math.exp(-total_lambda) * sum(
-                        total_lambda ** goals / math.factorial(goals)
-                        for goals in range(cutoff + 1)
-                    )
-                    legacy_markets[f"{goal_line:.1f}"] = {
-                        "over": 1.0 - under_probability,
-                        "under": under_probability,
-                    }
-                prediction["total_goals_markets"] = legacy_markets
-            st.success("Muestra mínima alcanzada: estimación Poisson experimental disponible.")
-            pcols = st.columns(3)
-            pcols[0].metric("Victoria local", f"{prediction['home_win']:.1%}")
-            pcols[1].metric("Empate", f"{prediction['draw']:.1%}")
-            pcols[2].metric("Victoria visitante", f"{prediction['away_win']:.1%}")
-            mcols = st.columns(3)
-            mcols[0].metric("Más de 2.5 goles", f"{prediction['over_2_5']:.1%}")
-            mcols[1].metric("Ambos anotan", f"{prediction['btts_yes']:.1%}")
-            mcols[2].metric("Goles esperados", f"{prediction['expected_total']:.2f}")
-
-            st.markdown("##### Escalera de goles totales")
-            st.caption(
-                "Probabilidades experimentales calculadas con la distribución Poisson "
-                "del total de goles. Over y Under son complementarios."
-            )
-            goal_rows = []
-            for line, values in prediction["total_goals_markets"].items():
-                goal_rows.append({
-                    "Línea": f"{line}",
-                    "Over": f"{values['over']:.1%}",
-                    "Under": f"{values['under']:.1%}",
-                    "Cuota justa Over": f"{(1 / values['over']):.2f}" if values["over"] > 0 else "—",
-                    "Cuota justa Under": f"{(1 / values['under']):.2f}" if values["under"] > 0 else "—",
-                })
-            st.dataframe(
-                pd.DataFrame(goal_rows),
-                use_container_width=True,
-                hide_index=True,
-            )
-            st.caption(
-                "Las cuotas justas son el inverso matemático de la probabilidad estimada; "
-                "no son cuotas ofrecidas por una casa ni una recomendación de apuesta. "
-                "El valor esperado solo podrá calcularse al incorporar cuotas reales "
-                "con proveedor y hora de captura."
-            )
-
-            with st.expander("Probar una cuota manualmente (simulador)", expanded=False):
-                st.caption(
-                    "Introduce cuotas decimales de una misma línea Over/Under. "
-                    "Este cálculo usa la probabilidad Poisson sin calibrar y no consulta "
-                    "casas de apuestas ni representa una recomendación."
-                )
-                available_lines = list(prediction["total_goals_markets"].keys())
-                chosen_line = st.selectbox(
-                    "Línea de goles", available_lines, key=f"odds_line_{selected_key}"
-                )
-                odds_col1, odds_col2 = st.columns(2)
-                over_price = odds_col1.number_input(
-                    "Cuota decimal Over", min_value=1.01, value=1.90, step=0.01,
-                    key=f"odds_over_{selected_key}_{chosen_line}"
-                )
-                under_price = odds_col2.number_input(
-                    "Cuota decimal Under", min_value=1.01, value=1.90, step=0.01,
-                    key=f"odds_under_{selected_key}_{chosen_line}"
-                )
-                model_over = prediction["total_goals_markets"][chosen_line]["over"]
-                try:
-                    odds_result = analyze_two_way_market(
-                        model_over, over_price, under_price
-                    )
-                    st.write(
-                        f"Margen implícito del mercado: "
-                        f"{odds_result['market']['overround']:.2%}"
-                    )
-                    ev1, ev2 = st.columns(2)
-                    ev1.metric(
-                        "EDGE Over vs mercado sin margen",
-                        f"{odds_result['over']['edge_percentage_points']:+.2f} pp"
-                    )
-                    ev2.metric(
-                        "EDGE Under vs mercado sin margen",
-                        f"{odds_result['under']['edge_percentage_points']:+.2f} pp"
-                    )
-                    ev3, ev4 = st.columns(2)
-                    ev3.metric(
-                        "EV teórico Over por unidad",
-                        f"{odds_result['over']['expected_value_per_unit']:+.2%}"
-                    )
-                    ev4.metric(
-                        "EV teórico Under por unidad",
-                        f"{odds_result['under']['expected_value_per_unit']:+.2%}"
-                    )
-                    st.caption(
-                        f"Probabilidad de modelo Over: {model_over:.1%} · "
-                        f"Under: {1-model_over:.1%}. "
-                        "El EV depende de que estas probabilidades sean fiables; "
-                        "el simulador no conoce límites, comisiones ni cuotas reales."
-                    )
-                except ValueError as exc:
-                    st.error(str(exc))
-
-            st.write("Marcadores exactos más probables:")
-            actual_home = pd.to_numeric(pd.Series([match["home_score"]]), errors="coerce").iloc[0]
-            actual_away = pd.to_numeric(pd.Series([match["away_score"]]), errors="coerce").iloc[0]
-            has_actual = (
-                has_confirmed_final_score(status)
-                and pd.notna(actual_home) and pd.notna(actual_away)
-            )
-            actual_score = (
-                f"{int(actual_home)} - {int(actual_away)}" if has_actual else None
-            )
-            top_score_rows = []
-            for item in prediction["top_scorelines"]:
-                score = f"{item['home']} - {item['away']}"
-                top_score_rows.append({
-                    "Marcador": score,
-                    "Probabilidad estimada": f"{item['probability']:.2%}",
-                    "Resultado real": "← Resultado final" if has_actual and score == actual_score else "",
-                })
-            st.dataframe(
-                pd.DataFrame(top_score_rows),
-                use_container_width=True,
-                hide_index=True,
-            )
-
-            if has_actual:
-                st.markdown("##### Pronóstico reconstruido vs resultado final")
-                predicted_probs = {
-                    "Victoria local": prediction["home_win"],
-                    "Empate": prediction["draw"],
-                    "Victoria visitante": prediction["away_win"],
-                }
-                predicted_outcome = max(predicted_probs, key=predicted_probs.get)
-                actual_outcome = (
-                    "Victoria local" if actual_home > actual_away
-                    else "Empate" if actual_home == actual_away
-                    else "Victoria visitante"
-                )
-                top5_hit = any(
-                    item["home"] == int(actual_home) and item["away"] == int(actual_away)
-                    for item in prediction["top_scorelines"]
-                )
-                lam_h, lam_a = prediction["home_lambda"], prediction["away_lambda"]
-                exact_probability = (
-                    math.exp(-lam_h) * lam_h ** int(actual_home) / math.factorial(int(actual_home))
-                    * math.exp(-lam_a) * lam_a ** int(actual_away) / math.factorial(int(actual_away))
-                )
-                r1, r2, r3 = st.columns(3)
-                r1.metric("Marcador final", actual_score)
-                r2.metric("Pronóstico 1X2", predicted_outcome)
-                r3.metric("Acierto 1X2", "Sí" if predicted_outcome == actual_outcome else "No")
-                st.caption(
-                    f"¿El marcador final estuvo entre los 5 más probables? "
-                    f"{'Sí' if top5_hit else 'No'} · "
-                    f"Probabilidad Poisson del marcador final: {exact_probability:.2%}."
-                )
-                st.info(
-                    "Esta comparación reconstruye el pronóstico usando únicamente partidos "
-                    "anteriores al inicio del encuentro. Es una consulta individual, no sustituye "
-                    "el backtest global ni demuestra rentabilidad."
-                )
-
-            st.caption(
-                f"λ local: {prediction['home_lambda']:.2f} · "
-                f"λ visitante: {prediction['away_lambda']:.2f} · "
-                "Modelo Poisson independiente experimental; no validado aún fuera de muestra."
-            )
-        else:
-            st.warning("Pronóstico bloqueado: " + prediction["reason"])
-    except Exception as exc:
-        st.error(f"No se pudo calcular el análisis histórico: {exc}")
-
-st.markdown("#### Análisis y pronóstico")
-if match["sport"] == "football" and prediction and prediction.get("available"):
-    st.info("Las probabilidades anteriores son una línea base experimental. No son garantía de resultado ni han superado todavía una validación temporal.")
-else:
-    st.warning(
-        "Pronóstico no disponible todavía para este encuentro. EDGE no debe convertir "
-        "datos ausentes en estadísticas estimadas ni mostrar probabilidades sin una "
-        "muestra histórica comparable, validada y anterior al inicio del partido."
-    )
-st.caption(
-    "La siguiente fase conectará forma reciente, rendimiento local/visitante, "
-    "fuerza de competición, descanso y disponibilidad de jugadores cuando existan "
-    "fuentes verificables. Las cuotas se mostrarán solo si se recibe una cotización "
-    "real con proveedor y hora de captura."
-)
+                if st.session_state.get("calendar_selected_key") == fixture["record_key"]:
+                    st.markdown("---")
+                    st.markdown("### Análisis del encuentro seleccionado")
+                    with st.container(border=True):
+                        render_match_detail(fixture, historical_csv, fixture["record_key"])
