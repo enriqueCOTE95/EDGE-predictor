@@ -1,0 +1,43 @@
+name: EDGE V2 - Live data sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_api_sports:
+        description: "Consultar también API-Sports (consume cuota de API)"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-v2-live-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch only
+        uses: actions/checkout@v4
+        with:
+          ref: edge-v2-development
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip requests
+      - name: Run EDGE live synchronization
+        env:
+          EDGE_GITHUB_BRANCH: edge-v2-development
+          EDGE_GITHUB_TOKEN: ${{ secrets.EDGE_GITHUB_TOKEN }}
+          FOOTBALL_DATA_TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
+          API_SPORTS_KEY: ${{ secrets.API_SPORTS_KEY }}
+          EDGE_SYNC_API_SPORTS: ${{ inputs.include_api_sports }}
+        run: python live_sync.py
