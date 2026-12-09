@@ -141,6 +141,7 @@ details = [
 ]
 st.dataframe(pd.DataFrame(details), use_container_width=True, hide_index=True)
 
+prediction = None
 st.markdown("#### Rendimiento histórico previo al partido")
 if match["sport"] != "football":
     st.info("El análisis histórico de baloncesto se incorporará con su propia base y métricas.")
@@ -204,7 +205,6 @@ else:
         prediction = predict_match(
             hsplit, asplit, league_home_avg, league_away_avg, min_team_matches=5
         )
-        st.session_state["edge_current_prediction"] = prediction
         if prediction.get("available"):
             st.success("Muestra mínima alcanzada: estimación Poisson experimental disponible.")
             pcols = st.columns(3)
@@ -231,7 +231,6 @@ else:
         st.error(f"No se pudo calcular el análisis histórico: {exc}")
 
 st.markdown("#### Análisis y pronóstico")
-prediction = st.session_state.get("edge_current_prediction")
 if match["sport"] == "football" and prediction and prediction.get("available"):
     st.info("Las probabilidades anteriores son una línea base experimental. No son garantía de resultado ni han superado todavía una validación temporal.")
 else:
