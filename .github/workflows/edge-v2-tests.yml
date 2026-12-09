@@ -8,6 +8,7 @@ on:
       - "live_sync.py"
       - "live_data.py"
       - "historical_analysis.py"
+      - "poisson_engine.py"
       - "pages/**"
       - "tests/**"
       - ".github/workflows/edge-v2-tests.yml"
