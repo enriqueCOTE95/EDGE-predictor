@@ -12,6 +12,7 @@ from historical_analysis import (
     parse_history_csv, team_history, summarize_team, competition_goal_averages
 )
 from poisson_engine import predict_match
+from odds_analysis import analyze_two_way_market
 
 st.set_page_config(page_title="EDGE V2 | Ficha del partido", page_icon="📋", layout="wide")
 
@@ -242,6 +243,61 @@ else:
                 "El valor esperado solo podrá calcularse al incorporar cuotas reales "
                 "con proveedor y hora de captura."
             )
+
+            with st.expander("Probar una cuota manualmente (simulador)", expanded=False):
+                st.caption(
+                    "Introduce cuotas decimales de una misma línea Over/Under. "
+                    "Este cálculo usa la probabilidad Poisson sin calibrar y no consulta "
+                    "casas de apuestas ni representa una recomendación."
+                )
+                available_lines = list(prediction["total_goals_markets"].keys())
+                chosen_line = st.selectbox(
+                    "Línea de goles", available_lines, key=f"odds_line_{selected_key}"
+                )
+                odds_col1, odds_col2 = st.columns(2)
+                over_price = odds_col1.number_input(
+                    "Cuota decimal Over", min_value=1.01, value=1.90, step=0.01,
+                    key=f"odds_over_{selected_key}_{chosen_line}"
+                )
+                under_price = odds_col2.number_input(
+                    "Cuota decimal Under", min_value=1.01, value=1.90, step=0.01,
+                    key=f"odds_under_{selected_key}_{chosen_line}"
+                )
+                model_over = prediction["total_goals_markets"][chosen_line]["over"]
+                try:
+                    odds_result = analyze_two_way_market(
+                        model_over, over_price, under_price
+                    )
+                    st.write(
+                        f"Margen implícito del mercado: "
+                        f"{odds_result['market']['overround']:.2%}"
+                    )
+                    ev1, ev2 = st.columns(2)
+                    ev1.metric(
+                        "EDGE Over vs mercado sin margen",
+                        f"{odds_result['over']['edge_percentage_points']:+.2f} pp"
+                    )
+                    ev2.metric(
+                        "EDGE Under vs mercado sin margen",
+                        f"{odds_result['under']['edge_percentage_points']:+.2f} pp"
+                    )
+                    ev3, ev4 = st.columns(2)
+                    ev3.metric(
+                        "EV teórico Over por unidad",
+                        f"{odds_result['over']['expected_value_per_unit']:+.2%}"
+                    )
+                    ev4.metric(
+                        "EV teórico Under por unidad",
+                        f"{odds_result['under']['expected_value_per_unit']:+.2%}"
+                    )
+                    st.caption(
+                        f"Probabilidad de modelo Over: {model_over:.1%} · "
+                        f"Under: {1-model_over:.1%}. "
+                        "El EV depende de que estas probabilidades sean fiables; "
+                        "el simulador no conoce límites, comisiones ni cuotas reales."
+                    )
+                except ValueError as exc:
+                    st.error(str(exc))
 
             st.write("Marcadores exactos más probables:")
             actual_home = pd.to_numeric(pd.Series([match["home_score"]]), errors="coerce").iloc[0]
