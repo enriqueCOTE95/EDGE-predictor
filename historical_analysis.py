@@ -103,3 +103,23 @@ def competition_goal_average(frame, competition, cutoff, code=None):
         return None, 0
     avg = (eligible["home_goals"] + eligible["away_goals"]).sum() / (2 * len(eligible))
     return round(float(avg), 3), int(len(eligible))
+
+def competition_goal_averages(frame, competition, cutoff, code=None):
+    """Promedios separados de goles local y visitante, solo antes del kickoff."""
+    cutoff = pd.to_datetime(cutoff, utc=True, errors="coerce")
+    if frame.empty or pd.isna(cutoff):
+        return None, None, 0
+    eligible = frame[frame["kickoff_dt"] < cutoff].copy()
+    if competition:
+        same = eligible["Competición"].map(_norm).eq(_norm(competition))
+        if code:
+            same |= eligible["Código competición"].astype(str).eq(str(code))
+        eligible = eligible[same]
+    if eligible.empty:
+        return None, None, 0
+    return (
+        round(float(eligible["home_goals"].mean()), 3),
+        round(float(eligible["away_goals"].mean()), 3),
+        int(len(eligible)),
+    )
+
