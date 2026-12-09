@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "sources": {
+    "football-data": {
+      "status": "ok",
+      "received": 142
+    }
+  },
+  "last_attempt": "2026-12-09T15:41:33.086368+00:00",
+  "last_window": {
+    "from": "2026-12-06",
+    "to": "2026-12-19"
+  },
+  "last_successful_sync": "2026-12-09T15:41:33.086368+00:00",
+  "records_total": 142,
+  "records_received_this_run": 142,
+  "records_added": 142,
+  "records_updated": 0,
+  "partial_failure": false
+}
