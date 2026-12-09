@@ -1,6 +1,6 @@
 import unittest
 import pandas as pd
-from historical_analysis import parse_history_csv, team_history, summarize_team, competition_goal_average
+from historical_analysis import parse_history_csv, team_history, summarize_team, competition_goal_average, competition_goal_averages
 
 CSV = """ID partido,Fecha UTC,Competición,Código competición,ID equipo local,Local,ID equipo visitante,Visitante,Estado,Goles local,Goles visitante
 1,2026-12-01T18:00:00Z,Liga,LG,10,Club A,20,Club B,FINISHED,2,1
@@ -31,6 +31,10 @@ class HistoricalAnalysisTests(unittest.TestCase):
         avg, count = competition_goal_average(self.frame, "Liga", "2026-12-05T00:00:00Z", "LG")
         self.assertEqual(count, 2)
         self.assertEqual(avg, 1.25)
+        home_avg, away_avg, split_count = competition_goal_averages(self.frame, "Liga", "2026-12-05T00:00:00Z", "LG")
+        self.assertEqual(split_count, 2)
+        self.assertEqual(home_avg, 1.5)
+        self.assertEqual(away_avg, 1.0)
 
 if __name__ == "__main__":
     unittest.main()
