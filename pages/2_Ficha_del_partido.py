@@ -97,11 +97,63 @@ if filtered.empty:
     st.info("No hay partidos que coincidan con esos filtros.")
     st.stop()
 
-selected_key = st.selectbox(
-    "Selecciona un partido para abrir su ficha",
-    filtered["record_key"].tolist(),
-    format_func=lambda key: filtered.loc[filtered["record_key"] == key, "match_label"].iloc[0],
+# Calendario tipo centro de partidos: agrupado por fecha y competición.
+st.markdown("### Calendario de partidos")
+st.caption("Todos los encuentros recibidos, agrupados por día y liga. Selecciona uno para abrir su análisis completo.")
+
+status_upper = filtered["status"].astype(str).str.upper()
+today_mex = pd.Timestamp.now(tz=ZoneInfo("America/Mexico_City")).date()
+today_tab, live_tab, upcoming_tab, results_tab = st.tabs(
+    ["Todos", "En vivo", "Próximos", "Resultados"]
 )
+with today_tab:
+    calendar_view = filtered.copy()
+with live_tab:
+    calendar_view = filtered[status_upper.str.contains("IN_PLAY|LIVE|1H|2H|HT|PAUSED", regex=True, na=False)].copy()
+with upcoming_tab:
+    calendar_view = filtered[status_upper.isin(["SCHEDULED", "TIMED", "NS", "NOT_STARTED"])].copy()
+with results_tab:
+    calendar_view = filtered[status_upper.map(has_confirmed_final_score)].copy()
+
+# Recalcular la selección según la pestaña activa.
+active_tab = st.session_state.get("active_calendar_tab", "Todos")
+# Streamlit tabs no exponen el tab activo; el calendario principal muestra todos
+# los encuentros y las secciones de estado sirven como accesos rápidos.
+selected_calendar = filtered.copy()
+if "calendar_selected_key" not in st.session_state or st.session_state["calendar_selected_key"] not in filtered["record_key"].tolist():
+    st.session_state["calendar_selected_key"] = filtered.iloc[0]["record_key"]
+
+selected_key = st.session_state["calendar_selected_key"]
+calendar_days = selected_calendar.copy()
+calendar_days["fecha_local"] = calendar_days["kickoff_mexico"].dt.strftime("%A %d %B %Y").fillna("Fecha por confirmar")
+for day, day_frame in calendar_days.groupby("fecha_local", sort=False):
+    st.markdown(f"#### {day}")
+    for competition, comp_frame in day_frame.groupby("competition", sort=False):
+        with st.expander(f"🏆 {competition} · {len(comp_frame)} partidos", expanded=True):
+            for _, fixture in comp_frame.iterrows():
+                left, middle, right = st.columns([5, 2, 2])
+                with left:
+                    st.markdown(f"**{fixture['home_team']}**  vs  **{fixture['away_team']}**")
+                    st.caption(f"{fixture['country']} · {fixture['sport']} · {fixture['status']}")
+                with middle:
+                    if has_confirmed_final_score(fixture["status"]) and str(fixture["home_score"]).strip() and str(fixture["away_score"]).strip():
+                        st.markdown(f"**{fixture['home_score']} – {fixture['away_score']}**")
+                    else:
+                        st.caption(fixture["kickoff_mexico"].strftime("%H:%M") if pd.notna(fixture["kickoff_mexico"]) else "Hora N/D")
+                with right:
+                    if st.button("Ver análisis", key=f"open_{fixture['record_key']}", use_container_width=True):
+                        st.session_state["calendar_selected_key"] = fixture["record_key"]
+                        st.rerun()
+
+st.divider()
+selected_key = st.selectbox(
+    "Partido seleccionado para la ficha detallada",
+    filtered["record_key"].tolist(),
+    index=filtered["record_key"].tolist().index(st.session_state["calendar_selected_key"]),
+    format_func=lambda key: filtered.loc[filtered["record_key"] == key, "match_label"].iloc[0],
+    key="detail_match_selector",
+)
+st.session_state["calendar_selected_key"] = selected_key
 match = filtered.loc[filtered["record_key"] == selected_key].iloc[0]
 
 st.divider()
@@ -208,6 +260,12 @@ else:
             hsplit, asplit, league_home_avg, league_away_avg, min_team_matches=5
         )
         if prediction.get("available"):
+            # Compatibilidad defensiva entre versiones desplegadas del motor.
+            if "total_goals_markets" not in prediction:
+                from poisson_engine import _total_goals_markets
+                prediction["total_goals_markets"] = _total_goals_markets(
+                    prediction["home_lambda"] + prediction["away_lambda"]
+                )
             st.success("Muestra mínima alcanzada: estimación Poisson experimental disponible.")
             pcols = st.columns(3)
             pcols[0].metric("Victoria local", f"{prediction['home_win']:.1%}")
