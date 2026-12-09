@@ -1,9 +1,19 @@
 import unittest
 from unittest.mock import patch, Mock
-from live_data import load_live_matches, load_sync_state, _read_file
+from live_data import load_live_matches, load_sync_state, _read_file, has_confirmed_final_score
 
 
 class LiveDataTests(unittest.TestCase):
+    def test_only_confirmed_final_statuses_allow_scores(self):
+        for status in ("FINISHED", "AWARDED", "FT", "AET", "PEN", "AOT", "AWD", "WO"):
+            with self.subTest(status=status):
+                self.assertTrue(has_confirmed_final_score(status))
+
+    def test_cancelled_postponed_and_unknown_statuses_do_not_allow_scores(self):
+        for status in ("CANCELLED", "POSTPONED", "SCHEDULED", "TIMED", "LIVE", "", None, "UNKNOWN"):
+            with self.subTest(status=status):
+                self.assertFalse(has_confirmed_final_score(status))
+
     def test_branch_guard(self):
         with self.assertRaises(RuntimeError):
             _read_file("data/football_live_matches.csv", "token", "main")
