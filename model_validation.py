@@ -141,6 +141,7 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
     comp_history = defaultdict(list)
     comp_outcomes = defaultdict(lambda: [0, 0, 0])
     evaluated = []
+    skipped = defaultdict(int)
 
     for kickoff, group in data.groupby("kickoff_dt", sort=True):
         pending_updates = []
@@ -150,7 +151,12 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
             comp_code = str(row["Código competición"]).strip()
             comp_name = str(row["Competición"]).strip()
             comp_key = comp_code or comp_name
-            if not home_id or not away_id or not comp_key:
+            if not home_id or not away_id:
+                skipped["missing_team_id"] += 1
+                pending_updates.append(row)
+                continue
+            if not comp_key:
+                skipped["missing_competition_id_or_name"] += 1
                 pending_updates.append(row)
                 continue
 
@@ -162,9 +168,13 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                 for i in range(3)
             ]
             league_rows = comp_history[comp_key]
-            if (len(league_rows) >= min_competition_matches
-                    and len(team_home[home_id]) >= min_team_matches
-                    and len(team_away[away_id]) >= min_team_matches):
+            if len(league_rows) < min_competition_matches:
+                skipped["insufficient_prior_competition_matches"] += 1
+            elif len(team_home[home_id]) < min_team_matches:
+                skipped["insufficient_prior_home_team_matches"] += 1
+            elif len(team_away[away_id]) < min_team_matches:
+                skipped["insufficient_prior_away_team_matches"] += 1
+            else:
                 league_home = sum(x[0] for x in league_rows) / len(league_rows)
                 league_away = sum(x[1] for x in league_rows) / len(league_rows)
                 prediction = predict_match(
@@ -214,6 +224,8 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                         "top1_scoreline_hit": int(top1["home"] == hg and top1["away"] == ag),
                         "top1_scoreline": f'{top1["home"]}-{top1["away"]}',
                     })
+                else:
+                    skipped["model_rates_unavailable"] += 1
             pending_updates.append(row)
 
         # No entrenar con otro partido que comparte el mismo kickoff.
@@ -258,6 +270,9 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
     n = len(evaluated)
     return {
         "matches_evaluated": n,
+        "rows_with_valid_date_and_score": int(len(data)),
+        "matches_not_evaluated": int(len(data) - n),
+        "skipped_reasons": dict(skipped),
         "first_test_kickoff": str(evaluated[0]["kickoff"]),
         "last_test_kickoff": str(evaluated[-1]["kickoff"]),
         "model_1x2": {
