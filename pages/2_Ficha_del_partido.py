@@ -449,6 +449,27 @@ def render_match_detail(match, historical_csv, selected_key):
     
 
 calendar_days = selected_calendar.copy()
+
+# Pronóstico previo para próximos partidos: el corte temporal es el kickoff de cada juego.
+try:
+    history_for_calendar = parse_history_csv(historical_csv) if historical_csv else pd.DataFrame()
+except Exception:
+    history_for_calendar = pd.DataFrame()
+
+def preview_future_prediction(fixture):
+    if fixture.get('sport') != 'football':
+        return None
+    if str(fixture.get('status', '')).upper() not in {'SCHEDULED', 'TIMED', 'NS', 'NOT_STARTED'}:
+        return None
+    if history_for_calendar.empty:
+        return None
+    cutoff = fixture.get('kickoff_utc')
+    home_home = team_history(history_for_calendar, fixture.get('home_team_id', ''), fixture.get('home_team', ''), cutoff, venue='home', limit=5)
+    away_away = team_history(history_for_calendar, fixture.get('away_team_id', ''), fixture.get('away_team', ''), cutoff, venue='away', limit=5)
+    league_home, league_away, _ = competition_goal_averages(history_for_calendar, fixture.get('competition', ''), cutoff, fixture.get('competition_id', ''))
+    prediction = predict_match(summarize_team(home_home), summarize_team(away_away), league_home, league_away, min_team_matches=5)
+    return prediction if prediction.get('available') else None
+
 dias_es = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 meses_es = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 
@@ -467,6 +488,11 @@ for day, day_frame in calendar_days.groupby("fecha_local", sort=False):
                 with left:
                     st.markdown(f"**{fixture['home_team']}**  vs  **{fixture['away_team']}**")
                     st.caption(f"{fixture['country']} · {fixture['sport']} · {fixture['status']}")
+                    preview = preview_future_prediction(fixture)
+                    if preview:
+                        st.caption('EDGE · Local {:.0%} | Empate {:.0%} | Visitante {:.0%}'.format(preview.get('home_win'), preview.get('draw'), preview.get('away_win')))
+                    elif str(fixture['status']).upper() in {'SCHEDULED', 'TIMED', 'NS', 'NOT_STARTED'} and fixture['sport'] == 'football':
+                        st.caption('Pronóstico pendiente: muestra histórica insuficiente')
                 with middle:
                     if has_confirmed_final_score(fixture["status"]) and str(fixture["home_score"]).strip() and str(fixture["away_score"]).strip():
                         st.markdown(f"**{fixture['home_score']} – {fixture['away_score']}**")
