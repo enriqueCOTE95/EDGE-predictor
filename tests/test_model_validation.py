@@ -2,7 +2,7 @@ import unittest
 import pandas as pd
 
 from historical_analysis import parse_history_csv
-from model_validation import walk_forward_backtest
+from model_validation import walk_forward_backtest, _binary_metrics
 
 
 class WalkForwardTests(unittest.TestCase):
@@ -20,6 +20,11 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(result["matches_evaluated"], 2)
         self.assertEqual(result["method"], "strict_chronological_walk_forward")
         self.assertLess(result["first_test_kickoff"], result["last_test_kickoff"])
+        self.assertIn("scorelines", result)
+        self.assertIn("markets", result)
+        self.assertIn("competition_breakdown_min_30", result)
+        self.assertGreaterEqual(result["scorelines"]["top5_hit_rate"], 0)
+        self.assertLessEqual(result["scorelines"]["top5_hit_rate"], 1)
 
     def test_simultaneous_matches_do_not_train_each_other(self):
         rows = [
@@ -45,6 +50,20 @@ class WalkForwardTests(unittest.TestCase):
         result = walk_forward_backtest(parse_history_csv("\n".join(rows)))
         self.assertEqual(result["matches_evaluated"], 0)
         self.assertIn("No hubo", result["reason"])
+
+    def test_binary_metrics_include_calibration_bins(self):
+        rows = [
+            {"p": 0.82, "y": 1},
+            {"p": 0.78, "y": 0},
+            {"p": 0.22, "y": 0},
+            {"p": 0.18, "y": 0},
+        ]
+        result = _binary_metrics(rows, "p", "y")
+        self.assertEqual(result["accuracy"], 0.75)
+        self.assertEqual(sum(x["matches"] for x in result["calibration"]), 4)
+        high = next(x for x in result["calibration"] if x["range"] == "0.7-0.8")
+        self.assertEqual(high["matches"], 1)
+        self.assertEqual(high["observed_frequency"], 0.0)
 
 
 if __name__ == "__main__":
