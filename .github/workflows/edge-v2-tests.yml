@@ -1,4 +1,5 @@
 name: EDGE V2 - Tests
+# Includes interactive audit page and historical exclusion diagnostics.
 
 on:
   push:
