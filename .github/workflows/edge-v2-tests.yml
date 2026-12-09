@@ -12,6 +12,7 @@ on:
       - "model_validation.py"
       - "pages/**"
       - "tests/**"
+      - "scripts/**"
       - ".github/workflows/edge-v2-tests.yml"
   pull_request:
     branches:
