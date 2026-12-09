@@ -6,7 +6,10 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 
-from live_data import has_confirmed_final_score, load_live_matches, load_sync_state
+from live_data import has_confirmed_final_score, load_historical_csv, load_live_matches, load_sync_state
+from historical_analysis import (
+    parse_history_csv, team_history, summarize_team, competition_goal_average
+)
 
 st.set_page_config(page_title="EDGE V2 | Ficha del partido", page_icon="📋", layout="wide")
 
@@ -33,6 +36,7 @@ try:
     with st.spinner("Cargando partidos..."):
         records = load_live_matches(token, branch)
         sync_state = load_sync_state(token, branch)
+        historical_csv = load_historical_csv(token, branch)
 except Exception as exc:
     st.error(f"No se pudo cargar la información: {exc}")
     st.stop()
@@ -135,6 +139,69 @@ details = [
     {"Campo": "Inicio original (UTC)", "Valor": match["kickoff_utc"] or "No informado"},
 ]
 st.dataframe(pd.DataFrame(details), use_container_width=True, hide_index=True)
+
+st.markdown("#### Rendimiento histórico previo al partido")
+if match["sport"] != "football":
+    st.info("El análisis histórico de baloncesto se incorporará con su propia base y métricas.")
+elif not historical_csv:
+    st.warning("No se pudo recuperar la base histórica; no se mostrarán estadísticas estimadas.")
+else:
+    try:
+        history = parse_history_csv(historical_csv)
+        cutoff = match["kickoff_utc"]
+        home_history = team_history(
+            history, match.get("home_team_id", ""), match["home_team"], cutoff, limit=10
+        )
+        away_history = team_history(
+            history, match.get("away_team_id", ""), match["away_team"], cutoff, limit=10
+        )
+        home_home = team_history(
+            history, match.get("home_team_id", ""), match["home_team"], cutoff, venue="home", limit=5
+        )
+        away_away = team_history(
+            history, match.get("away_team_id", ""), match["away_team"], cutoff, venue="away", limit=5
+        )
+        league_avg, league_count = competition_goal_average(
+            history, match["competition"], cutoff, match.get("competition_id", "")
+        )
+        hsum, asum = summarize_team(home_history), summarize_team(away_history)
+        hsplit, asplit = summarize_team(home_home), summarize_team(away_away)
+
+        st.caption(
+            f"Filtro temporal estricto: solo partidos FINISHED anteriores a "
+            f"{cutoff}. Base elegible: {len(history):,} partidos."
+        )
+        hcol, acol = st.columns(2)
+        with hcol:
+            st.markdown("**" + str(match["home_team"]) + "**")
+            x, y, z = st.columns(3)
+            x.metric("Muestra reciente", hsum["matches"])
+            y.metric("Goles a favor", hsum["gf"] if hsum["gf"] is not None else "N/D")
+            z.metric("Goles recibidos", hsum["ga"] if hsum["ga"] is not None else "N/D")
+            st.write("Forma reciente (antiguo → nuevo):", hsum["form"])
+            st.caption(
+                f"Como local: {hsplit['matches']} partidos · "
+                f"{hsplit['gf'] if hsplit['gf'] is not None else 'N/D'} GF / "
+                f"{hsplit['ga'] if hsplit['ga'] is not None else 'N/D'} GC"
+            )
+        with acol:
+            st.markdown("**" + str(match["away_team"]) + "**")
+            x, y, z = st.columns(3)
+            x.metric("Muestra reciente", asum["matches"])
+            y.metric("Goles a favor", asum["gf"] if asum["gf"] is not None else "N/D")
+            z.metric("Goles recibidos", asum["ga"] if asum["ga"] is not None else "N/D")
+            st.write("Forma reciente (antiguo → nuevo):", asum["form"])
+            st.caption(
+                f"Como visitante: {asplit['matches']} partidos · "
+                f"{asplit['gf'] if asplit['gf'] is not None else 'N/D'} GF / "
+                f"{asplit['ga'] if asplit['ga'] is not None else 'N/D'} GC"
+            )
+        st.metric("Promedio de goles por equipo en la competición", league_avg if league_avg is not None else "Sin muestra")
+        st.caption(f"Partidos previos de la competición usados para el promedio: {league_count}")
+        if hsum["matches"] < 5 or asum["matches"] < 5:
+            st.warning("Muestra insuficiente: no se habilita todavía un pronóstico basado en estos datos.")
+    except Exception as exc:
+        st.error(f"No se pudo calcular el análisis histórico: {exc}")
 
 st.markdown("#### Análisis y pronóstico")
 st.warning(
