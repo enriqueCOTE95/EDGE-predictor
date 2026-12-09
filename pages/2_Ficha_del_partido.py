@@ -215,6 +215,33 @@ else:
             mcols[0].metric("Más de 2.5 goles", f"{prediction['over_2_5']:.1%}")
             mcols[1].metric("Ambos anotan", f"{prediction['btts_yes']:.1%}")
             mcols[2].metric("Goles esperados", f"{prediction['expected_total']:.2f}")
+
+            st.markdown("##### Escalera de goles totales")
+            st.caption(
+                "Probabilidades experimentales calculadas con la distribución Poisson "
+                "del total de goles. Over y Under son complementarios."
+            )
+            goal_rows = []
+            for line, values in prediction["total_goals_markets"].items():
+                goal_rows.append({
+                    "Línea": f"{line}",
+                    "Over": f"{values['over']:.1%}",
+                    "Under": f"{values['under']:.1%}",
+                    "Cuota justa Over": f"{(1 / values['over']):.2f}" if values["over"] > 0 else "—",
+                    "Cuota justa Under": f"{(1 / values['under']):.2f}" if values["under"] > 0 else "—",
+                })
+            st.dataframe(
+                pd.DataFrame(goal_rows),
+                use_container_width=True,
+                hide_index=True,
+            )
+            st.caption(
+                "Las cuotas justas son el inverso matemático de la probabilidad estimada; "
+                "no son cuotas ofrecidas por una casa ni una recomendación de apuesta. "
+                "El valor esperado solo podrá calcularse al incorporar cuotas reales "
+                "con proveedor y hora de captura."
+            )
+
             st.write("Marcadores exactos más probables:")
             st.dataframe(pd.DataFrame([
                 {"Marcador": f"{x['home']} - {x['away']}", "Probabilidad": f"{x['probability']:.1%}"}
