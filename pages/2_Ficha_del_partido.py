@@ -268,10 +268,20 @@ else:
         if prediction.get("available"):
             # Compatibilidad defensiva entre versiones desplegadas del motor.
             if "total_goals_markets" not in prediction:
-                from poisson_engine import _total_goals_markets
-                prediction["total_goals_markets"] = _total_goals_markets(
-                    prediction["home_lambda"] + prediction["away_lambda"]
-                )
+                # Compatibilidad con un motor Poisson antiguo aún cargado en caché.
+                total_lambda = float(prediction["home_lambda"]) + float(prediction["away_lambda"])
+                legacy_markets = {}
+                for goal_line in (0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5):
+                    cutoff = math.floor(goal_line)
+                    under_probability = math.exp(-total_lambda) * sum(
+                        total_lambda ** goals / math.factorial(goals)
+                        for goals in range(cutoff + 1)
+                    )
+                    legacy_markets[f"{goal_line:.1f}"] = {
+                        "over": 1.0 - under_probability,
+                        "under": under_probability,
+                    }
+                prediction["total_goals_markets"] = legacy_markets
             st.success("Muestra mínima alcanzada: estimación Poisson experimental disponible.")
             pcols = st.columns(3)
             pcols[0].metric("Victoria local", f"{prediction['home_win']:.1%}")
