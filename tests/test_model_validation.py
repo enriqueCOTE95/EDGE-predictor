@@ -62,6 +62,18 @@ class WalkForwardTests(unittest.TestCase):
         self.assertEqual(result["matches_evaluated"], 0)
         self.assertIn("No hubo", result["reason"])
 
+    def test_rolling_calibration_uses_only_prior_results(self):
+        from model_validation import _rolling_calibrated_items
+        rows = [{"p": 0.8, "y": 0} for _ in range(31)]
+        calibrated = _rolling_calibrated_items(
+            rows, "p", "y", min_bin_samples=30, prior_strength=50
+        )
+        # Los primeros 30 partidos no pueden usar su propio resultado ni el futuro.
+        self.assertAlmostEqual(calibrated[0]["p"], 0.8)
+        self.assertAlmostEqual(calibrated[29]["p"], 0.8)
+        # El partido 31 usa únicamente los 30 resultados anteriores.
+        self.assertAlmostEqual(calibrated[30]["p"], 0.5)
+
     def test_binary_metrics_include_calibration_bins(self):
         rows = [
             {"p": 0.82, "y": 1},
