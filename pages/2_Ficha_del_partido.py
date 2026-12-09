@@ -16,6 +16,23 @@ from odds_analysis import analyze_two_way_market
 
 st.set_page_config(page_title="EDGE V2 | Ficha del partido", page_icon="📋", layout="wide")
 
+# Tipografía y espaciado compactos para móvil.
+st.markdown("""
+<style>
+html, body, [class*="css"] { font-size: 0.86rem; }
+.block-container { padding-top: 1rem; padding-bottom: 1.25rem; max-width: 1100px; }
+h1 { font-size: 1.5rem !important; line-height: 1.15 !important; }
+h2 { font-size: 1.2rem !important; line-height: 1.15 !important; }
+h3 { font-size: 1.02rem !important; line-height: 1.15 !important; }
+h4, h5 { font-size: 0.92rem !important; line-height: 1.15 !important; }
+[data-testid="stMetric"] { padding: 0.25rem 0.4rem; }
+[data-testid="stMetricLabel"] { font-size: 0.7rem !important; }
+[data-testid="stMetricValue"] { font-size: 1.15rem !important; }
+[data-testid="stCaptionContainer"] { font-size: 0.7rem !important; }
+.stButton button { min-height: 2rem; padding: 0.2rem 0.55rem; font-size: 0.8rem; }
+</style>
+""", unsafe_allow_html=True)
+
 
 def setting(name):
     value = os.getenv(name)
@@ -161,16 +178,16 @@ def render_match_detail(match, historical_csv, selected_key):
     b.metric("Deporte", "Fútbol" if match["sport"] == "football" else "Baloncesto" if match["sport"] == "basketball" else str(match["sport"]))
     c.metric("Sede", str(match["venue"]) if str(match["venue"]).strip() else "No informada")
     
-    st.markdown("#### Procedencia y control de datos")
-    details = [
-        {"Campo": "Proveedor", "Valor": match["source"]},
-        {"Campo": "ID del partido en la fuente", "Valor": match["source_match_id"]},
-        {"Campo": "Actualización del proveedor (UTC)", "Valor": match["source_updated_at"] or "No informada"},
-        {"Campo": "Registro recibido por EDGE (UTC)", "Valor": match["retrieved_at"] or "No informado"},
-        {"Campo": "Inicio original (UTC)", "Valor": match["kickoff_utc"] or "No informado"},
-    ]
-    st.dataframe(pd.DataFrame(details), use_container_width=True, hide_index=True)
-    
+    with st.expander("Procedencia y control de datos", expanded=False):
+        details = [
+            {"Campo": "Proveedor", "Valor": match["source"]},
+            {"Campo": "ID del partido en la fuente", "Valor": match["source_match_id"]},
+            {"Campo": "Actualización del proveedor (UTC)", "Valor": match["source_updated_at"] or "No informada"},
+            {"Campo": "Registro recibido por EDGE (UTC)", "Valor": match["retrieved_at"] or "No informado"},
+            {"Campo": "Inicio original (UTC)", "Valor": match["kickoff_utc"] or "No informado"},
+        ]
+        st.dataframe(pd.DataFrame(details), use_container_width=True, hide_index=True)
+        
     prediction = None
     st.markdown("#### Rendimiento histórico previo al partido")
     if match["sport"] != "football":
