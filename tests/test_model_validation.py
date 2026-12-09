@@ -18,6 +18,11 @@ class WalkForwardTests(unittest.TestCase):
         frame = parse_history_csv("\n".join(rows))
         result = walk_forward_backtest(frame, min_team_matches=5, min_competition_matches=5)
         self.assertEqual(result["matches_evaluated"], 2)
+        self.assertEqual(result["rows_with_valid_date_and_score"], 7)
+        self.assertEqual(result["matches_not_evaluated"], 5)
+        self.assertEqual(
+            result["skipped_reasons"]["insufficient_prior_competition_matches"], 5
+        )
         self.assertEqual(result["method"], "strict_chronological_walk_forward")
         self.assertLess(result["first_test_kickoff"], result["last_test_kickoff"])
         self.assertIn("scorelines", result)
