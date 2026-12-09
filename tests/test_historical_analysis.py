@@ -20,8 +20,8 @@ class HistoricalAnalysisTests(unittest.TestCase):
 
     def test_venue_split(self):
         home = team_history(self.frame, "10", "Club A", "2026-12-05T00:00:00Z", venue="home")
-        self.assertEqual(len(home), 2)
         away = team_history(self.frame, "10", "Club A", "2026-12-05T00:00:00Z", venue="away")
+        self.assertEqual(len(home), 2)
         self.assertEqual(len(away), 0)
 
     def test_summary_and_competition_average(self):
