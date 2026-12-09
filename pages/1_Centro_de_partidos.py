@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 
-from live_data import load_live_matches, load_sync_state
+from live_data import has_confirmed_final_score, load_live_matches, load_sync_state
 
 st.set_page_config(page_title="EDGE V2 | Centro de partidos", page_icon="⚽", layout="wide")
 st.title("🏟️ Centro de partidos")
@@ -48,7 +48,16 @@ df["kickoff_dt"] = pd.to_datetime(df["kickoff_utc"], utc=True, errors="coerce")
 df["Hora México"] = df["kickoff_dt"].dt.tz_convert(ZoneInfo("America/Mexico_City")).dt.strftime("%d/%m/%Y %H:%M")
 df["Deporte"] = df.get("sport", "").map({"football": "Fútbol", "basketball": "Baloncesto"}).fillna(df.get("sport", ""))
 df["Partido"] = df.get("home_team", "") + " vs " + df.get("away_team", "")
-df["Marcador"] = df.apply(lambda r: f"{r['home_score']} - {r['away_score']}" if str(r["home_score"]).strip() and str(r["away_score"]).strip() else "—", axis=1)
+df["Marcador"] = df.apply(
+    lambda r: (
+        f"{r['home_score']} - {r['away_score']}"
+        if has_confirmed_final_score(r.get("status"))
+        and str(r["home_score"]).strip()
+        and str(r["away_score"]).strip()
+        else "—"
+    ),
+    axis=1,
+)
 
 c1, c2, c3 = st.columns(3)
 c1.metric("Partidos en calendario", len(df))
