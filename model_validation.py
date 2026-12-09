@@ -63,6 +63,35 @@ def _binary_metrics(items, probability_key, actual_key):
     }
 
 
+def _rolling_calibrated_items(items, probability_key, actual_key, *,
+                             min_bin_samples=30, prior_strength=50.0):
+    """Calibra en secuencia: cada partido usa únicamente errores anteriores.
+
+    Agrupa probabilidades por deciles y aplica suavizado hacia la probabilidad
+    original para evitar ajustes extremos con muestras pequeñas.
+    """
+    if min_bin_samples < 1 or prior_strength < 0:
+        raise ValueError("Parámetros de calibración inválidos.")
+    bins = defaultdict(list)
+    calibrated = []
+    for item in items:
+        raw_p = min(1.0, max(0.0, float(item[probability_key])))
+        actual = int(item[actual_key])
+        bucket = min(9, int(raw_p * 10))
+        prior = bins[bucket]
+        if len(prior) >= min_bin_samples:
+            successes = sum(prior)
+            adjusted = (successes + prior_strength * raw_p) / (
+                len(prior) + prior_strength
+            )
+        else:
+            adjusted = raw_p
+        calibrated.append({"p": adjusted, "y": actual})
+        # El resultado actual se incorpora después de calibrar este partido.
+        bins[bucket].append(actual)
+    return calibrated
+
+
 def _competition_metrics(items):
     groups = defaultdict(list)
     for item in items:
@@ -255,10 +284,31 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                           "y": x["total_goal_markets"][line]["actual_under"]} for x in evaluated],
                         "p", "y",
                     ),
+                    "over_rolling_calibrated": _binary_metrics(
+                        _rolling_calibrated_items(
+                            [{"p": x["total_goal_markets"][line]["over_probability"],
+                              "y": x["total_goal_markets"][line]["actual_over"]} for x in evaluated],
+                            "p", "y",
+                        ),
+                        "p", "y",
+                    ),
+                    "under_rolling_calibrated": _binary_metrics(
+                        [{"p": 1.0 - item["p"], "y": 1 - item["y"]}
+                         for item in _rolling_calibrated_items(
+                             [{"p": x["total_goal_markets"][line]["over_probability"],
+                               "y": x["total_goal_markets"][line]["actual_over"]} for x in evaluated],
+                             "p", "y",
+                         )],
+                        "p", "y",
+                    ),
                 }
                 for line in evaluated[0]["total_goal_markets"]
             },
             "btts_yes": _binary_metrics(evaluated, "predicted_btts_yes", "actual_btts_yes"),
+            "btts_yes_rolling_calibrated": _binary_metrics(
+                _rolling_calibrated_items(evaluated, "predicted_btts_yes", "actual_btts_yes"),
+                "p", "y",
+            ),
         },
         "scorelines": {
             "top1_hit_rate": sum(x["top1_scoreline_hit"] for x in evaluated) / n,
