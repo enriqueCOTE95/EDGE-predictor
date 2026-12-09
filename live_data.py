@@ -8,6 +8,7 @@ import requests
 
 OWNER, REPO = "enriqueCOTE95", "EDGE-predictor"
 LIVE_PATH = "data/football_live_matches.csv"
+HISTORY_PATH = "data/football_history.csv"
 STATE_PATH = "data/football_sync_state.json"
 TIMEOUT = 25
 
@@ -51,6 +52,11 @@ def _read_file(path, token, branch):
         return base64.b64decode(content).decode("utf-8-sig")
     except Exception as exc:
         raise RuntimeError(f"El archivo {path} no se pudo decodificar como UTF-8: {exc}") from exc
+
+
+def load_historical_csv(token, branch="edge-v2-development"):
+    """Lee el CSV histórico protegido sin permitir acceso a main desde V2."""
+    return _read_file(HISTORY_PATH, token, branch)
 
 
 def load_live_matches(token, branch="edge-v2-development"):
