@@ -28,6 +28,10 @@ class WalkForwardTests(unittest.TestCase):
         self.assertIn("scorelines", result)
         self.assertIn("markets", result)
         self.assertIn("result_markets", result)
+        self.assertEqual(set(result["result_markets"]["match_result"]), {"local", "empate", "visitante"})
+        for outcome in result["result_markets"]["match_result"].values():
+            self.assertIsNotNone(outcome["log_loss"])
+            self.assertIsNotNone(outcome["brier"])
         self.assertEqual(set(result["result_markets"]["double_chance"]), {"1X", "X2", "12"})
         for market in result["result_markets"]["double_chance"].values():
             self.assertIsNotNone(market["log_loss"])
