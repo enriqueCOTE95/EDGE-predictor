@@ -223,32 +223,31 @@ else:
             with st.container(border=True):
                 st.markdown(f"**{local_time} · {competition}**")
                 st.markdown(f"**{game.get('home_team', 'Local')} vs {game.get('away_team', 'Visitante')}**")
-                p1, px, p2 = st.columns(3)
-                p1.metric("Victoria local", f"{float(game.get('home_win', 0)):.1%}")
-                px.metric("Empate", f"{float(game.get('draw', 0)):.1%}")
-                p2.metric("Victoria visitante", f"{float(game.get('away_win', 0)):.1%}")
+                # 1X2 en una sola fila compacta.
+                p1, px, p2 = st.columns(3, gap="small")
+                p1.markdown(f"**1 · Local**  \n{float(game.get('home_win', 0)):.1%}")
+                px.markdown(f"**X · Empate**  \n{float(game.get('draw', 0)):.1%}")
+                p2.markdown(f"**2 · Visita**  \n{float(game.get('away_win', 0)):.1%}")
                 try:
                     markets = json.loads(game.get("total_goals_markets_json") or "{}")
                 except (TypeError, ValueError):
                     markets = {}
                 btts_yes = float(game.get("btts_yes", 0))
                 expected_total = float(game.get("expected_total", 0))
-                st.caption(
-                    f"Ambos anotan: Sí {btts_yes:.1%} · No {1-btts_yes:.1%} "
-                    f"· Goles esperados: {expected_total:.2f}"
-                )
-                st.markdown("**Mercados de goles**")
+                info_cols = st.columns(2, gap="small")
+                info_cols[0].markdown(f"**Ambos anotan**  \nSí {btts_yes:.0%} · No {1-btts_yes:.0%}")
+                info_cols[1].markdown(f"**Goles esperados**  \n{expected_total:.2f}")
+                st.markdown("**Goles · Over / Under**")
                 market_lines = [line for line in ("0.5", "1.5", "2.5", "3.5", "4.5", "5.5", "6.5") if line in markets]
                 if market_lines:
-                    market_cols = st.columns(min(4, len(market_lines)))
+                    market_cols = st.columns(4, gap="small")
                     for idx, line in enumerate(market_lines):
                         values = markets[line]
                         over = float(values.get("over", 0))
                         under = float(values.get("under", 0))
-                        market_cols[idx % len(market_cols)].metric(
-                            f"Más/Menos {line}",
-                            f"Over {over:.0%}",
-                            f"Under {under:.0%}",
+                        market_cols[idx % 4].markdown(
+                            f"**{line} goles**  \n<small>O {over:.0%} · U {under:.0%}</small>",
+                            unsafe_allow_html=True,
                         )
                 else:
                     st.caption("El registro no contiene líneas de goles para este partido.")
@@ -257,11 +256,14 @@ else:
                 except (TypeError, ValueError):
                     top_scores = []
                 if top_scores:
-                    score_text = " · ".join(
-                        f"{int(item.get('home', 0))}-{int(item.get('away', 0))} ({float(item.get('probability', 0)):.1%})"
-                        for item in top_scores[:5]
-                    )
-                    st.caption(f"Marcadores exactos más probables: {score_text}")
+                    st.markdown("**Marcadores probables**")
+                    score_cols = st.columns(min(5, len(top_scores)), gap="small")
+                    for idx, item in enumerate(top_scores[:5]):
+                        score_cols[idx].markdown(
+                            f"**{int(item.get('home', 0))}-{int(item.get('away', 0))}**  \n"
+                            f"<small>{float(item.get('probability', 0)):.1%}</small>",
+                            unsafe_allow_html=True,
+                        )
 
         st.markdown("#### Agenda de próximos días")
         later_days = [day for day in available_days if day != selected_day]
