@@ -92,7 +92,7 @@ else:
 
 # Cartera diaria: utiliza exclusivamente snapshots persistidos antes del inicio.
 st.subheader("📅 Cartera diaria de pronósticos")
-st.caption("Pronósticos guardados por EDGE antes del partido. Las probabilidades son estimaciones del modelo, no garantías ni recomendaciones de apuesta.")
+st.caption("Selecciona un día para consultar los partidos y mercados guardados antes de cada encuentro. Las probabilidades son estimaciones del modelo, no garantías.")
 
 if prediction_df.empty or not {"kickoff_utc", "snapshot_status"}.issubset(prediction_df.columns):
     st.info("Todavía no hay pronósticos guardados para mostrar en la cartera.")
@@ -110,82 +110,91 @@ else:
         & (portfolio["kickoff_local"] >= now_local)
     ].sort_values("kickoff_local")
 
-    today_games = upcoming[upcoming["kickoff_day"] == today_local]
-    future_games = upcoming[upcoming["kickoff_day"] > today_local]
-    st.markdown("#### 🔴 Hoy")
-    if today_games.empty:
-        st.info("No hay pronósticos pendientes guardados para el resto del día.")
+    if upcoming.empty:
+        st.info("No hay pronósticos pendientes para partidos futuros.")
     else:
-        st.caption(f"{len(today_games)} partidos con pronóstico guardado.")
-        day_frames = [(today_local, today_games)]
+        daily_counts = upcoming.groupby("kickoff_day").size().to_dict()
+        available_days = sorted(daily_counts)
+        default_day = today_local if today_local in available_days else available_days[0]
+        day_labels = {
+            day: (
+                f"{['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][day.weekday()]} "
+                f"{day.day} de {['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][day.month - 1]}"
+            )
+            for day in available_days
+        }
+        selected_day = st.selectbox(
+            "Consultar cartera del día",
+            options=available_days,
+            index=available_days.index(default_day),
+            format_func=lambda day: f"{day_labels[day].capitalize()} · {daily_counts[day]} partidos",
+            key="edge_portfolio_day",
+        )
+        selected_games = upcoming[upcoming["kickoff_day"] == selected_day]
+        st.markdown(f"#### {day_labels[selected_day].capitalize()}")
+        st.caption(f"{len(selected_games)} pronósticos pendientes · Horario de Ciudad de México")
 
-    if not today_games.empty:
-        day_frames = [(today_local, today_games)]
-    else:
-        day_frames = []
-    for day, games in day_frames:
-        for _, game in games.iterrows():
+        for _, game in selected_games.iterrows():
             local_time = game["kickoff_local"].strftime("%H:%M")
+            competition = game.get("competition", "Competición")
             with st.container(border=True):
-                st.markdown(f"**{local_time} · {game.get('competition', 'Competición')}**")
+                st.markdown(f"**{local_time} · {competition}**")
                 st.markdown(f"### {game.get('home_team', 'Local')} vs {game.get('away_team', 'Visitante')}")
                 p1, px, p2 = st.columns(3)
-                p1.metric("Local", f"{float(game.get('home_win', 0)):.1%}")
+                p1.metric("Victoria local", f"{float(game.get('home_win', 0)):.1%}")
                 px.metric("Empate", f"{float(game.get('draw', 0)):.1%}")
-                p2.metric("Visitante", f"{float(game.get('away_win', 0)):.1%}")
+                p2.metric("Victoria visitante", f"{float(game.get('away_win', 0)):.1%}")
                 try:
                     markets = json.loads(game.get("total_goals_markets_json") or "{}")
                 except (TypeError, ValueError):
                     markets = {}
+                btts_yes = float(game.get("btts_yes", 0))
+                expected_total = float(game.get("expected_total", 0))
+                st.caption(
+                    f"Ambos anotan: Sí {btts_yes:.1%} · No {1-btts_yes:.1%} "
+                    f"· Goles esperados: {expected_total:.2f}"
+                )
+                st.markdown("**Mercados de goles**")
+                market_lines = [line for line in ("0.5", "1.5", "2.5", "3.5", "4.5", "5.5", "6.5") if line in markets]
+                if market_lines:
+                    market_cols = st.columns(min(4, len(market_lines)))
+                    for idx, line in enumerate(market_lines):
+                        values = markets[line]
+                        over = float(values.get("over", 0))
+                        under = float(values.get("under", 0))
+                        market_cols[idx % len(market_cols)].metric(
+                            f"Más/Menos {line}",
+                            f"Over {over:.0%}",
+                            f"Under {under:.0%}",
+                        )
+                else:
+                    st.caption("El registro no contiene líneas de goles para este partido.")
                 try:
                     top_scores = json.loads(game.get("top_scorelines_json") or "[]")
                 except (TypeError, ValueError):
                     top_scores = []
-                btts_yes = float(game.get("btts_yes", 0))
-                st.caption(f"Ambos anotan: Sí {btts_yes:.1%} · No {1-btts_yes:.1%} · Goles esperados: {float(game.get('expected_total', 0)):.2f}")
-                market_cols = st.columns(4)
-                for idx, line in enumerate(("1.5", "2.5", "3.5", "4.5")):
-                    values = markets.get(line, {})
-                    if values:
-                        over = float(values.get("over", 0))
-                        under = float(values.get("under", 0))
-                        market_cols[idx].metric(f"Total {line}", f"Over {over:.0%}", f"Under {under:.0%}")
                 if top_scores:
                     score_text = " · ".join(
-                        f"{int(x.get('home', 0))}-{int(x.get('away', 0))} ({float(x.get('probability', 0)):.1%})"
-                        for x in top_scores[:3]
+                        f"{int(item.get('home', 0))}-{int(item.get('away', 0))} ({float(item.get('probability', 0)):.1%})"
+                        for item in top_scores[:5]
                     )
-                    st.caption(f"Marcadores más probables: {score_text}")
+                    st.caption(f"Marcadores exactos más probables: {score_text}")
 
-    st.markdown("#### Próximos días")
-    if future_games.empty:
-        st.info("No hay más pronósticos futuros guardados por el momento.")
-    else:
-        for day, games in future_games.groupby("kickoff_day", sort=True):
-            day_label = f"{['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][day.weekday()]} {day.day} de {['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][day.month - 1]}"
-            with st.expander(f"{day_label} · {len(games)} partidos", expanded=(day == future_games['kickoff_day'].min())):
-                for _, game in games.iterrows():
-                    local_time = game["kickoff_local"].strftime("%H:%M")
-                    with st.container(border=True):
-                        st.markdown(f"**{local_time} · {game.get('competition', 'Competición')}**")
-                        st.markdown(f"**{game.get('home_team', 'Local')} vs {game.get('away_team', 'Visitante')}**")
-                        p1, px, p2 = st.columns(3)
-                        p1.metric("Local", f"{float(game.get('home_win', 0)):.1%}")
-                        px.metric("Empate", f"{float(game.get('draw', 0)):.1%}")
-                        p2.metric("Visitante", f"{float(game.get('away_win', 0)):.1%}")
-                        try:
-                            markets = json.loads(game.get("total_goals_markets_json") or "{}")
-                        except (TypeError, ValueError):
-                            markets = {}
-                        btts_yes = float(game.get("btts_yes", 0))
-                        st.caption(f"Ambos anotan Sí {btts_yes:.1%} / No {1-btts_yes:.1%} · Goles esperados {float(game.get('expected_total', 0)):.2f}")
-                        market_cols = st.columns(4)
-                        for idx, line in enumerate(("1.5", "2.5", "3.5", "4.5")):
-                            values = markets.get(line, {})
-                            if values:
-                                over = float(values.get("over", 0))
-                                under = float(values.get("under", 0))
-                                market_cols[idx].metric(f"Total {line}", f"Over {over:.0%}", f"Under {under:.0%}")
+        st.markdown("#### Agenda de próximos días")
+        later_days = [day for day in available_days if day != selected_day]
+        if not later_days:
+            st.caption("No hay otras fechas futuras con pronósticos guardados.")
+        else:
+            agenda_rows = []
+            for day in later_days:
+                day_games = upcoming[upcoming["kickoff_day"] == day]
+                agenda_rows.append({
+                    "Fecha": day_labels[day].capitalize(),
+                    "Partidos": len(day_games),
+                    "Primer partido": day_games.iloc[0]["kickoff_local"].strftime("%H:%M"),
+                    "Último partido": day_games.iloc[-1]["kickoff_local"].strftime("%H:%M"),
+                })
+            st.dataframe(pd.DataFrame(agenda_rows), use_container_width=True, hide_index=True)
 
     evaluated = portfolio[portfolio["snapshot_status"].isin(["EVALUATED", "VOID"])].copy()
     with st.expander(f"Seguimiento de pronósticos anteriores · {len(evaluated)}", expanded=False):
@@ -193,7 +202,7 @@ else:
             st.caption("Aún no hay pronósticos anteriores evaluados o anulados.")
         else:
             evaluated["Fecha"] = evaluated["kickoff_local"].dt.strftime("%d/%m/%Y %H:%M")
-            show_cols = [x for x in ("Fecha", "competition", "home_team", "away_team", "snapshot_status", "actual_home_score", "actual_away_score") if x in evaluated.columns]
+            show_cols = [col for col in ("Fecha", "competition", "home_team", "away_team", "snapshot_status", "actual_home_score", "actual_away_score") if col in evaluated.columns]
             st.dataframe(evaluated[show_cols].sort_values("Fecha", ascending=False), use_container_width=True, hide_index=True)
 
 with st.expander("Estado de la última sincronización", expanded=True):
