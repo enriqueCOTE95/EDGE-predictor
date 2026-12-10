@@ -10,7 +10,7 @@ import streamlit as st
 
 from live_data import has_confirmed_final_score, load_historical_csv, load_live_matches, load_sync_state, load_prediction_ledger
 from calendar_filters import filter_calendar_matches
-from calendar_ui import render_month_calendar
+from calendar_ui import render_date_picker
 from historical_analysis import (
     parse_history_csv, team_history, summarize_team, competition_goal_averages
 )
