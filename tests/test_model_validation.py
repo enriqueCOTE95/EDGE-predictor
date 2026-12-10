@@ -100,9 +100,12 @@ class WalkForwardTests(unittest.TestCase):
         result = _binary_metrics(rows, "p", "y")
         self.assertEqual(result["accuracy"], 0.75)
         self.assertEqual(sum(x["matches"] for x in result["calibration"]), 4)
-        high = next(x for x in result["calibration"] if x["range"] == "0.7-0.8")
+        high = next(x for x in result["calibration"] if x["range"] == "75-80%")
         self.assertEqual(high["matches"], 1)
         self.assertEqual(high["observed_frequency"], 0.0)
+        self.assertAlmostEqual(high["mean_probability"], 0.78)
+        self.assertAlmostEqual(high["calibration_gap"], -0.78)
+        self.assertEqual(sum(x["matches"] for x in result["calibration"]), 4)
 
 
 if __name__ == "__main__":
