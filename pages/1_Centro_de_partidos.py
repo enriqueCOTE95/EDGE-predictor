@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 
-from live_data import has_confirmed_final_score, load_live_matches, load_sync_state
+from live_data import has_confirmed_final_score, load_live_matches, load_sync_state, load_prediction_ledger
 
 st.set_page_config(page_title="EDGE V2 | Centro de partidos", page_icon="⚽", layout="wide")
 st.title("🏟️ Centro de partidos")
@@ -31,6 +31,7 @@ try:
     with st.spinner("Cargando calendario EDGE..."):
         records = load_live_matches(token, branch)
         state = load_sync_state(token, branch)
+        prediction_records = load_prediction_ledger(token, branch)
 except Exception as exc:
     st.error(f"No se pudo cargar el calendario: {exc}")
     st.stop()
@@ -59,10 +60,34 @@ df["Marcador"] = df.apply(
     axis=1,
 )
 
-c1, c2, c3 = st.columns(3)
+prediction_df = pd.DataFrame(prediction_records)
+prediction_status = (
+    prediction_df["snapshot_status"].astype(str).str.upper()
+    if not prediction_df.empty and "snapshot_status" in prediction_df.columns
+    else pd.Series(dtype=str)
+)
+pending_count = int((prediction_status == "PENDING").sum())
+evaluated_count = int((prediction_status == "EVALUATED").sum())
+void_count = int((prediction_status == "VOID").sum())
+
+c1, c2, c3, c4 = st.columns(4)
 c1.metric("Partidos en calendario", len(df))
 c2.metric("Fútbol", int((df["sport"] == "football").sum()))
 c3.metric("Baloncesto", int((df["sport"] == "basketball").sum()))
+c4.metric("Pronósticos guardados", len(prediction_records))
+if prediction_records:
+    st.caption(
+        f"Seguimiento EDGE: {pending_count} pendientes · "
+        f"{evaluated_count} evaluados · {void_count} anulados."
+    )
+    generated = (
+        pd.to_datetime(prediction_df["generated_at_utc"], utc=True, errors="coerce").max()
+        if "generated_at_utc" in prediction_df.columns else pd.NaT
+    )
+    if pd.notna(generated):
+        st.caption(f"Última fotografía guardada: {generated.strftime('%d/%m/%Y %H:%M UTC')}.")
+else:
+    st.caption("Todavía no hay fotografías de pronósticos guardadas.")
 
 with st.expander("Estado de la última sincronización", expanded=True):
     if state:
