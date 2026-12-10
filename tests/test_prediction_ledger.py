@@ -79,6 +79,16 @@ class PredictionLedgerTests(unittest.TestCase):
         self.assertEqual(row["snapshot_status"], "EVALUATED")
         result = json.loads(row["evaluation_json"])
         self.assertIn("1X2", result)
+        self.assertIn("double_chance", result)
+        self.assertEqual(set(result["double_chance"]), {"1X", "X2", "12"})
+        for market in result["double_chance"].values():
+            self.assertIsInstance(market["hit"], bool)
+        self.assertIn("DNB", result)
+        self.assertIn(result["DNB"]["home"]["outcome"], {"win", "refund", "loss"})
+        self.assertIn(result["DNB"]["away"]["outcome"], {"win", "refund", "loss"})
+        self.assertAlmostEqual(
+            sum(result["DNB"]["home"]["probabilities"].values()), 1.0, places=5
+        )
         self.assertIn("totals", result)
         self.assertIn(result["BTTS"]["predicted_side"], {"yes", "no"})
         self.assertIsInstance(result["BTTS"]["yes_hit"], bool)
