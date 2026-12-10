@@ -122,13 +122,12 @@ if filtered.empty:
     st.stop()
 
 # El mismo calendario mensual está disponible también en la ficha.
-shared_selected_date = render_month_calendar(
+shared_selected_date = render_date_picker(
     filtered["kickoff_mexico"].dropna().dt.date,
     date_key="edge_shared_calendar_date",
-    month_key="edge_shared_calendar_month",
     view_key="calendar_filter",
     default_date=pd.Timestamp.now(tz=ZoneInfo("America/Mexico_City")).date(),
-    title="Calendario de partidos",
+    title="Consultar fecha",
 )
 
 # Calendario tipo centro de partidos: agrupado por fecha y competición.
