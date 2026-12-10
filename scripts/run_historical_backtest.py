@@ -58,6 +58,8 @@ def add_calibration_rows(market_name, metrics):
             f"{pct(bucket['calibration_gap'])} |"
         )
 
+for outcome, metrics in result.get("result_markets", {}).get("match_result", {}).items():
+    add_calibration_rows(f"1X2 {outcome}", metrics)
 for market, metrics in result.get("result_markets", {}).get("double_chance", {}).items():
     add_calibration_rows(f"Doble oportunidad {market}", metrics)
 for side, details in result.get("result_markets", {}).get("draw_no_bet", {}).items():
