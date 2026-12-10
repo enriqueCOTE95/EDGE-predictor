@@ -21,7 +21,7 @@ FIELDS = [
     "model_version", "home_lambda", "away_lambda", "expected_total",
     "home_win", "draw", "away_win", "double_chance_1x", "double_chance_x2", "double_chance_12",
     "dnb_home_win", "dnb_draw_refund", "dnb_away_loss", "dnb_home_win_if_decisive", "dnb_away_win_if_decisive", "btts_yes", "btts_no",
-    "total_goals_markets_json", "top_scorelines_json",
+    "total_goals_markets_json", "team_goals_markets_json", "win_margin_markets_json", "top_scorelines_json", "exact_scorelines_json",
     "snapshot_status", "actual_home_score", "actual_away_score",
     "evaluated_at_utc", "evaluation_json",
 ]
@@ -60,6 +60,9 @@ def _evaluate(snapshot, fixture, evaluated_at):
         ag = int(fixture.get("away_score"))
         markets = json.loads(snapshot["total_goals_markets_json"])
         top_scores = json.loads(snapshot["top_scorelines_json"])
+        team_markets = json.loads(snapshot.get("team_goals_markets_json") or "{}")
+        margin_markets = json.loads(snapshot.get("win_margin_markets_json") or "{}")
+        exact_scores = json.loads(snapshot.get("exact_scorelines_json") or "[]")
         p = {key: float(snapshot[key]) for key in ("home_win", "draw", "away_win")}
         predicted = max(p, key=p.get)
         actual = "home_win" if hg > ag else "draw" if hg == ag else "away_win"
@@ -103,6 +106,11 @@ def _evaluate(snapshot, fixture, evaluated_at):
                 "actual_yes": hg > 0 and ag > 0,
             },
             "totals": {},
+            "team_totals": {},
+            "winning_margin": {},
+            "exact_scoreline_hit": any(
+                int(item["home"]) == hg and int(item["away"]) == ag for item in exact_scores
+            ),
             "top5_scoreline_hit": any(
                 int(item["home"]) == hg and int(item["away"]) == ag for item in top_scores
             ),
@@ -116,6 +124,37 @@ def _evaluate(snapshot, fixture, evaluated_at):
                 "over_hit": actual_over == predicted_over,
                 "actual_over": actual_over,
                 "predicted_side": "over" if predicted_over else "under",
+            }
+        for side, goals in (("home", hg), ("away", ag)):
+            side_markets = team_markets.get(side, {})
+            outcomes["team_totals"][side] = {}
+            for line, probs in side_markets.items():
+                actual_over = goals > int(float(line) - 0.5)
+                predicted_over = float(probs["over"]) >= 0.5
+                outcomes["team_totals"][side][line] = {
+                    "actual_over": actual_over,
+                    "predicted_side": "over" if predicted_over else "under",
+                    "hit": actual_over == predicted_over,
+                }
+        if margin_markets:
+            difference = hg - ag
+            actual_margin = (
+                "draw" if difference == 0
+                else ("home_" if difference > 0 else "away_")
+                + (str(abs(difference)) if abs(difference) <= 3 else "4+")
+            )
+            predicted_margin = "draw"
+            best_probability = float(margin_markets.get("draw", 0.0))
+            for side in ("home", "away"):
+                for band, probability in margin_markets.get(side, {}).items():
+                    if float(probability) > best_probability:
+                        best_probability = float(probability)
+                        predicted_margin = side + "_" + band
+            outcomes["winning_margin"] = {
+                "predicted": predicted_margin,
+                "actual": actual_margin,
+                "hit": predicted_margin == actual_margin,
+                "probabilities": margin_markets,
             }
         return {
             "snapshot_status": "EVALUATED",
@@ -240,8 +279,17 @@ def build_prediction_ledger(live_rows, historical_csv, existing_csv="", now=None
             "total_goals_markets_json": json.dumps(
                 prediction["total_goals_markets"], separators=(",", ":")
             ),
+            "team_goals_markets_json": json.dumps(
+                prediction["team_goals_markets"], separators=(",", ":")
+            ),
+            "win_margin_markets_json": json.dumps(
+                prediction["win_margin_markets"], separators=(",", ":")
+            ),
             "top_scorelines_json": json.dumps(
                 prediction["top_scorelines"], separators=(",", ":")
+            ),
+            "exact_scorelines_json": json.dumps(
+                prediction["exact_scorelines"], separators=(",", ":")
             ),
             "snapshot_status": "PENDING",
             "actual_home_score": "",
