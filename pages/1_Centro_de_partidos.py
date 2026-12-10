@@ -1,6 +1,7 @@
 import os
 import json
-from datetime import datetime
+import calendar as pycalendar
+from datetime import datetime, date
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -373,23 +374,72 @@ if selected_sport != "Todos":
 if team_query.strip():
     filtered = filtered[filtered["Partido"].str.contains(team_query.strip(), case=False, na=False)]
 
-# Selector de fecha siempre visible: al elegir un día, cambia automáticamente
-# a la vista Calendario. Así no queda escondido detrás de otra pestaña.
+# Calendario mensual interactivo. Los días muestran cuántos partidos hay
+# después de aplicar los filtros de deporte y equipo.
 def activate_calendar_date():
     st.session_state["center_match_view"] = "Calendario"
 
-st.markdown("### 📅 Seleccionar fecha")
+def choose_calendar_day(day_value):
+    st.session_state["center_calendar_date"] = day_value
+    st.session_state["center_match_view"] = "Calendario"
+    st.session_state["edge_calendar_month"] = day_value.replace(day=1)
+
+def shift_calendar_month(delta):
+    current = st.session_state.get("edge_calendar_month", today_local.replace(day=1))
+    month_index = current.year * 12 + current.month - 1 + delta
+    year, month_zero = divmod(month_index, 12)
+    st.session_state["edge_calendar_month"] = date(year, month_zero + 1, 1)
+
+st.session_state.setdefault("edge_calendar_month", today_local.replace(day=1))
+st.markdown("### 📅 Calendario de partidos")
 date_col, help_col = st.columns([1.15, 2])
 with date_col:
     selected_date = st.date_input(
-        "Ver partidos del día",
+        "Fecha seleccionada",
         value=st.session_state.get("center_calendar_date", today_local),
         format="DD/MM/YYYY",
         key="center_calendar_date",
         on_change=activate_calendar_date,
     )
 with help_col:
-    st.caption("Abre el calendario y elige cualquier día para consultar sus partidos, horarios, resultados y pronósticos disponibles. Usa los filtros de deporte y equipo para afinar la búsqueda.")
+    st.caption("Selecciona un día en el calendario mensual o escribe la fecha. Cada número indica cuántos partidos hay disponibles con los filtros actuales.")
+
+month_value = st.session_state["edge_calendar_month"]
+month_names = ["enero", "febrero", "marzo", "abril", "mayo", "junio",
+               "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
+nav_left, month_title, nav_right = st.columns([1, 4, 1])
+with nav_left:
+    st.button("‹ Anterior", key="edge_calendar_prev", on_click=shift_calendar_month, args=(-1,), use_container_width=True)
+with month_title:
+    st.markdown(f"**{month_names[month_value.month - 1].capitalize()} {month_value.year}**")
+with nav_right:
+    st.button("Siguiente ›", key="edge_calendar_next", on_click=shift_calendar_month, args=(1,), use_container_width=True)
+
+weekday_names = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+weekday_cols = st.columns(7)
+for col, weekday in zip(weekday_cols, weekday_names):
+    col.markdown(f"<div style='text-align:center;font-size:.72rem;font-weight:600'>{weekday}</div>", unsafe_allow_html=True)
+
+counts_by_day = filtered.groupby("kickoff_day").size().to_dict()
+for week_index, week in enumerate(pycalendar.monthcalendar(month_value.year, month_value.month)):
+    week_cols = st.columns(7)
+    for col, day_number in zip(week_cols, week):
+        if day_number == 0:
+            col.markdown("<div style='height:2.6rem'></div>", unsafe_allow_html=True)
+            continue
+        calendar_day = date(month_value.year, month_value.month, day_number)
+        count = int(counts_by_day.get(calendar_day, 0))
+        is_selected = calendar_day == selected_date
+        label = f"{'● ' if is_selected else ''}{day_number}\n{count} partidos" if count else f"{'● ' if is_selected else ''}{day_number}\n—"
+        col.button(
+            label,
+            key=f"edge_calendar_day_{calendar_day.isoformat()}",
+            on_click=choose_calendar_day,
+            args=(calendar_day,),
+            use_container_width=True,
+            type="primary" if is_selected else "secondary",
+        )
+
 
 view = st.segmented_control(
     "Partidos",
