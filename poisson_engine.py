@@ -64,6 +64,48 @@ def derive_result_markets(home_win, draw, away_win):
     }
 
 
+def _markets_from_score_matrix(scorelines, home_p, away_p, lines=(0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5)):
+    """Deriva mercados del mismo espacio de marcadores para mantener coherencia."""
+    total_markets = {}
+    for line in lines:
+        cutoff = math.floor(line)
+        under = sum(item["probability"] for item in scorelines if item["home"] + item["away"] <= cutoff)
+        total_markets[f"{line:.1f}"] = {"over": 1.0 - under, "under": under}
+
+    def team_markets(pmf):
+        result = {}
+        for line in lines:
+            under = sum(pmf[:math.floor(line) + 1])
+            result[f"{line:.1f}"] = {"over": 1.0 - under, "under": under}
+        return result
+
+    margins = {
+        "home": {"1": 0.0, "2": 0.0, "3": 0.0, "4+": 0.0},
+        "draw": 0.0,
+        "away": {"1": 0.0, "2": 0.0, "3": 0.0, "4+": 0.0},
+    }
+    for item in scorelines:
+        difference = item["home"] - item["away"]
+        probability = item["probability"]
+        if difference == 0:
+            margins["draw"] += probability
+        elif difference > 0:
+            key = str(difference) if difference <= 3 else "4+"
+            margins["home"][key] += probability
+        else:
+            difference = abs(difference)
+            key = str(difference) if difference <= 3 else "4+"
+            margins["away"][key] += probability
+    return {
+        "total_goals_markets": total_markets,
+        "team_goals_markets": {
+            "home": team_markets(home_p),
+            "away": team_markets(away_p),
+        },
+        "win_margin_markets": margins,
+    }
+
+
 def predict_from_rates(
     home_lambda,
     away_lambda,
@@ -72,7 +114,7 @@ def predict_from_rates(
     min_lambda=0.05,
     max_lambda=5.0,
 ):
-    """Distribución de marcador y mercados derivados de dos tasas Poisson."""
+    """Distribución Poisson y mercados derivados de una única matriz de marcadores."""
     home_lambda = _valid_rate(home_lambda)
     away_lambda = _valid_rate(away_lambda)
     if home_lambda is None or away_lambda is None:
@@ -84,12 +126,12 @@ def predict_from_rates(
 
     home_p = _poisson_pmf(home_lambda, max_goals)
     away_p = _poisson_pmf(away_lambda, max_goals)
-    p_home = p_draw = p_away = p_over25 = p_btts = 0.0
     scorelines = []
+    p_home = p_draw = p_away = p_over25 = p_btts = 0.0
     for hg, hp in enumerate(home_p):
         for ag, ap in enumerate(away_p):
             probability = hp * ap
-            scorelines.append((hg, ag, probability))
+            scorelines.append({"home": hg, "away": ag, "probability": probability})
             if hg > ag:
                 p_home += probability
             elif hg == ag:
@@ -104,29 +146,36 @@ def predict_from_rates(
     total_1x2 = p_home + p_draw + p_away
     p_home, p_draw, p_away = p_home / total_1x2, p_draw / total_1x2, p_away / total_1x2
     result_markets = derive_result_markets(p_home, p_draw, p_away)
-    top_scores = sorted(scorelines, key=lambda item: item[2], reverse=True)[:5]
+    market_bundle = _markets_from_score_matrix(scorelines, home_p, away_p)
+    top_scores = sorted(scorelines, key=lambda item: item["probability"], reverse=True)[:5]
     expected_total = home_lambda + away_lambda
+    scoreline_matrix = [
+        {"home": item["home"], "away": item["away"], "probability": item["probability"]}
+        for item in scorelines
+    ]
+    exact_scorelines = [
+        item for item in scoreline_matrix
+        if item["home"] <= 6 and item["away"] <= 6
+    ]
     return {
         **result_markets,
+        **market_bundle,
         "home_lambda": round(home_lambda, 4),
         "away_lambda": round(away_lambda, 4),
         "expected_total": round(expected_total, 4),
         "home_win": p_home,
         "draw": p_draw,
         "away_win": p_away,
-        "over_2_5": p_over25,
-        "under_2_5": 1.0 - p_over25,
-        "total_goals_markets": _total_goals_markets(expected_total),
+        "over_2_5": market_bundle["total_goals_markets"]["2.5"]["over"],
+        "under_2_5": market_bundle["total_goals_markets"]["2.5"]["under"],
         "btts_yes": p_btts,
         "btts_no": 1.0 - p_btts,
-        "top_scorelines": [
-            {"home": h, "away": a, "probability": p}
-            for h, a, p in top_scores
-        ],
+        "top_scorelines": top_scores,
+        "scoreline_matrix": scoreline_matrix,
+        "exact_scorelines": exact_scorelines,
         "model": "independent_poisson_baseline",
         "max_goals": max_goals,
     }
-
 
 def estimate_expected_goals(
     home_home_summary,
