@@ -134,6 +134,54 @@ else:
         st.markdown(f"#### {day_labels[selected_day].capitalize()}")
         st.caption(f"{len(selected_games)} pronósticos pendientes · Horario de Ciudad de México")
 
+        # Radar: ordena probabilidades estimadas, sin confundir probabilidad alta con valor.
+        radar_rows = []
+        for _, game in selected_games.iterrows():
+            match_name = f"{game.get('home_team', 'Local')} vs {game.get('away_team', 'Visitante')}"
+            kickoff_label = game["kickoff_local"].strftime("%H:%M")
+            for market_name, probability in (
+                ("Victoria local", game.get("home_win")),
+                ("Empate", game.get("draw")),
+                ("Victoria visitante", game.get("away_win")),
+                ("Ambos anotan · Sí", game.get("btts_yes")),
+                ("Ambos anotan · No", game.get("btts_no")),
+            ):
+                try:
+                    value = float(probability)
+                    if 0 <= value <= 1:
+                        radar_rows.append({
+                            "Hora": kickoff_label, "Partido": match_name,
+                            "Mercado": market_name, "Probabilidad EDGE": value,
+                        })
+                except (TypeError, ValueError):
+                    pass
+            try:
+                goal_markets = json.loads(game.get("total_goals_markets_json") or "{}")
+            except (TypeError, ValueError):
+                goal_markets = {}
+            for line, values in goal_markets.items():
+                for side, key in (("Over", "over"), ("Under", "under")):
+                    try:
+                        value = float(values.get(key))
+                        if 0 <= value <= 1:
+                            radar_rows.append({
+                                "Hora": kickoff_label, "Partido": match_name,
+                                "Mercado": f"{side} {line}", "Probabilidad EDGE": value,
+                            })
+                    except (TypeError, ValueError, AttributeError):
+                        pass
+        if radar_rows:
+            radar = pd.DataFrame(radar_rows).sort_values(
+                "Probabilidad EDGE", ascending=False
+            ).head(10)
+            st.markdown("**🔎 Radar de mercados · 10 probabilidades más altas**")
+            radar["Probabilidad EDGE"] = radar["Probabilidad EDGE"].map(lambda value: f"{value:.1%}")
+            st.dataframe(radar, use_container_width=True, hide_index=True)
+            st.caption(
+                "Ordenado por probabilidad estimada del modelo. No es una clasificación de valor: "
+                "sin cuotas reales verificadas no calculamos ventaja, EV ni rentabilidad."
+            )
+
         for _, game in selected_games.iterrows():
             local_time = game["kickoff_local"].strftime("%H:%M")
             competition = game.get("competition", "Competición")
