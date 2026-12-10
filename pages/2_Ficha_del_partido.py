@@ -1,5 +1,6 @@
 """Ficha individual de partido para EDGE V2."""
 import math
+import json
 import os
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -7,7 +8,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 
-from live_data import has_confirmed_final_score, load_historical_csv, load_live_matches, load_sync_state
+from live_data import has_confirmed_final_score, load_historical_csv, load_live_matches, load_sync_state, load_prediction_ledger
 from historical_analysis import (
     parse_history_csv, team_history, summarize_team, competition_goal_averages
 )
@@ -57,6 +58,7 @@ try:
         records = load_live_matches(token, branch)
         sync_state = load_sync_state(token, branch)
         historical_csv = load_historical_csv(token, branch)
+        prediction_ledger = load_prediction_ledger(token, branch)
 except Exception as exc:
     st.error(f"No se pudo cargar la información: {exc}")
     st.stop()
@@ -147,7 +149,7 @@ if st.session_state.get("calendar_selected_key") not in selected_calendar["recor
     st.session_state["calendar_selected_key"] = None
 
 
-def render_match_detail(match, historical_csv, selected_key):
+def render_match_detail(match, historical_csv, selected_key, prediction_ledger=None):
     """Renderiza el análisis justo debajo del partido seleccionado."""
     st.divider()
     st.subheader(f"{match['home_team']}  vs  {match['away_team']}")
@@ -166,6 +168,37 @@ def render_match_detail(match, historical_csv, selected_key):
         st.markdown("### " + str(match["away_team"]))
     
     status = str(match["status"] or "UNKNOWN").upper()
+
+    # Mostrar evaluación persistida de la fotografía original.
+    fixture_snapshots = [item for item in (prediction_ledger or []) if item.get("fixture_record_key") == match.get("record_key")]
+    latest_snapshot = max(fixture_snapshots, key=lambda item: item.get("generated_at_utc", ""), default=None)
+    if latest_snapshot:
+        if latest_snapshot.get("snapshot_status") == "EVALUATED":
+            try:
+                evaluation = json.loads(latest_snapshot.get("evaluation_json") or "{}")
+                st.markdown("#### Seguimiento del pronóstico guardado")
+                st.caption("Fotografía creada: {} · Modelo: {}".format(latest_snapshot.get("generated_at_utc", "N/D"), latest_snapshot.get("model_version", "N/D")))
+                def outcome_badge(label, hit):
+                    color = "#16803c" if hit else "#b42318"
+                    text = "ACIERTO" if hit else "FALLO"
+                    st.markdown(
+                        '<span style="display:inline-block;background:{};color:white;padding:3px 8px;border-radius:6px;margin:2px 4px 2px 0;font-size:0.78rem;font-weight:700">{}</span> {}'.format(color, text, label),
+                        unsafe_allow_html=True,
+                    )
+                outcome_badge("1X2", evaluation.get("1X2", {}).get("hit", False))
+                outcome_badge("Ambos anotan", evaluation.get("BTTS", {}).get("yes_hit", False))
+                outcome_badge("Marcador exacto entre los cinco primeros", evaluation.get("top5_scoreline_hit", False))
+                for line, result in evaluation.get("totals", {}).items():
+                    outcome_badge("Over/Under {}".format(line), result.get("over_hit", False))
+            except (ValueError, TypeError):
+                st.warning("El registro guardado tiene una evaluación que no se pudo leer.")
+        elif latest_snapshot.get("snapshot_status") == "PENDING":
+            st.info("Pronóstico guardado antes del partido. Se evaluará cuando la fuente confirme el resultado final.")
+        elif latest_snapshot.get("snapshot_status") == "VOID":
+            st.warning("Pronóstico anulado: partido aplazado o cancelado. No cuenta como acierto ni fallo.")
+    elif status in {"SCHEDULED", "TIMED", "NS", "NOT_STARTED"}:
+        st.caption("Este encuentro todavía no tiene una fotografía persistida de EDGE.")
+
     if status in {"CANCELLED", "POSTPONED"}:
         st.warning(f"Estado del encuentro: {status}. No se interpreta el marcador como resultado.")
     elif has_confirmed_final_score(status):
@@ -536,4 +569,4 @@ for day, day_frame in calendar_days.groupby("fecha_local", sort=False):
                     st.markdown("---")
                     st.markdown("### Análisis del encuentro seleccionado")
                     with st.container(border=True):
-                        render_match_detail(fixture, historical_csv, fixture["record_key"])
+                        render_match_detail(fixture, historical_csv, fixture["record_key"], prediction_ledger)
