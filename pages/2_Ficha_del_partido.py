@@ -490,6 +490,30 @@ except Exception:
     history_for_calendar = pd.DataFrame()
 
 def preview_future_prediction(fixture):
+    # Si ya existe una fotografía guardada, esa es la predicción oficial que se muestra.
+    saved = [
+        item for item in prediction_ledger
+        if item.get("fixture_record_key") == fixture.get("record_key")
+        and item.get("snapshot_status") == "PENDING"
+    ]
+    if saved:
+        item = max(saved, key=lambda row: row.get("generated_at_utc", ""))
+        try:
+            return {
+                "home_win": float(item["home_win"]),
+                "draw": float(item["draw"]),
+                "away_win": float(item["away_win"]),
+                "expected_total": float(item["expected_total"]),
+                "btts_yes": float(item["btts_yes"]),
+                "btts_no": float(item["btts_no"]),
+                "total_goals_markets": json.loads(item["total_goals_markets_json"]),
+                "top_scorelines": json.loads(item["top_scorelines_json"]),
+                "_saved": True,
+                "_generated_at": item.get("generated_at_utc", ""),
+            }
+        except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+            pass
+
     if fixture.get('sport') != 'football':
         return None
     if str(fixture.get('status', '')).upper() not in {'SCHEDULED', 'TIMED', 'NS', 'NOT_STARTED'}:
@@ -523,6 +547,12 @@ for day, day_frame in calendar_days.groupby("fecha_local", sort=False):
                     st.caption(f"{fixture['country']} · {fixture['sport']} · {fixture['status']}")
                     preview = preview_future_prediction(fixture)
                     if preview:
+                        source_label = (
+                            "PRONÓSTICO GUARDADO · " + preview.get("_generated_at", "")
+                            if preview.get("_saved")
+                            else "VISTA PREVIA · aún no archivada por la sincronización"
+                        )
+                        st.caption(source_label)
                         st.caption(
                             'EDGE · 1X2: Local {:.0%} | Empate {:.0%} | Visitante {:.0%} · '
                             'Goles esperados: {:.2f}'.format(
