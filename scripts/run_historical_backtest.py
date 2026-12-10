@@ -135,7 +135,6 @@ markdown.extend([
     "anterior; el partido actual nunca participa en su propio ajuste. No se activa "
     "automáticamente en los pronósticos de producción.",
 ])
-]
 md_path = report_dir / "backtest_calibration.md"
 md_path.write_text("\n".join(markdown) + "\n", encoding="utf-8")
 
