@@ -36,6 +36,7 @@ calibration_report = {
     "last_test_kickoff": result.get("last_test_kickoff"),
     "bin_width": 0.05,
     "markets": result.get("markets", {}),
+    "rolling_calibration": result.get("rolling_calibration", {}),
     "result_markets": result.get("result_markets", {}),
     "scorelines": result.get("scorelines", {}),
     "model_1x2": result.get("model_1x2", {}),
@@ -97,6 +98,43 @@ markdown = [
     "",
     "Nota: DNB se calibra sobre partidos decisivos, excluyendo empates que son devolución. "
     "No es una estimación de rentabilidad: no incluye cuotas ni ROI.",
+    "",
+    "## Comparación de calibración rolling (solo resultados anteriores)",
+    "",
+    "| Mercado | Log loss original | Log loss calibrado | Δ log loss | Brier original | Brier calibrado | Δ Brier |",
+    "|---|---:|---:|---:|---:|---:|---:|",
+]
+
+def add_rolling_row(name, report):
+    raw, calibrated = report["raw"], report["rolling_calibrated"]
+    table_rows_rolling.append(
+        f"| {name} | {raw['log_loss']:.5f} | {calibrated['log_loss']:.5f} | "
+        f"{report['delta_log_loss']:+.5f} | {raw['brier']:.5f} | "
+        f"{calibrated['brier']:.5f} | {report['delta_brier']:+.5f} |"
+    )
+
+table_rows_rolling = []
+rolling = result.get("rolling_calibration", {})
+for market, report in rolling.get("double_chance", {}).items():
+    add_rolling_row(f"Doble oportunidad {market}", report)
+for side, report in rolling.get("draw_no_bet_decisive", {}).items():
+    add_rolling_row(f"DNB {'local' if side == 'home' else 'visitante'} decisivo", report)
+for line, report in rolling.get("total_goals", {}).items():
+    add_rolling_row(f"Over total {line}", report)
+add_rolling_row("BTTS Sí", rolling["btts_yes"])
+for side, lines in rolling.get("team_goals", {}).items():
+    for line, report in lines.items():
+        add_rolling_row(f"Over goles {'local' if side == 'home' else 'visitante'} {line}", report)
+for outcome, report in rolling.get("winning_margin", {}).items():
+    add_rolling_row(f"Margen {outcome}", report)
+markdown.extend(table_rows_rolling)
+markdown.extend([
+    "",
+    "Δ negativo en log loss/Brier indica mejora; Δ positivo indica deterioro. "
+    "La calibración se actualiza partido a partido después de observar el resultado "
+    "anterior; el partido actual nunca participa en su propio ajuste. No se activa "
+    "automáticamente en los pronósticos de producción.",
+])
 ]
 md_path = report_dir / "backtest_calibration.md"
 md_path.write_text("\n".join(markdown) + "\n", encoding="utf-8")
