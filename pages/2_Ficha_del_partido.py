@@ -378,6 +378,47 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                         f"**{line} goles**  \\n"
                         f"Over {values['over']:.0%} · Under {values['under']:.0%}",
                     )
+                st.markdown("##### Goles por equipo")
+                team_markets = prediction.get("team_goals_markets", {})
+                for side, label in (("home", str(match["home_team"])), ("away", str(match["away_team"]))):
+                    values = team_markets.get(side, {})
+                    if values:
+                        with st.expander(label + " · goles del equipo", expanded=False):
+                            rows = [
+                                {"Línea": line, "Over": f"{market['over']:.1%}", "Under": f"{market['under']:.1%}"}
+                                for line, market in values.items()
+                            ]
+                            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+
+                st.markdown("##### Margen de victoria")
+                margins = prediction.get("win_margin_markets", {})
+                if margins:
+                    margin_rows = []
+                    for side, label in (("home", "Gana local"), ("draw", "Empate"), ("away", "Gana visitante")):
+                        values = margins.get(side, 0.0)
+                        if isinstance(values, dict):
+                            for band, probability in values.items():
+                                margin_rows.append({"Resultado": label, "Margen": band, "Probabilidad": f"{probability:.1%}"})
+                        else:
+                            margin_rows.append({"Resultado": label, "Margen": "—", "Probabilidad": f"{values:.1%}"})
+                    st.dataframe(pd.DataFrame(margin_rows), use_container_width=True, hide_index=True)
+
+                with st.expander("Matriz completa de marcadores exactos · 0 a 6 goles", expanded=False):
+                    score_matrix = prediction.get("scoreline_matrix", [])
+                    matrix_lookup = {
+                        (item["home"], item["away"]): item["probability"]
+                        for item in score_matrix
+                        if item["home"] <= 6 and item["away"] <= 6
+                    }
+                    matrix_rows = []
+                    for home_goals in range(7):
+                        matrix_rows.append({
+                            "Goles local": str(home_goals),
+                            **{str(away_goals): f"{matrix_lookup.get((home_goals, away_goals), 0.0):.2%}" for away_goals in range(7)}
+                        })
+                    st.caption("Filas = goles del local · columnas = goles del visitante. Cada celda muestra la probabilidad del marcador exacto.")
+                    st.dataframe(pd.DataFrame(matrix_rows), use_container_width=True, hide_index=True)
+
                 st.caption("Cuota justa = inverso de la probabilidad estimada; no representa una cuota real de casa.")
                 st.caption(
                     "Las cuotas justas son el inverso matemático de la probabilidad estimada; "
@@ -456,7 +497,7 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                     score = f"{item['home']} - {item['away']}"
                     top_score_rows.append({
                         "Marcador": score,
-                        "Probabilidad estimada": f"{item['probability']:.2%}",
+                        "Probabilidad": f"{item['probability']:.2%}",
                         "Resultado real": "← Resultado final" if has_actual and score == actual_score else "",
                     })
                 score_cols = st.columns(min(5, len(top_score_rows)), gap="small")
