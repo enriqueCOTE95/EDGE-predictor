@@ -42,17 +42,23 @@ def _binary_metrics(items, probability_key, actual_key):
         losses.append(-(y * math.log(p) + (1 - y) * math.log(1 - p)))
         briers.append((p - y) ** 2)
         correct += int((p >= 0.5) == bool(y))
-        bucket = min(9, int(p * 10))
+        bucket = min(19, int(p * 20))
         bins[bucket].append((p, y))
     calibration = []
-    for bucket in range(10):
+    for bucket in range(20):
         values = bins.get(bucket, [])
         if values:
+            mean_probability = sum(x[0] for x in values) / len(values)
+            observed_frequency = sum(x[1] for x in values) / len(values)
             calibration.append({
-                "range": f"{bucket / 10:.1f}-{(bucket + 1) / 10:.1f}",
+                "range": f"{bucket * 5}-{(bucket + 1) * 5}%",
+                "lower_bound": bucket * 0.05,
+                "upper_bound": (bucket + 1) * 0.05,
                 "matches": len(values),
-                "mean_probability": sum(x[0] for x in values) / len(values),
-                "observed_frequency": sum(x[1] for x in values) / len(values),
+                "mean_probability": mean_probability,
+                "observed_frequency": observed_frequency,
+                "calibration_gap": observed_frequency - mean_probability,
+                "absolute_calibration_error": abs(observed_frequency - mean_probability),
             })
     n = len(items)
     return {
