@@ -422,6 +422,14 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
             },
         },
         "rolling_calibration": {
+            # Diagnóstico one-vs-rest: estos tres ajustes NO forman un vector 1X2
+            # que sume 100%; no deben alimentar directamente el pronóstico.
+            "match_result_one_vs_rest": {
+                outcome: _rolling_calibration_comparison([
+                    {"p": item["probabilities"][index],
+                     "y": int(item["actual_1x2"] == index)} for item in evaluated
+                ]) for index, outcome in enumerate(("local", "empate", "visitante"))
+            },
             "double_chance": {
                 market: _rolling_calibration_comparison(
                     [{"p": item["double_chance"][market]["p"],
