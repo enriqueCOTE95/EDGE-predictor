@@ -234,6 +234,32 @@ else:
                     hide_index=True,
                     height=78,
                 )
+                # Doble oportunidad y empate no acción derivadas del 1X2 guardado.
+                try:
+                    dc_values = {
+                        "1X": float(game.get("double_chance_1x", float(game.get("home_win", 0)) + float(game.get("draw", 0)))),
+                        "X2": float(game.get("double_chance_x2", float(game.get("draw", 0)) + float(game.get("away_win", 0)))),
+                        "12": float(game.get("double_chance_12", float(game.get("home_win", 0)) + float(game.get("away_win", 0)))),
+                    }
+                    decisive = float(game.get("dnb_home_win_if_decisive", 0) or 0)
+                    decisive_away = float(game.get("dnb_away_win_if_decisive", 0) or 0)
+                    st.dataframe(
+                        pd.DataFrame([{
+                            "Doble oportunidad 1X": f"{dc_values['1X']:.1%}",
+                            "Doble oportunidad X2": f"{dc_values['X2']:.1%}",
+                            "Doble oportunidad 12": f"{dc_values['12']:.1%}",
+                        }]),
+                        use_container_width=True, hide_index=True, height=78,
+                    )
+                    st.dataframe(
+                        pd.DataFrame([{
+                            "Empate no acción · Local": f"{decisive:.1%}",
+                            "Empate no acción · Visita": f"{decisive_away:.1%}",
+                        }]),
+                        use_container_width=True, hide_index=True, height=78,
+                    )
+                except (TypeError, ValueError):
+                    st.caption("Mercados derivados no disponibles en esta fotografía.")
                 try:
                     markets = json.loads(game.get("total_goals_markets_json") or "{}")
                 except (TypeError, ValueError):
