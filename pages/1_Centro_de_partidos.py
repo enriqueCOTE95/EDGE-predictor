@@ -9,6 +9,39 @@ import streamlit as st
 from live_data import has_confirmed_final_score, load_live_matches, load_sync_state, load_prediction_ledger
 
 st.set_page_config(page_title="EDGE V2 | Centro de partidos", page_icon="⚽", layout="wide")
+
+st.markdown("""
+<style>
+/* EDGE compact mobile-first: reduce typography, vertical rhythm and card height. */
+.block-container {padding-top: 1.15rem !important; padding-bottom: 1rem !important; max-width: 1500px;}
+html, body, [class*="css"] {font-size: 13px !important;}
+[data-testid="stAppViewContainer"] .main .block-container {gap: .45rem !important;}
+h1 {font-size: 1.45rem !important; line-height: 1.2 !important; margin: 0 0 .35rem 0 !important;}
+h2 {font-size: 1.18rem !important; line-height: 1.2 !important; margin: .55rem 0 .25rem 0 !important;}
+h3 {font-size: 1.02rem !important; line-height: 1.2 !important; margin: .35rem 0 .2rem 0 !important;}
+p, label, li, [data-testid="stCaptionContainer"], [data-testid="stMarkdownContainer"] {font-size: .82rem !important; line-height: 1.28 !important;}
+[data-testid="stMetric"] {padding: 5px 7px !important; min-height: 0 !important; gap: 1px !important;}
+[data-testid="stMetricLabel"] {font-size: .72rem !important; line-height: 1.15 !important;}
+[data-testid="stMetricValue"] {font-size: 1.08rem !important; line-height: 1.15 !important;}
+[data-testid="stMetricDelta"] {font-size: .68rem !important;}
+[data-testid="stVerticalBlock"] {gap: .42rem !important;}
+[data-testid="stHorizontalBlock"] {gap: .45rem !important;}
+div[data-testid="stVerticalBlockBorderWrapper"] {padding: .48rem .58rem !important; border-radius: 9px !important;}
+[data-testid="stExpander"] details summary {padding: .35rem .55rem !important; font-size: .82rem !important;}
+[data-testid="stSelectbox"] label, [data-testid="stTextInput"] label {font-size: .78rem !important;}
+[data-testid="stDataFrame"] {font-size: .76rem !important;}
+.stButton button {min-height: 2rem !important; padding: .25rem .55rem !important; font-size: .8rem !important;}
+hr {margin: .4rem 0 !important;}
+@media (max-width: 700px) {
+  .block-container {padding-left: .65rem !important; padding-right: .65rem !important;}
+  h1 {font-size: 1.25rem !important;}
+  h2 {font-size: 1.05rem !important;}
+  [data-testid="stMetricValue"] {font-size: .98rem !important;}
+  [data-testid="stMetric"] {padding: 4px 5px !important;}
+}
+</style>
+""", unsafe_allow_html=True)
+
 st.title("🏟️ Centro de partidos")
 st.caption("Calendario y resultados recibidos por el sincronizador independiente de EDGE V2.")
 st.info("Esta pantalla consulta exclusivamente el calendario incremental. No modifica ni utiliza el histórico protegido.")
@@ -187,7 +220,7 @@ else:
             competition = game.get("competition", "Competición")
             with st.container(border=True):
                 st.markdown(f"**{local_time} · {competition}**")
-                st.markdown(f"### {game.get('home_team', 'Local')} vs {game.get('away_team', 'Visitante')}")
+                st.markdown(f"**{game.get('home_team', 'Local')} vs {game.get('away_team', 'Visitante')}**")
                 p1, px, p2 = st.columns(3)
                 p1.metric("Victoria local", f"{float(game.get('home_win', 0)):.1%}")
                 px.metric("Empate", f"{float(game.get('draw', 0)):.1%}")
@@ -253,7 +286,7 @@ else:
             show_cols = [col for col in ("Fecha", "competition", "home_team", "away_team", "snapshot_status", "actual_home_score", "actual_away_score") if col in evaluated.columns]
             st.dataframe(evaluated[show_cols].sort_values("Fecha", ascending=False), use_container_width=True, hide_index=True)
 
-with st.expander("Estado de la última sincronización", expanded=True):
+with st.expander("Estado de la última sincronización", expanded=False):
     if state:
         st.write("Último intento:", state.get("last_attempt", "No disponible"))
         window = state.get("last_window") or {}
