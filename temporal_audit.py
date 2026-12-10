@@ -139,12 +139,15 @@ def build_temporal_audit(predictions, *, train_fraction=0.60, validation_fractio
         }
         # Segmentación de estabilidad descriptiva en test, con calibrador idéntico congelado.
         test_items = test
-        markets[name]["by_season"] = _group_report(test_items, test_rows, calibrated_test, "kickoff_season")
-        # No existe campo kickoff_season en las predicciones; derivarlo del kickoff.
-        for item in test_items:
-            item["_audit_season"] = str(_date_key(item).year)
-        markets[name]["by_season"] = _group_report(test_items, test_rows, calibrated_test, "_audit_season")
-        markets[name]["by_competition"] = _group_report(test_items, test_rows, calibrated_test, "competition")
+        # DNB excluye empates; sus filas no se alinean uno-a-uno con todos los partidos.
+        if len(test_rows) == len(test_items):
+            for item in test_items:
+                item["_audit_season"] = str(_date_key(item).year)
+            markets[name]["by_season"] = _group_report(test_items, test_rows, calibrated_test, "_audit_season")
+            markets[name]["by_competition"] = _group_report(test_items, test_rows, calibrated_test, "competition")
+        else:
+            markets[name]["by_season"] = []
+            markets[name]["by_competition"] = []
     return {
         "status": "completed", "method": "chronological_60_20_20_frozen_decile_calibrator",
         "matches": n,
