@@ -34,8 +34,10 @@ class WalkForwardTests(unittest.TestCase):
             self.assertIsNotNone(market["brier"])
         self.assertEqual(set(result["result_markets"]["draw_no_bet"]), {"home", "away"})
         for side in result["result_markets"]["draw_no_bet"].values():
-            self.assertIsNotNone(side["log_loss"])
-            self.assertIsNotNone(side["brier"])
+            self.assertIsNotNone(side["settlement_3way"]["log_loss"])
+            self.assertIsNotNone(side["settlement_3way"]["brier"])
+            self.assertIsNotNone(side["decisive_only"]["log_loss"])
+            self.assertIsNotNone(side["decisive_only"]["brier"])
         self.assertEqual(
             list(result["markets"]["total_goals"]),
             ["0.5", "1.5", "2.5", "3.5", "4.5", "5.5", "6.5"],
