@@ -490,7 +490,37 @@ for day, day_frame in calendar_days.groupby("fecha_local", sort=False):
                     st.caption(f"{fixture['country']} · {fixture['sport']} · {fixture['status']}")
                     preview = preview_future_prediction(fixture)
                     if preview:
-                        st.caption('EDGE · Local {:.0%} | Empate {:.0%} | Visitante {:.0%}'.format(preview.get('home_win'), preview.get('draw'), preview.get('away_win')))
+                        st.caption(
+                            'EDGE · 1X2: Local {:.0%} | Empate {:.0%} | Visitante {:.0%} · '
+                            'Goles esperados: {:.2f}'.format(
+                                preview.get('home_win', 0), preview.get('draw', 0),
+                                preview.get('away_win', 0), preview.get('expected_total', 0)
+                            )
+                        )
+                        with st.expander("Ver mercados y marcadores EDGE", expanded=False):
+                            st.caption(
+                                'Ambos anotan: Sí {:.0%} | No {:.0%}'.format(
+                                    preview.get('btts_yes', 0), preview.get('btts_no', 0)
+                                )
+                            )
+                            market_rows = ["| Línea | Over | Under |", "|:--:|--:|--:|"]
+                            for line, values in preview.get('total_goals_markets', {}).items():
+                                market_rows.append(
+                                    "| {} | {:.1%} | {:.1%} |".format(
+                                        line, values.get('over', 0), values.get('under', 0)
+                                    )
+                                )
+                            st.markdown("\\n".join(market_rows))
+                            scores = preview.get('top_scorelines', [])
+                            if scores:
+                                score_text = " · ".join(
+                                    "{}-{} ({:.1%})".format(
+                                        item.get('home'), item.get('away'),
+                                        item.get('probability', 0)
+                                    )
+                                    for item in scores
+                                )
+                                st.caption("Marcadores más probables: " + score_text)
                     elif str(fixture['status']).upper() in {'SCHEDULED', 'TIMED', 'NS', 'NOT_STARTED'} and fixture['sport'] == 'football':
                         st.caption('Pronóstico pendiente: muestra histórica insuficiente')
                 with middle:
