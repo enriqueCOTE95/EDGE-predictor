@@ -205,6 +205,21 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                     side = str(result.get("predicted_side", "")).upper()
                     if side:
                         outcome_badge("{} {}".format(side, line), result.get("over_hit"))
+                for market, result in evaluation.get("double_chance", {}).items():
+                    if isinstance(result, dict):
+                        outcome_badge("Doble oportunidad {}".format(market), result.get("hit"))
+                dnb_result = evaluation.get("DNB", {})
+                for side, result in dnb_result.items():
+                    if not isinstance(result, dict):
+                        continue
+                    settlement = result.get("outcome")
+                    label = "DNB {}".format("local" if side == "home" else "visitante")
+                    if settlement == "win":
+                        st.success("{} · GANADA".format(label))
+                    elif settlement == "loss":
+                        st.error("{} · PERDIDA".format(label))
+                    elif settlement == "refund":
+                        st.info("{} · DEVOLUCIÓN (no cuenta como acierto ni fallo)".format(label))
             except (ValueError, TypeError):
                 st.warning("El registro guardado tiene una evaluación que no se pudo leer.")
         elif latest_snapshot.get("snapshot_status") == "PENDING":
@@ -316,16 +331,6 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                         }
                     prediction["total_goals_markets"] = legacy_markets
                 st.success("Muestra mínima alcanzada: estimación Poisson experimental disponible.")
-                st.markdown("##### Doble oportunidad")
-                dc = st.columns(3, gap="small")
-                dc[0].metric("1X · Local o empate", f"{prediction['double_chance_1x']:.1%}")
-                dc[1].metric("X2 · Empate o visita", f"{prediction['double_chance_x2']:.1%}")
-                dc[2].metric("12 · Sin empate", f"{prediction['double_chance_12']:.1%}")
-                st.markdown("##### Empate no acción")
-                dnb = st.columns(2, gap="small")
-                dnb[0].metric("Gana local si no hay empate", f"{prediction['dnb_home_win_if_decisive']:.1%}")
-                dnb[1].metric("Gana visita si no hay empate", f"{prediction['dnb_away_win_if_decisive']:.1%}")
-                st.caption("En empate, el mercado empate no acción devuelve la apuesta. Los porcentajes son condicionales a que haya ganador.")
                 # Probabilidades 1X2 en una sola fila compacta.
                 pcols = st.columns([1, 0.8, 1], gap="small")
                 pcols[0].metric("Gana local", f"{prediction['home_win']:.1%}")
@@ -532,6 +537,11 @@ def preview_future_prediction(fixture):
                 "home_win": float(item["home_win"]),
                 "draw": float(item["draw"]),
                 "away_win": float(item["away_win"]),
+                "double_chance_1x": float(item.get("double_chance_1x") or (float(item["home_win"]) + float(item["draw"]))),
+                "double_chance_x2": float(item.get("double_chance_x2") or (float(item["draw"]) + float(item["away_win"]))),
+                "double_chance_12": float(item.get("double_chance_12") or (float(item["home_win"]) + float(item["away_win"]))),
+                "dnb_home_win_if_decisive": float(item.get("dnb_home_win_if_decisive") or (float(item["home_win"]) / max(1e-12, float(item["home_win"]) + float(item["away_win"])))),
+                "dnb_away_win_if_decisive": float(item.get("dnb_away_win_if_decisive") or (float(item["away_win"]) / max(1e-12, float(item["home_win"]) + float(item["away_win"])))),
                 "expected_total": float(item["expected_total"]),
                 "btts_yes": float(item["btts_yes"]),
                 "btts_no": float(item["btts_no"]),
@@ -593,6 +603,19 @@ for day, day_frame in calendar_days.groupby("fecha_local", sort=False):
                             st.caption(
                                 'Ambos anotan: Sí {:.0%} | No {:.0%}'.format(
                                     preview.get('btts_yes', 0), preview.get('btts_no', 0)
+                                )
+                            )
+                            st.caption(
+                                'Doble oportunidad: 1X {:.0%} · X2 {:.0%} · 12 {:.0%}'.format(
+                                    preview.get('double_chance_1x', 0),
+                                    preview.get('double_chance_x2', 0),
+                                    preview.get('double_chance_12', 0)
+                                )
+                            )
+                            st.caption(
+                                'DNB (condicional sin empate): Local {:.0%} · Visitante {:.0%}'.format(
+                                    preview.get('dnb_home_win_if_decisive', 0),
+                                    preview.get('dnb_away_win_if_decisive', 0)
                                 )
                             )
                             market_rows = ["| Línea | Over | Under |", "|:--:|--:|--:|"]
