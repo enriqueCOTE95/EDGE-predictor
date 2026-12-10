@@ -1,0 +1,94 @@
+import unittest
+import json
+from datetime import datetime, timezone
+
+from prediction_ledger import build_prediction_ledger, _csv_rows
+
+
+def history_csv():
+    rows = ["ID partido,Fecha UTC,Competición,Código competición,ID equipo local,Local,ID equipo visitante,Visitante,Estado,Goles local,Goles visitante"]
+    # Cinco partidos previos de local A como local.
+    for i in range(5):
+        rows.append(
+            f"H{i},2026-11-{10+i:02d}T18:00:00Z,Liga,LG,10,Club A,{30+i},Rival {i},FINISHED,2,1"
+        )
+    # Cinco partidos previos de visitante B como visitante.
+    for i in range(5):
+        rows.append(
+            f"A{i},2026-11-{10+i:02d}T20:00:00Z,Liga,LG,{40+i},Rival B{i},20,Club B,FINISHED,1,1"
+        )
+    return "\n".join(rows) + "\n"
+
+
+def fixture(status="SCHEDULED", kickoff="2026-12-12T18:00:00Z"):
+    return {
+        "record_key": "football-data:football:999",
+        "source": "football-data",
+        "source_match_id": "999",
+        "sport": "football",
+        "competition_id": "LG",
+        "competition": "Liga",
+        "kickoff_utc": kickoff,
+        "home_team_id": "10",
+        "home_team": "Club A",
+        "away_team_id": "20",
+        "away_team": "Club B",
+        "status": status,
+        "home_score": "",
+        "away_score": "",
+    }
+
+
+class PredictionLedgerTests(unittest.TestCase):
+    def test_creates_pre_match_snapshot_and_preserves_it(self):
+        now = datetime(2026, 12, 9, 12, tzinfo=timezone.utc)
+        first = build_prediction_ledger(
+            [fixture()], history_csv(), now=now
+        )
+        rows = _csv_rows(first)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["snapshot_status"], "PENDING")
+        self.assertEqual(rows[0]["generated_at_utc"], now.isoformat())
+        self.assertEqual(rows[0]["data_cutoff_utc"], "2026-12-12T18:00:00+00:00")
+        self.assertEqual(len(json.loads(rows[0]["total_goals_markets_json"])), 7)
+
+        later = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+        second = build_prediction_ledger(
+            [fixture()], history_csv(), first, now=later
+        )
+        self.assertEqual(_csv_rows(second)[0]["generated_at_utc"], now.isoformat())
+
+    def test_never_creates_snapshot_after_kickoff(self):
+        now = datetime(2026, 12, 13, 12, tzinfo=timezone.utc)
+        result = build_prediction_ledger(
+            [fixture(status="FINISHED", kickoff="2026-12-12T18:00:00Z")],
+            history_csv(), now=now
+        )
+        self.assertEqual(_csv_rows(result), [])
+
+    def test_evaluates_finished_match_and_marks_void_fixtures(self):
+        now = datetime(2026, 12, 9, 12, tzinfo=timezone.utc)
+        pending = build_prediction_ledger([fixture()], history_csv(), now=now)
+        finished = fixture(status="FINISHED")
+        finished["home_score"], finished["away_score"] = "2", "1"
+        evaluated = build_prediction_ledger(
+            [finished], history_csv(), pending,
+            now=datetime(2026, 12, 13, 12, tzinfo=timezone.utc),
+        )
+        row = _csv_rows(evaluated)[0]
+        self.assertEqual(row["snapshot_status"], "EVALUATED")
+        result = json.loads(row["evaluation_json"])
+        self.assertIn("1X2", result)
+        self.assertIn("totals", result)
+
+        pending = build_prediction_ledger([fixture()], history_csv(), now=now)
+        postponed = fixture(status="POSTPONED")
+        voided = build_prediction_ledger(
+            [postponed], history_csv(), pending,
+            now=datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+        )
+        self.assertEqual(_csv_rows(voided)[0]["snapshot_status"], "VOID")
+
+
+if __name__ == "__main__":
+    unittest.main()
