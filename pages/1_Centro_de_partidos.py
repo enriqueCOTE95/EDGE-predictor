@@ -241,8 +241,11 @@ else:
                         "X2": float(game.get("double_chance_x2", float(game.get("draw", 0)) + float(game.get("away_win", 0)))),
                         "12": float(game.get("double_chance_12", float(game.get("home_win", 0)) + float(game.get("away_win", 0)))),
                     }
-                    decisive = float(game.get("dnb_home_win_if_decisive", 0) or 0)
-                    decisive_away = float(game.get("dnb_away_win_if_decisive", 0) or 0)
+                    p_home = float(game.get("home_win", 0) or 0)
+                    p_away = float(game.get("away_win", 0) or 0)
+                    decisive_total = p_home + p_away
+                    decisive = float(game.get("dnb_home_win_if_decisive") or (p_home / decisive_total if decisive_total else 0))
+                    decisive_away = float(game.get("dnb_away_win_if_decisive") or (p_away / decisive_total if decisive_total else 0))
                     st.dataframe(
                         pd.DataFrame([{
                             "Doble oportunidad 1X": f"{dc_values['1X']:.1%}",
