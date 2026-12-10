@@ -1,0 +1,178 @@
+"""Registro inmutable de pronósticos prepartido y evaluación posterior."""
+from __future__ import annotations
+
+import csv
+import io
+import json
+from datetime import datetime, timezone
+
+import pandas as pd
+
+from historical_analysis import (
+    parse_history_csv, team_history, summarize_team, competition_goal_averages,
+)
+from poisson_engine import predict_match
+
+PATH = "data/football_predictions.csv"
+MODEL_VERSION = "poisson_baseline_v1"
+FIELDS = [
+    "record_key", "source", "source_match_id", "competition", "kickoff_utc",
+    "home_team", "away_team", "generated_at_utc", "data_cutoff_utc",
+    "model_version", "home_lambda", "away_lambda", "expected_total",
+    "home_win", "draw", "away_win", "btts_yes", "btts_no",
+    "total_goals_markets_json", "top_scorelines_json",
+    "snapshot_status", "actual_home_score", "actual_away_score",
+    "evaluated_at_utc", "evaluation_json",
+]
+UPCOMING = {"SCHEDULED", "TIMED", "NS", "NOT_STARTED"}
+FINISHED = {"FINISHED", "AWARDED", "FT", "AET", "PEN", "AOT", "AWD", "WO"}
+
+
+def _utc(value):
+    stamp = pd.to_datetime(value, utc=True, errors="coerce")
+    return None if pd.isna(stamp) else stamp.to_pydatetime()
+
+
+def _csv_rows(content):
+    if not content:
+        return []
+    return [
+        {field: (row.get(field) or "") for field in FIELDS}
+        for row in csv.DictReader(io.StringIO(content))
+        if row.get("record_key")
+    ]
+
+
+def _csv_text(rows):
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=FIELDS, extrasaction="ignore")
+    writer.writeheader()
+    for row in sorted(rows, key=lambda x: (x.get("kickoff_utc", ""), x.get("record_key", ""))):
+        writer.writerow({field: row.get(field, "") for field in FIELDS})
+    return output.getvalue()
+
+
+def _evaluate(snapshot, fixture, evaluated_at):
+    try:
+        hg = int(fixture.get("home_score"))
+        ag = int(fixture.get("away_score"))
+        markets = json.loads(snapshot["total_goals_markets_json"])
+        top_scores = json.loads(snapshot["top_scorelines_json"])
+        p = {key: float(snapshot[key]) for key in ("home_win", "draw", "away_win")}
+        predicted = max(p, key=p.get)
+        actual = "home_win" if hg > ag else "draw" if hg == ag else "away_win"
+        outcomes = {
+            "1X2": {"prediction": predicted, "actual": actual, "hit": predicted == actual},
+            "BTTS": {
+                "yes_hit": (hg > 0 and ag > 0) == (float(snapshot["btts_yes"]) >= 0.5),
+                "actual_yes": hg > 0 and ag > 0,
+            },
+            "totals": {},
+            "top5_scoreline_hit": any(
+                int(item["home"]) == hg and int(item["away"]) == ag for item in top_scores
+            ),
+        }
+        total = hg + ag
+        for line, probs in markets.items():
+            threshold = int(float(line) - 0.5)
+            actual_over = total > threshold
+            predicted_over = float(probs["over"]) >= 0.5
+            outcomes["totals"][line] = {
+                "over_hit": actual_over == predicted_over,
+                "actual_over": actual_over,
+                "predicted_side": "over" if predicted_over else "under",
+            }
+        return {
+            "snapshot_status": "EVALUATED",
+            "actual_home_score": str(hg),
+            "actual_away_score": str(ag),
+            "evaluated_at_utc": evaluated_at,
+            "evaluation_json": json.dumps(outcomes, ensure_ascii=False, separators=(",", ":")),
+        }
+    except (TypeError, ValueError, KeyError, json.JSONDecodeError):
+        return {}
+
+
+def build_prediction_ledger(live_rows, historical_csv, existing_csv="", now=None):
+    """Crea una sola fotografía por partido antes del kickoff; jamás recalcula una existente."""
+    now_dt = now or datetime.now(timezone.utc)
+    if now_dt.tzinfo is None:
+        raise ValueError("now debe incluir zona horaria.")
+    now_dt = now_dt.astimezone(timezone.utc)
+    now_text = now_dt.isoformat()
+    existing = _csv_rows(existing_csv)
+    by_key = {row["record_key"]: row for row in existing}
+    history = parse_history_csv(historical_csv) if historical_csv else pd.DataFrame()
+
+    for fixture in live_rows:
+        key = fixture.get("record_key")
+        if not key:
+            continue
+        status = str(fixture.get("status", "")).upper()
+        current = by_key.get(key)
+
+        if current:
+            if status in FINISHED and current.get("snapshot_status") == "PENDING":
+                evaluated = _evaluate(current, fixture, now_text)
+                if evaluated:
+                    current.update(evaluated)
+            continue
+
+        if status not in UPCOMING or fixture.get("sport") != "football" or history.empty:
+            continue
+        kickoff = _utc(fixture.get("kickoff_utc"))
+        if kickoff is None or kickoff <= now_dt:
+            continue
+
+        home = team_history(
+            history, fixture.get("home_team_id", ""), fixture.get("home_team", ""),
+            kickoff.isoformat(), venue="home", limit=5,
+        )
+        away = team_history(
+            history, fixture.get("away_team_id", ""), fixture.get("away_team", ""),
+            kickoff.isoformat(), venue="away", limit=5,
+        )
+        league_home, league_away, _ = competition_goal_averages(
+            history, fixture.get("competition", ""), kickoff.isoformat(),
+            fixture.get("competition_id", ""),
+        )
+        prediction = predict_match(
+            summarize_team(home), summarize_team(away), league_home, league_away,
+            min_team_matches=5,
+        )
+        if not prediction.get("available"):
+            continue
+
+        by_key[key] = {
+            "record_key": key,
+            "source": fixture.get("source", ""),
+            "source_match_id": fixture.get("source_match_id", ""),
+            "competition": fixture.get("competition", ""),
+            "kickoff_utc": fixture.get("kickoff_utc", ""),
+            "home_team": fixture.get("home_team", ""),
+            "away_team": fixture.get("away_team", ""),
+            "generated_at_utc": now_text,
+            "data_cutoff_utc": kickoff.isoformat(),
+            "model_version": MODEL_VERSION,
+            "home_lambda": prediction["home_lambda"],
+            "away_lambda": prediction["away_lambda"],
+            "expected_total": prediction["expected_total"],
+            "home_win": prediction["home_win"],
+            "draw": prediction["draw"],
+            "away_win": prediction["away_win"],
+            "btts_yes": prediction["btts_yes"],
+            "btts_no": prediction["btts_no"],
+            "total_goals_markets_json": json.dumps(
+                prediction["total_goals_markets"], separators=(",", ":")
+            ),
+            "top_scorelines_json": json.dumps(
+                prediction["top_scorelines"], separators=(",", ":")
+            ),
+            "snapshot_status": "PENDING",
+            "actual_home_score": "",
+            "actual_away_score": "",
+            "evaluated_at_utc": "",
+            "evaluation_json": "",
+        }
+
+    return _csv_text(list(by_key.values()))
