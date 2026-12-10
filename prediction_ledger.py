@@ -135,6 +135,14 @@ def build_prediction_ledger(live_rows, historical_csv, existing_csv="", now=None
                 continue
             if current.get("kickoff_utc") == fixture.get("kickoff_utc"):
                 continue
+            # Si el proveedor cambia la fecha, cerramos la versión anterior
+            # y creamos una nueva fotografía para el nuevo kickoff.
+            current["snapshot_status"] = "VOID"
+            current["evaluated_at_utc"] = now_text
+            current["evaluation_json"] = json.dumps(
+                {"reason": "fixture_rescheduled", "replacement_kickoff_utc": fixture.get("kickoff_utc", "")},
+                ensure_ascii=False,
+            )
 
         if status not in UPCOMING or fixture.get("sport") != "football" or history.empty:
             continue
