@@ -223,32 +223,50 @@ else:
             with st.container(border=True):
                 st.markdown(f"**{local_time} · {competition}**")
                 st.markdown(f"**{game.get('home_team', 'Local')} vs {game.get('away_team', 'Visitante')}**")
-                # 1X2 en una sola fila compacta.
-                p1, px, p2 = st.columns(3, gap="small")
-                p1.markdown(f"**1 · Local**  \n{float(game.get('home_win', 0)):.1%}")
-                px.markdown(f"**X · Empate**  \n{float(game.get('draw', 0)):.1%}")
-                p2.markdown(f"**2 · Visita**  \n{float(game.get('away_win', 0)):.1%}")
+                # Tablas compactas para conservar el formato horizontal también en móvil.
+                st.dataframe(
+                    pd.DataFrame([{
+                        "1 · Local": f"{float(game.get('home_win', 0)):.1%}",
+                        "X · Empate": f"{float(game.get('draw', 0)):.1%}",
+                        "2 · Visita": f"{float(game.get('away_win', 0)):.1%}",
+                    }]),
+                    use_container_width=True,
+                    hide_index=True,
+                    height=78,
+                )
                 try:
                     markets = json.loads(game.get("total_goals_markets_json") or "{}")
                 except (TypeError, ValueError):
                     markets = {}
                 btts_yes = float(game.get("btts_yes", 0))
                 expected_total = float(game.get("expected_total", 0))
-                info_cols = st.columns(2, gap="small")
-                info_cols[0].markdown(f"**Ambos anotan**  \nSí {btts_yes:.0%} · No {1-btts_yes:.0%}")
-                info_cols[1].markdown(f"**Goles esperados**  \n{expected_total:.2f}")
-                st.markdown("**Goles · Over / Under**")
+                st.dataframe(
+                    pd.DataFrame([{
+                        "Ambos anotan · Sí": f"{btts_yes:.0%}",
+                        "Ambos anotan · No": f"{1-btts_yes:.0%}",
+                        "Goles esperados": f"{expected_total:.2f}",
+                    }]),
+                    use_container_width=True,
+                    hide_index=True,
+                    height=78,
+                )
+                st.markdown("**Goles · comparativa Over / Under**")
                 market_lines = [line for line in ("0.5", "1.5", "2.5", "3.5", "4.5", "5.5", "6.5") if line in markets]
                 if market_lines:
-                    market_cols = st.columns(4, gap="small")
-                    for idx, line in enumerate(market_lines):
-                        values = markets[line]
-                        over = float(values.get("over", 0))
-                        under = float(values.get("under", 0))
-                        market_cols[idx % 4].markdown(
-                            f"**{line} goles**  \n<small>O {over:.0%} · U {under:.0%}</small>",
-                            unsafe_allow_html=True,
-                        )
+                    goals_table = pd.DataFrame([
+                        {
+                            "Línea": f"{line}",
+                            "Over": f"{float(markets[line].get('over', 0)):.0%}",
+                            "Under": f"{float(markets[line].get('under', 0)):.0%}",
+                        }
+                        for line in market_lines
+                    ])
+                    st.dataframe(
+                        goals_table,
+                        use_container_width=True,
+                        hide_index=True,
+                        height= min(270, 38 + 35 * len(goals_table)),
+                    )
                 else:
                     st.caption("El registro no contiene líneas de goles para este partido.")
                 try:
@@ -256,14 +274,17 @@ else:
                 except (TypeError, ValueError):
                     top_scores = []
                 if top_scores:
-                    st.markdown("**Marcadores probables**")
-                    score_cols = st.columns(min(5, len(top_scores)), gap="small")
-                    for idx, item in enumerate(top_scores[:5]):
-                        score_cols[idx].markdown(
-                            f"**{int(item.get('home', 0))}-{int(item.get('away', 0))}**  \n"
-                            f"<small>{float(item.get('probability', 0)):.1%}</small>",
-                            unsafe_allow_html=True,
-                        )
+                    st.markdown("**Marcadores probables · comparativa**")
+                    score_items = top_scores[:5]
+                    st.dataframe(
+                        pd.DataFrame([{
+                            f"{int(item.get('home', 0))}-{int(item.get('away', 0))}": f"{float(item.get('probability', 0)):.1%}"
+                            for item in score_items
+                        }]),
+                        use_container_width=True,
+                        hide_index=True,
+                        height=78,
+                    )
 
         st.markdown("#### Agenda de próximos días")
         later_days = [day for day in available_days if day != selected_day]
