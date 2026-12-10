@@ -100,6 +100,40 @@ if market_rows:
     st.dataframe(pd.DataFrame(market_rows), use_container_width=True, hide_index=True)
     st.caption("Brier y log loss más bajos indican mejor puntuación probabilística. La calibración es secuencial y usa solo resultados anteriores.")
 
+st.subheader("Goles por equipo: calibración histórica")
+team_rows = []
+for side, lines in report.get("markets", {}).get("team_goals", {}).items():
+    side_label = "Local" if side == "home" else "Visitante"
+    for line, details in lines.items():
+        for direction in ("over", "under"):
+            metrics = details[direction]
+            team_rows.append({
+                "Equipo": side_label,
+                "Línea": line,
+                "Selección": direction.upper(),
+                "N": sum(bucket["matches"] for bucket in metrics.get("calibration", [])),
+                "Acierto": metrics.get("accuracy"),
+                "Brier": metrics.get("brier"),
+                "Log loss": metrics.get("log_loss"),
+            })
+if team_rows:
+    st.dataframe(pd.DataFrame(team_rows), use_container_width=True, hide_index=True)
+    st.caption("Acierto = selección binaria más probable (>50%). Brier y log loss evalúan la calidad de las probabilidades completas.")
+
+st.subheader("Márgenes de victoria: calibración histórica")
+margin_rows = []
+for outcome, metrics in report.get("markets", {}).get("winning_margin", {}).items():
+    margin_rows.append({
+        "Resultado": outcome.replace("_", " ").upper(),
+        "N": sum(bucket["matches"] for bucket in metrics.get("calibration", [])),
+        "Acierto": metrics.get("accuracy"),
+        "Brier": metrics.get("brier"),
+        "Log loss": metrics.get("log_loss"),
+    })
+if margin_rows:
+    st.dataframe(pd.DataFrame(margin_rows), use_container_width=True, hide_index=True)
+    st.caption("Cada margen se evalúa como evento binario frente a todos los demás resultados.")
+
 st.subheader("Ambos equipos anotan")
 btts = report["markets"]["btts_yes"]
 btts_cal = report["markets"]["btts_yes_rolling_calibrated"]
