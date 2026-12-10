@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install dependencies
-        run: python -m pip install --upgrade pip requests pandas
+        run: python -m pip install --upgrade pip requests pandas pandas
       - name: Run EDGE live synchronization
         env:
           EDGE_GITHUB_BRANCH: edge-v2-development
