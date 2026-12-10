@@ -268,35 +268,33 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                 f"Filtro temporal estricto: solo partidos FINISHED anteriores a "
                 f"{cutoff}. Base elegible: {len(history):,} partidos."
             )
-            hcol, acol = st.columns(2)
-            with hcol:
-                st.markdown("**" + str(match["home_team"]) + "**")
-                x, y, z = st.columns(3)
-                x.metric("Muestra reciente", hsum["matches"])
-                y.metric("Goles a favor", hsum["gf"] if hsum["gf"] is not None else "N/D")
-                z.metric("Goles recibidos", hsum["ga"] if hsum["ga"] is not None else "N/D")
-                st.write("Forma reciente (antiguo → nuevo):", hsum["form"])
-                st.caption(
-                    f"Como local: {hsplit['matches']} partidos · "
-                    f"{hsplit['gf'] if hsplit['gf'] is not None else 'N/D'} GF / "
-                    f"{hsplit['ga'] if hsplit['ga'] is not None else 'N/D'} GC"
-                )
-            with acol:
-                st.markdown("**" + str(match["away_team"]) + "**")
-                x, y, z = st.columns(3)
-                x.metric("Muestra reciente", asum["matches"])
-                y.metric("Goles a favor", asum["gf"] if asum["gf"] is not None else "N/D")
-                z.metric("Goles recibidos", asum["ga"] if asum["ga"] is not None else "N/D")
-                st.write("Forma reciente (antiguo → nuevo):", asum["form"])
-                st.caption(
-                    f"Como visitante: {asplit['matches']} partidos · "
-                    f"{asplit['gf'] if asplit['gf'] is not None else 'N/D'} GF / "
-                    f"{asplit['ga'] if asplit['ga'] is not None else 'N/D'} GC"
-                )
-            avg_cols = st.columns(2)
-            avg_cols[0].metric("Media de gol local en competición", league_home_avg if league_home_avg is not None else "N/D")
-            avg_cols[1].metric("Media de gol visitante en competición", league_away_avg if league_away_avg is not None else "N/D")
-            st.caption(f"Partidos previos de la competición usados para las medias: {league_count}")
+            # Comparativa compacta: local y visitante en columnas, métricas en filas.
+            def display_value(value):
+                return "N/D" if value is None or pd.isna(value) else value
+
+            comparison = pd.DataFrame([
+                {"Estadística": "Partidos recientes", str(match["home_team"]): hsum["matches"], str(match["away_team"]): asum["matches"]},
+                {"Estadística": "Goles a favor (GF)", str(match["home_team"]): display_value(hsum["gf"]), str(match["away_team"]): display_value(asum["gf"])},
+                {"Estadística": "Goles recibidos (GC)", str(match["home_team"]): display_value(hsum["ga"]), str(match["away_team"]): display_value(asum["ga"])},
+                {"Estadística": "Forma reciente", str(match["home_team"]): hsum["form"] or "N/D", str(match["away_team"]): asum["form"] or "N/D"},
+                {"Estadística": "Rendimiento en casa/fuera", str(match["home_team"]): f'{hsplit["matches"]} PJ · {display_value(hsplit["gf"])} GF · {display_value(hsplit["ga"])} GC', str(match["away_team"]): f'{asplit["matches"]} PJ · {display_value(asplit["gf"])} GF · {display_value(asplit["ga"])} GC'},
+            ])
+            st.dataframe(
+                comparison,
+                use_container_width=True,
+                hide_index=True,
+                height=208,
+                column_config={
+                    "Estadística": st.column_config.TextColumn(width="medium"),
+                    str(match["home_team"]): st.column_config.TextColumn(width="small"),
+                    str(match["away_team"]): st.column_config.TextColumn(width="small"),
+                },
+            )
+            avg_cols = st.columns(3)
+            avg_cols[0].metric("Media gol local", display_value(league_home_avg))
+            avg_cols[1].metric("Media gol visitante", display_value(league_away_avg))
+            avg_cols[2].metric("Partidos de liga", league_count)
+            st.caption("GF = goles a favor · GC = goles recibidos · PJ = partidos jugados. Forma: antiguo → nuevo.")
             prediction = predict_match(
                 hsplit, asplit, league_home_avg, league_away_avg, min_team_matches=5
             )
