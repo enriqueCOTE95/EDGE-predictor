@@ -264,6 +264,29 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                             }
                             for line, values in prediction["total_goals_markets"].items()
                         },
+                        "team_goal_markets": {
+                            side: {
+                                line: {
+                                    "over_probability": values["over"],
+                                    "under_probability": values["under"],
+                                    "actual_over": int((hg if side == "home" else ag) > float(line)),
+                                    "actual_under": int((hg if side == "home" else ag) < float(line)),
+                                }
+                                for line, values in prediction["team_goals_markets"][side].items()
+                            }
+                            for side in ("home", "away")
+                        },
+                        "winning_margin_markets": {
+                            "home_1": {"p": prediction["win_margin_markets"]["home"]["1"], "y": int(hg - ag == 1)},
+                            "home_2": {"p": prediction["win_margin_markets"]["home"]["2"], "y": int(hg - ag == 2)},
+                            "home_3": {"p": prediction["win_margin_markets"]["home"]["3"], "y": int(hg - ag == 3)},
+                            "home_4+": {"p": prediction["win_margin_markets"]["home"]["4+"], "y": int(hg - ag >= 4)},
+                            "draw": {"p": prediction["win_margin_markets"]["draw"], "y": int(hg == ag)},
+                            "away_1": {"p": prediction["win_margin_markets"]["away"]["1"], "y": int(ag - hg == 1)},
+                            "away_2": {"p": prediction["win_margin_markets"]["away"]["2"], "y": int(ag - hg == 2)},
+                            "away_3": {"p": prediction["win_margin_markets"]["away"]["3"], "y": int(ag - hg == 3)},
+                            "away_4+": {"p": prediction["win_margin_markets"]["away"]["4+"], "y": int(ag - hg >= 4)},
+                        },
                         "actual_1x2": actual,
                         "actual_scoreline_probability": exact_probability,
                         "top5_scoreline_hit": int(top5_hit),
@@ -413,6 +436,31 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                 _rolling_calibrated_items(evaluated, "predicted_btts_yes", "actual_btts_yes"),
                 "p", "y",
             ),
+            "team_goals": {
+                side: {
+                    line: {
+                        "over": _binary_metrics(
+                            [{"p": item["team_goal_markets"][side][line]["over_probability"],
+                              "y": item["team_goal_markets"][side][line]["actual_over"]} for item in evaluated],
+                            "p", "y",
+                        ),
+                        "under": _binary_metrics(
+                            [{"p": item["team_goal_markets"][side][line]["under_probability"],
+                              "y": item["team_goal_markets"][side][line]["actual_under"]} for item in evaluated],
+                            "p", "y",
+                        ),
+                    }
+                    for line in evaluated[0]["team_goal_markets"][side]
+                }
+                for side in ("home", "away")
+            },
+            "winning_margin": {
+                outcome: _binary_metrics(
+                    [item["winning_margin_markets"][outcome] for item in evaluated],
+                    "p", "y",
+                )
+                for outcome in evaluated[0]["winning_margin_markets"]
+            },
         },
         "scorelines": {
             "top1_hit_rate": sum(x["top1_scoreline_hit"] for x in evaluated) / n,
