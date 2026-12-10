@@ -44,5 +44,14 @@ jobs:
         run: python -m compileall -q live_sync.py live_data.py historical_analysis.py poisson_engine.py model_validation.py odds_analysis.py prediction_ledger.py pages tests scripts
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
-      - name: Evaluate historical football dataset
+      - name: Evaluate historical football dataset and build calibration report
         run: python scripts/run_historical_backtest.py
+      - name: Upload historical calibration report
+        uses: actions/upload-artifact@v4
+        with:
+          name: edge-v2-historical-calibration
+          path: |
+            reports/backtest_calibration.json
+            reports/backtest_calibration.md
+          if-no-files-found: error
+          retention-days: 90
