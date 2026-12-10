@@ -333,6 +333,14 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
             "description": "Frecuencia 1X2 previa de la competición con suavizado Laplace.",
         },
         "result_markets": {
+            "match_result": {
+                outcome: _binary_metrics(
+                    [{"p": item["probabilities"][index],
+                      "y": int(item["actual_1x2"] == index)} for item in evaluated],
+                    "p", "y",
+                )
+                for index, outcome in enumerate(("local", "empate", "visitante"))
+            },
             "double_chance": {
                 market: _binary_metrics(
                     [{"p": item["double_chance"][market]["p"], "y": item["double_chance"][market]["y"]}
