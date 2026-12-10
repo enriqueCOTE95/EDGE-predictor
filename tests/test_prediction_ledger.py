@@ -51,6 +51,9 @@ class PredictionLedgerTests(unittest.TestCase):
         self.assertEqual(rows[0]["generated_at_utc"], now.isoformat())
         self.assertEqual(rows[0]["data_cutoff_utc"], "2026-12-12T18:00:00+00:00")
         self.assertEqual(len(json.loads(rows[0]["total_goals_markets_json"])), 7)
+        self.assertEqual(len(json.loads(rows[0]["team_goals_markets_json"])), 2)
+        self.assertEqual(len(json.loads(rows[0]["win_margin_markets_json"])), 3)
+        self.assertEqual(len(json.loads(rows[0]["exact_scorelines_json"])), 49)
 
         later = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
         second = build_prediction_ledger(
@@ -105,6 +108,9 @@ class PredictionLedgerTests(unittest.TestCase):
             sum(result["DNB"]["home"]["probabilities"].values()), 1.0, places=5
         )
         self.assertIn("totals", result)
+        self.assertIn("team_totals", result)
+        self.assertIn("winning_margin", result)
+        self.assertIsInstance(result["exact_scoreline_hit"], bool)
         self.assertIn(result["BTTS"]["predicted_side"], {"yes", "no"})
         self.assertIsInstance(result["BTTS"]["yes_hit"], bool)
         self.assertIn(result["1X2"]["prediction"], {"home_win", "draw", "away_win"})
