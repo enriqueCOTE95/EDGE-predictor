@@ -66,6 +66,21 @@ class PredictionLedgerTests(unittest.TestCase):
         )
         self.assertEqual(_csv_rows(result), [])
 
+    def test_dnb_draw_is_refund_for_both_sides(self):
+        now = datetime(2026, 12, 9, 12, tzinfo=timezone.utc)
+        pending = build_prediction_ledger([fixture()], history_csv(), now=now)
+        drawn = fixture(status="FINISHED")
+        drawn["home_score"], drawn["away_score"] = "1", "1"
+        evaluated = build_prediction_ledger(
+            [drawn], history_csv(), pending,
+            now=datetime(2026, 12, 13, 12, tzinfo=timezone.utc),
+        )
+        row = _csv_rows(evaluated)[0]
+        self.assertEqual(row["snapshot_status"], "EVALUATED")
+        result = json.loads(row["evaluation_json"])
+        self.assertEqual(result["DNB"]["home"]["outcome"], "refund")
+        self.assertEqual(result["DNB"]["away"]["outcome"], "refund")
+
     def test_evaluates_finished_match_and_marks_void_fixtures(self):
         now = datetime(2026, 12, 9, 12, tzinfo=timezone.utc)
         pending = build_prediction_ledger([fixture()], history_csv(), now=now)
