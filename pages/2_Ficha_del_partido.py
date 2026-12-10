@@ -331,20 +331,16 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                     "Probabilidades experimentales calculadas con la distribución Poisson "
                     "del total de goles. Over y Under son complementarios."
                 )
-                goal_rows = []
-                for line, values in prediction["total_goals_markets"].items():
-                    goal_rows.append({
-                        "Línea": f"{line}",
-                        "Over": f"{values['over']:.1%}",
-                        "Under": f"{values['under']:.1%}",
-                        "Cuota justa Over": f"{(1 / values['over']):.2f}" if values["over"] > 0 else "—",
-                        "Cuota justa Under": f"{(1 / values['under']):.2f}" if values["under"] > 0 else "—",
-                    })
-                st.dataframe(
-                    pd.DataFrame(goal_rows),
-                    use_container_width=True,
-                    hide_index=True,
-                )
+                goal_markets = prediction["total_goals_markets"]
+                goal_lines = [line for line in ("0.5", "1.5", "2.5", "3.5", "4.5", "5.5", "6.5") if line in goal_markets]
+                goal_cols = st.columns(4, gap="small")
+                for idx, line in enumerate(goal_lines):
+                    values = goal_markets[line]
+                    goal_cols[idx % 4].markdown(
+                        f"**{line} goles**  \\n"
+                        f"Over {values['over']:.0%} · Under {values['under']:.0%}",
+                    )
+                st.caption("Cuota justa = inverso de la probabilidad estimada; no representa una cuota real de casa.")
                 st.caption(
                     "Las cuotas justas son el inverso matemático de la probabilidad estimada; "
                     "no son cuotas ofrecidas por una casa ni una recomendación de apuesta. "
@@ -425,11 +421,11 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                         "Probabilidad estimada": f"{item['probability']:.2%}",
                         "Resultado real": "← Resultado final" if has_actual and score == actual_score else "",
                     })
-                st.dataframe(
-                    pd.DataFrame(top_score_rows),
-                    use_container_width=True,
-                    hide_index=True,
-                )
+                score_cols = st.columns(min(5, len(top_score_rows)), gap="small")
+                for idx, item in enumerate(top_score_rows):
+                    score_cols[idx].markdown(
+                        f"**{item['Marcador']}**  \\n{item['Probabilidad']}"
+                    )
     
                 if has_actual:
                     st.markdown("##### Pronóstico reconstruido vs resultado final")
