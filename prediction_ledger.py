@@ -16,7 +16,7 @@ from poisson_engine import predict_match
 PATH = "data/football_predictions.csv"
 MODEL_VERSION = "poisson_baseline_v1"
 FIELDS = [
-    "record_key", "source", "source_match_id", "competition", "kickoff_utc",
+    "record_key", "fixture_record_key", "source", "source_match_id", "competition", "kickoff_utc",
     "home_team", "away_team", "generated_at_utc", "data_cutoff_utc",
     "model_version", "home_lambda", "away_lambda", "expected_total",
     "home_win", "draw", "away_win", "btts_yes", "btts_no",
@@ -106,24 +106,35 @@ def build_prediction_ledger(live_rows, historical_csv, existing_csv="", now=None
     history = parse_history_csv(historical_csv) if historical_csv else pd.DataFrame()
 
     for fixture in live_rows:
-        key = fixture.get("record_key")
-        if not key:
+        fixture_key = fixture.get("record_key")
+        if not fixture_key:
             continue
         status = str(fixture.get("status", "")).upper()
-        current = by_key.get(key)
+        fixture_snapshots = [
+            row for row in by_key.values()
+            if row.get("fixture_record_key") == fixture_key
+        ]
+        current = max(
+            fixture_snapshots,
+            key=lambda row: row.get("generated_at_utc", ""),
+            default=None,
+        )
 
-        if current:
-            if status in FINISHED and current.get("snapshot_status") == "PENDING":
+        if current and current.get("snapshot_status") == "PENDING":
+            if status in FINISHED:
                 evaluated = _evaluate(current, fixture, now_text)
                 if evaluated:
                     current.update(evaluated)
-            elif status in VOID and current.get("snapshot_status") == "PENDING":
+                continue
+            if status in VOID:
                 current["snapshot_status"] = "VOID"
                 current["evaluated_at_utc"] = now_text
                 current["evaluation_json"] = json.dumps(
                     {"reason": "fixture_" + status.lower()}, ensure_ascii=False
                 )
-            continue
+                continue
+            if current.get("kickoff_utc") == fixture.get("kickoff_utc"):
+                continue
 
         if status not in UPCOMING or fixture.get("sport") != "football" or history.empty:
             continue
@@ -150,8 +161,15 @@ def build_prediction_ledger(live_rows, historical_csv, existing_csv="", now=None
         if not prediction.get("available"):
             continue
 
-        by_key[key] = {
-            "record_key": key,
+        snapshot_id = fixture_key + "|" + kickoff.isoformat()
+        if snapshot_id in by_key:
+            version = 2
+            while snapshot_id + "|v" + str(version) in by_key:
+                version += 1
+            snapshot_id += "|v" + str(version)
+        by_key[snapshot_id] = {
+            "record_key": snapshot_id,
+            "fixture_record_key": fixture_key,
             "source": fixture.get("source", ""),
             "source_match_id": fixture.get("source_match_id", ""),
             "competition": fixture.get("competition", ""),
