@@ -1,5 +1,6 @@
 name: EDGE V2 - Tests
 # Includes interactive audit page and historical exclusion diagnostics.
+# Runs syntax, unit, ledger and chronological backtest checks for EDGE V2.
 
 on:
   push:
