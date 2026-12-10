@@ -123,6 +123,29 @@ def _rolling_calibrated_items(items, probability_key, actual_key, *,
     return calibrated
 
 
+
+def _rolling_calibration_comparison(items, probability_key="p", actual_key="y", *,
+                                   min_bin_samples=30, prior_strength=50.0):
+    """Compara probabilidades originales contra calibración estrictamente online."""
+    raw = _binary_metrics(items, probability_key, actual_key)
+    calibrated_items = _rolling_calibrated_items(
+        items, probability_key, actual_key,
+        min_bin_samples=min_bin_samples, prior_strength=prior_strength,
+    )
+    calibrated = _binary_metrics(calibrated_items, "p", "y")
+    return {
+        "raw": raw,
+        "rolling_calibrated": calibrated,
+        "delta_log_loss": (calibrated["log_loss"] - raw["log_loss"]
+                           if raw["log_loss"] is not None else None),
+        "delta_brier": (calibrated["brier"] - raw["brier"]
+                        if raw["brier"] is not None else None),
+        "delta_accuracy": (calibrated["accuracy"] - raw["accuracy"]
+                           if raw["accuracy"] is not None else None),
+        "min_bin_samples": min_bin_samples,
+        "prior_strength": prior_strength,
+    }
+
 def _competition_metrics(items):
     groups = defaultdict(list)
     for item in items:
@@ -396,6 +419,46 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                     ),
                 }
                 for side in ("home", "away")
+            },
+        },
+        "rolling_calibration": {
+            "double_chance": {
+                market: _rolling_calibration_comparison(
+                    [{"p": item["double_chance"][market]["p"],
+                      "y": item["double_chance"][market]["y"]} for item in evaluated]
+                ) for market in ("1X", "X2", "12")
+            },
+            "draw_no_bet_decisive": {
+                side: _rolling_calibration_comparison([
+                    {"p": item["dnb"][side]["probabilities"][0] /
+                          (item["dnb"][side]["probabilities"][0] + item["dnb"][side]["probabilities"][2]),
+                     "y": int(item["dnb"][side]["actual"] == 0)}
+                    for item in evaluated if item["dnb"][side]["actual"] != 1
+                ]) for side in ("home", "away")
+            },
+            "total_goals": {
+                line: _rolling_calibration_comparison(
+                    [{"p": item["total_goal_markets"][line]["over_probability"],
+                      "y": item["total_goal_markets"][line]["actual_over"]} for item in evaluated]
+                ) for line in evaluated[0]["total_goal_markets"]
+            },
+            "btts_yes": _rolling_calibration_comparison(
+                [{"p": item["predicted_btts_yes"], "y": item["actual_btts_yes"]}
+                 for item in evaluated]
+            ),
+            "team_goals": {
+                side: {
+                    line: _rolling_calibration_comparison([
+                        {"p": item["team_goal_markets"][side][line]["over_probability"],
+                         "y": item["team_goal_markets"][side][line]["actual_over"]}
+                        for item in evaluated
+                    ]) for line in evaluated[0]["team_goal_markets"][side]
+                } for side in ("home", "away")
+            },
+            "winning_margin": {
+                outcome: _rolling_calibration_comparison(
+                    [item["winning_margin_markets"][outcome] for item in evaluated]
+                ) for outcome in evaluated[0]["winning_margin_markets"]
             },
         },
         "markets": {
