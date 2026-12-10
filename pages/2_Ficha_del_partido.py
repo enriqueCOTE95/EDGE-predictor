@@ -9,6 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from live_data import has_confirmed_final_score, load_historical_csv, load_live_matches, load_sync_state, load_prediction_ledger
+from calendar_filters import filter_calendar_matches
 from historical_analysis import (
     parse_history_csv, team_history, summarize_team, competition_goal_averages
 )
@@ -47,6 +48,9 @@ def setting(name):
 
 st.title("📋 Ficha del partido")
 st.caption("Detalle individual basado exclusivamente en registros recibidos por las fuentes conectadas.")
+if st.button("↻ Actualizar partidos y estados", key="refresh_match_calendar"):
+    st.rerun()
+
 token = setting("GITHUB_TOKEN")
 branch = setting("GITHUB_BRANCH") or "edge-v2-development"
 if branch != "edge-v2-development":
@@ -120,26 +124,19 @@ if filtered.empty:
 st.markdown("### Calendario de partidos")
 st.caption("Todos los encuentros recibidos, agrupados por día y liga. Selecciona un filtro y abre el partido para consultar su análisis.")
 
-status_upper = filtered["status"].astype(str).str.upper()
 calendar_filter = st.segmented_control(
     "Vista",
     options=["Todos", "En vivo", "Próximos", "Resultados"],
     default="Todos",
     key="calendar_filter",
 )
-selected_calendar = filtered.copy()
-if calendar_filter == "En vivo":
-    selected_calendar = selected_calendar[
-        status_upper.str.contains("IN_PLAY|LIVE|1H|2H|HT|PAUSED", regex=True, na=False)
-    ]
-elif calendar_filter == "Próximos":
-    selected_calendar = selected_calendar[
-        status_upper.isin(["SCHEDULED", "TIMED", "NS", "NOT_STARTED"])
-    ]
-elif calendar_filter == "Resultados":
-    selected_calendar = selected_calendar[
-        status_upper.map(has_confirmed_final_score)
-    ]
+now_utc = pd.Timestamp.now(tz="UTC")
+now_mexico = now_utc.tz_convert(ZoneInfo("America/Mexico_City"))
+selected_calendar = filter_calendar_matches(filtered, calendar_filter, now_utc)
+st.caption(
+    f"Hora de referencia: {now_mexico.strftime('%d/%m/%Y %H:%M:%S')} · "
+    "Próximos excluye encuentros cuyo inicio ya pasó; En vivo usa el estado reportado por el proveedor."
+)
 
 if selected_calendar.empty:
     st.info("No hay partidos en esta categoría con los filtros actuales.")
