@@ -2,7 +2,7 @@ name: EDGE V2 - Live data sync
 
 on:
   schedule:
-    - cron: "17 */6 * * *" # Cada seis horas, UTC
+    - cron: "*/15 * * * *" # Cada 15 minutos, UTC para refrescar estados y marcadores
   workflow_dispatch:
     inputs:
       include_api_sports:
