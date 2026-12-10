@@ -63,6 +63,31 @@ def _binary_metrics(items, probability_key, actual_key):
     }
 
 
+def _multiclass_metrics(items, probability_key, actual_key):
+    """Métricas para mercados con tres desenlaces mutuamente excluyentes."""
+    if not items:
+        return {"log_loss": None, "brier": None, "accuracy": None}
+    eps = 1e-15
+    losses, briers, correct = [], [], 0
+    for item in items:
+        probabilities = [max(eps, float(x)) for x in item[probability_key]]
+        total = sum(probabilities)
+        probabilities = [x / total for x in probabilities]
+        actual = int(item[actual_key])
+        losses.append(-math.log(probabilities[actual]))
+        briers.append(sum(
+            (p - (1.0 if i == actual else 0.0)) ** 2
+            for i, p in enumerate(probabilities)
+        ))
+        correct += int(max(range(len(probabilities)), key=lambda i: probabilities[i]) == actual)
+    n = len(items)
+    return {
+        "log_loss": sum(losses) / n,
+        "brier": sum(briers) / n,
+        "accuracy": correct / n,
+    }
+
+
 def _rolling_calibrated_items(items, probability_key, actual_key, *,
                              min_bin_samples=30, prior_strength=50.0):
     """Calibra en secuencia: cada partido usa únicamente errores anteriores.
@@ -204,6 +229,21 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                         "predicted_home_goals": lam_h,
                         "predicted_away_goals": lam_a,
                         "probabilities": probabilities,
+                        "double_chance": {
+                            "1X": {"p": probabilities[0] + probabilities[1], "y": int(actual in (0, 1))},
+                            "X2": {"p": probabilities[1] + probabilities[2], "y": int(actual in (1, 2))},
+                            "12": {"p": probabilities[0] + probabilities[2], "y": int(actual in (0, 2))},
+                        },
+                        "dnb": {
+                            "home": {
+                                "probabilities": probabilities,
+                                "actual": 0 if actual == 0 else 1 if actual == 1 else 2,
+                            },
+                            "away": {
+                                "probabilities": [probabilities[2], probabilities[1], probabilities[0]],
+                                "actual": 0 if actual == 2 else 1 if actual == 1 else 2,
+                            },
+                        },
                         "baseline_probabilities": baseline_probs,
                         "predicted_over_2_5": prediction["over_2_5"],
                         "actual_over_2_5": int(hg + ag >= 3),
@@ -285,6 +325,24 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
             "brier": sum(base_brier) / n,
             "accuracy": base_correct / n,
             "description": "Frecuencia 1X2 previa de la competición con suavizado Laplace.",
+        },
+        "result_markets": {
+            "double_chance": {
+                market: _binary_metrics(
+                    [{"p": item["double_chance"][market]["p"], "y": item["double_chance"][market]["y"]}
+                     for item in evaluated],
+                    "p", "y",
+                )
+                for market in ("1X", "X2", "12")
+            },
+            "draw_no_bet": {
+                side: _multiclass_metrics(
+                    [{"probabilities": item["dnb"][side]["probabilities"],
+                      "actual": item["dnb"][side]["actual"]} for item in evaluated],
+                    "probabilities", "actual",
+                )
+                for side in ("home", "away")
+            },
         },
         "markets": {
             "total_goals": {
