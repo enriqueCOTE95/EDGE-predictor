@@ -316,6 +316,16 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                         }
                     prediction["total_goals_markets"] = legacy_markets
                 st.success("Muestra mínima alcanzada: estimación Poisson experimental disponible.")
+                st.markdown("##### Doble oportunidad")
+                dc = st.columns(3, gap="small")
+                dc[0].metric("1X · Local o empate", f"{prediction['double_chance_1x']:.1%}")
+                dc[1].metric("X2 · Empate o visita", f"{prediction['double_chance_x2']:.1%}")
+                dc[2].metric("12 · Sin empate", f"{prediction['double_chance_12']:.1%}")
+                st.markdown("##### Empate no acción")
+                dnb = st.columns(2, gap="small")
+                dnb[0].metric("Gana local si no hay empate", f"{prediction['dnb_home_win_if_decisive']:.1%}")
+                dnb[1].metric("Gana visita si no hay empate", f"{prediction['dnb_away_win_if_decisive']:.1%}")
+                st.caption("En empate, el mercado empate no acción devuelve la apuesta. Los porcentajes son condicionales a que haya ganador.")
                 # Probabilidades 1X2 en una sola fila compacta.
                 pcols = st.columns([1, 0.8, 1], gap="small")
                 pcols[0].metric("Gana local", f"{prediction['home_win']:.1%}")
