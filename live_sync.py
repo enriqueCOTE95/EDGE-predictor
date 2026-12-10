@@ -10,9 +10,13 @@ from typing import Any
 from zoneinfo import ZoneInfo
 import requests
 
+from prediction_ledger import build_prediction_ledger
+
 OWNER, REPO = "enriqueCOTE95", "EDGE-predictor"
 BRANCH = os.getenv("EDGE_GITHUB_BRANCH", "edge-v2-development")
 LIVE_PATH, STATE_PATH = "data/football_live_matches.csv", "data/football_sync_state.json"
+PREDICTIONS_PATH = "data/football_predictions.csv"
+HISTORY_PATH = "data/football_history.csv"
 TIMEOUT = 30
 MEXICO = ZoneInfo("America/Mexico_City")
 FIELDS = ["record_key","source","source_match_id","sport","competition_id","competition",
@@ -223,6 +227,8 @@ def run_sync():
     if not gh or not fd: raise RuntimeError("Faltan EDGE_GITHUB_TOKEN o FOOTBALL_DATA_TOKEN.")
     today=utc_now().astimezone(MEXICO).date(); start,end=date_window(today)
     csv_data,csv_sha=github_read(LIVE_PATH,gh); state_data,state_sha=github_read(STATE_PATH,gh)
+    history_data,_=github_read(HISTORY_PATH,gh)
+    predictions_data,_=github_read(PREDICTIONS_PATH,gh)
     existing=read_csv_rows(csv_data)
     state=json.loads(state_data) if state_data else {"schema_version":1,"sources":{}}
     providers=[("football-data",lambda:fetch_football_data(start,end,fd))]
@@ -244,10 +250,19 @@ def run_sync():
         "last_successful_sync":now if not failures else state.get("last_successful_sync"),
         "sources":results,"records_total":len(merged),"records_received_this_run":len(incoming),
         "records_added":added,"records_updated":changed,"partial_failure":bool(failures)})
-    commit_sha=github_write_many({
-        LIVE_PATH:csv_text(merged),
-        STATE_PATH:json.dumps(state,ensure_ascii=False,indent=2)
-    },gh,"EDGE: sincronizar calendario y estado en un solo commit")
+    files_to_publish = {
+        LIVE_PATH: csv_text(merged),
+        STATE_PATH: json.dumps(state,ensure_ascii=False,indent=2),
+    }
+    if history_data is not None:
+        prediction_ledger = build_prediction_ledger(
+            merged, history_data, predictions_data or ""
+        )
+        files_to_publish[PREDICTIONS_PATH] = prediction_ledger
+    commit_sha=github_write_many(
+        files_to_publish,gh,
+        "EDGE: sincronizar partidos, pronósticos y estado en un solo commit"
+    )
     state["github_commit"]=commit_sha
     return state
 
