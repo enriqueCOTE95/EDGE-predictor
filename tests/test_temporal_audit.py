@@ -1,0 +1,50 @@
+import unittest
+from temporal_audit import build_temporal_audit, _fit_bins, _apply
+
+
+class TemporalAuditTests(unittest.TestCase):
+    def _rows(self, n=200):
+        rows=[]
+        for i in range(n):
+            rows.append({
+                "kickoff": f"{2020+i//100}-01-{(i%28)+1:02d}T12:00:00+00:00",
+                "competition": "Liga A" if i%2 else "Liga B",
+                "probabilities": [0.55, 0.25, 0.20],
+                "actual_1x2": 0 if i%3 else 1,
+                "double_chance": {m: {"p": 0.8, "y": int(i%4 != 0)} for m in ("1X","X2","12")},
+                "predicted_btts_yes": 0.6, "actual_btts_yes": int(i%2 == 0),
+                "total_goal_markets": {"2.5": {"over_probability": 0.55, "actual_over": int(i%2 == 0)}},
+                "team_goal_markets": {s: {"0.5": {"over_probability": 0.7, "actual_over": int(i%3 != 0)}} for s in ("home","away")},
+                "winning_margin_markets": {"draw": {"p": 0.25, "y": int(i%3 == 0)}},
+                "dnb": {s: {"actual": 1 if i%3 == 0 else 0, "probabilities": [0.6,0.25,0.15]} for s in ("home","away")},
+            })
+        return rows
+
+    def test_split_is_chronological_and_test_is_separate(self):
+        result = build_temporal_audit(self._rows())
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["train"]["matches"], 120)
+        self.assertEqual(result["validation"]["matches"], 40)
+        self.assertEqual(result["test"]["matches"], 40)
+        self.assertLess(result["train"]["last"], result["validation"]["first"])
+        self.assertLess(result["validation"]["last"], result["test"]["first"])
+        self.assertIn("BTTS Sí", result["markets"])
+
+    def test_frozen_mapping_does_not_learn_from_test(self):
+        train = [(0.8, 0)] * 40
+        fitted = _fit_bins(train)
+        test = [(0.8, 1)]
+        before = _apply(test, fitted, 50)
+        # Altering the test outcome cannot change the already-fitted mapping.
+        changed_test = [(0.8, 0)]
+        after = _apply(changed_test, fitted, 50)
+        self.assertEqual(before[0][0], after[0][0])
+        self.assertEqual(before[0][0], 0.8*50/90)
+
+    def test_small_sample_is_not_overinterpreted(self):
+        result = build_temporal_audit(self._rows(50))
+        self.assertEqual(result["status"], "insufficient_sample")
+
+
+if __name__ == "__main__":
+    unittest.main()
