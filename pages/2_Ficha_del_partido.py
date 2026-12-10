@@ -189,7 +189,13 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                     )
                 one_x_two = evaluation.get("1X2", {})
                 if isinstance(one_x_two, dict) and one_x_two.get("prediction"):
-                    outcome_badge("1X2 · Pronóstico: {}".format(one_x_two["prediction"].replace("_", " ").title()), one_x_two.get("hit"))
+                    outcome_names = {
+                        "home_win": "Victoria local",
+                        "draw": "Empate",
+                        "away_win": "Victoria visitante",
+                    }
+                    outcome_label = outcome_names.get(one_x_two["prediction"], "Resultado no identificado")
+                    outcome_badge("1X2 · Pronóstico: {}".format(outcome_label), one_x_two.get("hit"))
                 btts = evaluation.get("BTTS", {})
                 if isinstance(btts, dict) and btts.get("predicted_side"):
                     side = "Sí" if btts["predicted_side"] == "yes" else "No"
