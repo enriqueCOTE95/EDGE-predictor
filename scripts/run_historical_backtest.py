@@ -37,6 +37,7 @@ calibration_report = {
     "bin_width": 0.05,
     "markets": result.get("markets", {}),
     "result_markets": result.get("result_markets", {}),
+    "scorelines": result.get("scorelines", {}),
     "model_1x2": result.get("model_1x2", {}),
     "baseline_1x2": result.get("baseline_1x2", {}),
 }
@@ -66,8 +67,15 @@ for side, details in result.get("result_markets", {}).get("draw_no_bet", {}).ite
     label = "local" if side == "home" else "visitante"
     add_calibration_rows(f"DNB {label} (sin empates)", details.get("decisive_only", {}))
 for line, details in result.get("markets", {}).get("total_goals", {}).items():
-    add_calibration_rows(f"Over {line}", details.get("over", {}))
-    add_calibration_rows(f"Under {line}", details.get("under", {}))
+    add_calibration_rows(f"Over total {line}", details.get("over", {}))
+    add_calibration_rows(f"Under total {line}", details.get("under", {}))
+for side, lines in result.get("markets", {}).get("team_goals", {}).items():
+    side_label = "local" if side == "home" else "visitante"
+    for line, details in lines.items():
+        add_calibration_rows(f"Over goles {side_label} {line}", details.get("over", {}))
+        add_calibration_rows(f"Under goles {side_label} {line}", details.get("under", {}))
+for outcome, details in result.get("markets", {}).get("winning_margin", {}).items():
+    add_calibration_rows(f"Margen {outcome}", details)
 add_calibration_rows("BTTS Sí", result.get("markets", {}).get("btts_yes", {}))
 
 markdown = [
