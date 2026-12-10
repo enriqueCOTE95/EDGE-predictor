@@ -7,7 +7,8 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 
-from live_data import has_confirmed_final_score, load_live_matches, load_sync_state, load_prediction_ledger\nfrom calendar_ui import render_date_picker
+from live_data import has_confirmed_final_score, load_live_matches, load_sync_state, load_prediction_ledger
+from calendar_ui import render_date_picker
 
 st.set_page_config(page_title="EDGE V2 | Centro de partidos", page_icon="⚽", layout="wide")
 
@@ -374,15 +375,13 @@ if selected_sport != "Todos":
 if team_query.strip():
     filtered = filtered[filtered["Partido"].str.contains(team_query.strip(), case=False, na=False)]
 
-from calendar_ui import render_month_calendar
 
-selected_date = render_month_calendar(
+selected_date = render_date_picker(
     filtered["kickoff_day"].dropna(),
     date_key="edge_shared_calendar_date",
-    month_key="edge_shared_calendar_month",
     view_key="center_match_view",
     default_date=today_local,
-    title="Calendario de partidos",
+    title="Consultar fecha",
 )
 
 view = st.segmented_control(
