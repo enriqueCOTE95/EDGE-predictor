@@ -115,6 +115,8 @@ def add_rolling_row(name, report):
 
 table_rows_rolling = []
 rolling = result.get("rolling_calibration", {})
+for outcome, report in rolling.get("match_result_one_vs_rest", {}).items():
+    add_rolling_row(f"1X2 diagnóstico {outcome}", report)
 for market, report in rolling.get("double_chance", {}).items():
     add_rolling_row(f"Doble oportunidad {market}", report)
 for side, report in rolling.get("draw_no_bet_decisive", {}).items():
@@ -132,7 +134,8 @@ markdown.extend([
     "",
     "Δ negativo en log loss/Brier indica mejora; Δ positivo indica deterioro. "
     "La calibración se actualiza partido a partido después de observar el resultado "
-    "anterior; el partido actual nunca participa en su propio ajuste. No se activa "
+    "anterior; el partido actual nunca participa en su propio ajuste. Los tres "
+    "diagnósticos 1X2 one-vs-rest no forman un vector que sume 100%. Nada se activa "
     "automáticamente en los pronósticos de producción.",
 ])
 md_path = report_dir / "backtest_calibration.md"
