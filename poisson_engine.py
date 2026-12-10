@@ -42,6 +42,28 @@ def _total_goals_markets(total_lambda, lines=(0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5)
     return markets
 
 
+def derive_result_markets(home_win, draw, away_win):
+    """Deriva doble oportunidad y empate no acción a partir del 1X2."""
+    values = [float(home_win), float(draw), float(away_win)]
+    if any(not math.isfinite(value) or value < 0 or value > 1 for value in values):
+        raise ValueError("Las probabilidades 1X2 deben estar entre 0 y 1.")
+    total = sum(values)
+    if not math.isclose(total, 1.0, rel_tol=1e-6, abs_tol=1e-6):
+        raise ValueError("Las probabilidades 1X2 deben sumar 1.")
+    home, tie, away = values
+    decisive = home + away
+    return {
+        "double_chance_1x": home + tie,
+        "double_chance_x2": tie + away,
+        "double_chance_12": home + away,
+        "dnb_home_win": home,
+        "dnb_draw_refund": tie,
+        "dnb_away_loss": away,
+        "dnb_home_win_if_decisive": home / decisive if decisive else 0.0,
+        "dnb_away_win_if_decisive": away / decisive if decisive else 0.0,
+    }
+
+
 def predict_from_rates(
     home_lambda,
     away_lambda,
@@ -80,15 +102,18 @@ def predict_from_rates(
                 p_btts += probability
 
     total_1x2 = p_home + p_draw + p_away
+    p_home, p_draw, p_away = p_home / total_1x2, p_draw / total_1x2, p_away / total_1x2
+    result_markets = derive_result_markets(p_home, p_draw, p_away)
     top_scores = sorted(scorelines, key=lambda item: item[2], reverse=True)[:5]
     expected_total = home_lambda + away_lambda
     return {
+        **result_markets,
         "home_lambda": round(home_lambda, 4),
         "away_lambda": round(away_lambda, 4),
         "expected_total": round(expected_total, 4),
-        "home_win": p_home / total_1x2,
-        "draw": p_draw / total_1x2,
-        "away_win": p_away / total_1x2,
+        "home_win": p_home,
+        "draw": p_draw,
+        "away_win": p_away,
         "over_2_5": p_over25,
         "under_2_5": 1.0 - p_over25,
         "total_goals_markets": _total_goals_markets(expected_total),
