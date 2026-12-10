@@ -24,6 +24,75 @@ result = walk_forward_backtest(
     min_competition_matches=5,
 )
 summary = {k: v for k, v in result.items() if k != "predictions"}
+
+# Informe JSON/Markdown adjunto a cada ejecución de GitHub Actions.
+report_dir = Path("reports")
+report_dir.mkdir(parents=True, exist_ok=True)
+calibration_report = {
+    "report_version": "1.0",
+    "method": result.get("method"),
+    "matches_evaluated": result.get("matches_evaluated", 0),
+    "first_test_kickoff": result.get("first_test_kickoff"),
+    "last_test_kickoff": result.get("last_test_kickoff"),
+    "bin_width": 0.05,
+    "markets": result.get("markets", {}),
+    "result_markets": result.get("result_markets", {}),
+    "model_1x2": result.get("model_1x2", {}),
+    "baseline_1x2": result.get("baseline_1x2", {}),
+}
+json_path = report_dir / "backtest_calibration.json"
+json_path.write_text(
+    json.dumps(calibration_report, ensure_ascii=False, indent=2, sort_keys=True),
+    encoding="utf-8",
+)
+
+def pct(value):
+    return "—" if value is None else f"{value * 100:.1f}%"
+
+table_rows = []
+def add_calibration_rows(market_name, metrics):
+    for bucket in metrics.get("calibration", []):
+        table_rows.append(
+            f"| {market_name} | {bucket['range']} | {bucket['matches']} | "
+            f"{pct(bucket['mean_probability'])} | {pct(bucket['observed_frequency'])} | "
+            f"{pct(bucket['calibration_gap'])} |"
+        )
+
+for market, metrics in result.get("result_markets", {}).get("double_chance", {}).items():
+    add_calibration_rows(f"Doble oportunidad {market}", metrics)
+for side, details in result.get("result_markets", {}).get("draw_no_bet", {}).items():
+    label = "local" if side == "home" else "visitante"
+    add_calibration_rows(f"DNB {label} (sin empates)", details.get("decisive_only", {}))
+for line, details in result.get("markets", {}).get("total_goals", {}).items():
+    add_calibration_rows(f"Over {line}", details.get("over", {}))
+    add_calibration_rows(f"Under {line}", details.get("under", {}))
+add_calibration_rows("BTTS Sí", result.get("markets", {}).get("btts_yes", {}))
+
+markdown = [
+    "# EDGE V2 — Calibración histórica por mercado",
+    "",
+    f"- Método: `{result.get('method')}`",
+    f"- Partidos evaluados: **{result.get('matches_evaluated', 0)}**",
+    f"- Periodo: **{result.get('first_test_kickoff', '—')}** a **{result.get('last_test_kickoff', '—')}**",
+    "- Intervalos: **5 puntos porcentuales**",
+    "",
+    "La probabilidad media es el promedio pronosticado por EDGE dentro del intervalo. "
+    "La frecuencia observada es la proporción real de aciertos. La diferencia es "
+    "frecuencia observada menos probabilidad media; valores negativos indican "
+    "sobreestimación del modelo.",
+    "",
+    "| Mercado | Rango EDGE | Partidos | Prob. media | Acierto real | Diferencia |",
+    "|---|---:|---:|---:|---:|---:|",
+    *table_rows,
+    "",
+    "Nota: DNB se calibra sobre partidos decisivos, excluyendo empates que son devolución. "
+    "No es una estimación de rentabilidad: no incluye cuotas ni ROI.",
+]
+md_path = report_dir / "backtest_calibration.md"
+md_path.write_text("\n".join(markdown) + "\n", encoding="utf-8")
+
+print(f"CALIBRATION_REPORT_JSON={json_path}")
+print(f"CALIBRATION_REPORT_MARKDOWN={md_path}")
 print("BACKTEST_SUMMARY_JSON=" + json.dumps(summary, ensure_ascii=False, sort_keys=True))
 if result.get("matches_evaluated", 0) < 100:
     raise SystemExit("Muestra de evaluación inferior a 100 partidos; revisar cobertura antes de interpretar.")
