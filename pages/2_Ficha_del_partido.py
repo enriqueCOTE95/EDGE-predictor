@@ -179,17 +179,29 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                 st.markdown("#### Seguimiento del pronóstico guardado")
                 st.caption("Fotografía creada: {} · Modelo: {}".format(latest_snapshot.get("generated_at_utc", "N/D"), latest_snapshot.get("model_version", "N/D")))
                 def outcome_badge(label, hit):
+                    if not isinstance(hit, bool):
+                        return
                     color = "#16803c" if hit else "#b42318"
-                    text = "ACIERTO" if hit else "FALLO"
+                    badge_text = "ACIERTO" if hit else "FALLO"
                     st.markdown(
-                        '<span style="display:inline-block;background:{};color:white;padding:3px 8px;border-radius:6px;margin:2px 4px 2px 0;font-size:0.78rem;font-weight:700">{}</span> {}'.format(color, text, label),
+                        '<span style="display:inline-block;background:{};color:white;padding:3px 8px;border-radius:6px;margin:2px 4px 2px 0;font-size:0.78rem;font-weight:700">{}</span> {}'.format(color, badge_text, label),
                         unsafe_allow_html=True,
                     )
-                outcome_badge("1X2", evaluation.get("1X2", {}).get("hit", False))
-                outcome_badge("Ambos anotan", evaluation.get("BTTS", {}).get("yes_hit", False))
-                outcome_badge("Marcador exacto entre los cinco primeros", evaluation.get("top5_scoreline_hit", False))
+                one_x_two = evaluation.get("1X2", {})
+                if isinstance(one_x_two, dict) and one_x_two.get("prediction"):
+                    outcome_badge("1X2 · Pronóstico: {}".format(one_x_two["prediction"].replace("_", " ").title()), one_x_two.get("hit"))
+                btts = evaluation.get("BTTS", {})
+                if isinstance(btts, dict) and btts.get("predicted_side"):
+                    side = "Sí" if btts["predicted_side"] == "yes" else "No"
+                    outcome_badge("Ambos anotan · Pronóstico: {}".format(side), btts.get("yes_hit"))
+                if isinstance(evaluation.get("top5_scoreline_hit"), bool):
+                    outcome_badge("Marcador exacto entre los cinco primeros", evaluation["top5_scoreline_hit"])
                 for line, result in evaluation.get("totals", {}).items():
-                    outcome_badge("Over/Under {}".format(line), result.get("over_hit", False))
+                    if not isinstance(result, dict):
+                        continue
+                    side = str(result.get("predicted_side", "")).upper()
+                    if side:
+                        outcome_badge("{} {}".format(side, line), result.get("over_hit"))
             except (ValueError, TypeError):
                 st.warning("El registro guardado tiene una evaluación que no se pudo leer.")
         elif latest_snapshot.get("snapshot_status") == "PENDING":
