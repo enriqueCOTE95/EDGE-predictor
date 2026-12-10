@@ -10,6 +10,7 @@ OWNER, REPO = "enriqueCOTE95", "EDGE-predictor"
 LIVE_PATH = "data/football_live_matches.csv"
 HISTORY_PATH = "data/football_history.csv"
 STATE_PATH = "data/football_sync_state.json"
+PREDICTIONS_PATH = "data/football_predictions.csv"
 TIMEOUT = 25
 
 FINAL_STATUSES = {"FINISHED", "AWARDED", "FT", "AET", "PEN", "AOT", "AWD", "WO"}
@@ -81,3 +82,16 @@ def load_sync_state(token, branch="edge-v2-development"):
     if not isinstance(state, dict):
         raise RuntimeError("El estado de sincronización tiene una estructura inválida.")
     return state
+
+
+
+def load_prediction_ledger(token, branch="edge-v2-development"):
+    """Carga snapshots de pronósticos; nunca escribe ni modifica el registro."""
+    content = _read_file(PREDICTIONS_PATH, token, branch)
+    if content is None:
+        return []
+    return [
+        {key: (value or "") for key, value in row.items()}
+        for row in csv.DictReader(io.StringIO(content))
+        if row.get("record_key")
+    ]
