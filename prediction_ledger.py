@@ -63,8 +63,42 @@ def _evaluate(snapshot, fixture, evaluated_at):
         p = {key: float(snapshot[key]) for key in ("home_win", "draw", "away_win")}
         predicted = max(p, key=p.get)
         actual = "home_win" if hg > ag else "draw" if hg == ag else "away_win"
+        dc_predictions = {
+            "1X": predicted in {"home_win", "draw"} if False else (
+                float(snapshot.get("double_chance_1x", p["home_win"] + p["draw"])) >= 0.5
+            ),
+            "X2": float(snapshot.get("double_chance_x2", p["draw"] + p["away_win"])) >= 0.5,
+            "12": float(snapshot.get("double_chance_12", p["home_win"] + p["away_win"])) >= 0.5,
+        }
+        dc_actual = {
+            "1X": actual in {"home_win", "draw"},
+            "X2": actual in {"away_win", "draw"},
+            "12": actual in {"home_win", "away_win"},
+        }
         outcomes = {
             "1X2": {"prediction": predicted, "actual": actual, "hit": predicted == actual},
+            "double_chance": {
+                key: {"predicted": dc_predictions[key], "actual": dc_actual[key], "hit": dc_predictions[key] == dc_actual[key]}
+                for key in dc_predictions
+            },
+            "DNB": {
+                "home": {
+                    "outcome": "win" if hg > ag else "refund" if hg == ag else "loss",
+                    "probabilities": {
+                        "win": float(snapshot.get("dnb_home_win", p["home_win"])),
+                        "refund": float(snapshot.get("dnb_draw_refund", p["draw"])),
+                        "loss": float(snapshot.get("dnb_away_loss", p["away_win"])),
+                    },
+                },
+                "away": {
+                    "outcome": "win" if ag > hg else "refund" if hg == ag else "loss",
+                    "probabilities": {
+                        "win": float(snapshot.get("dnb_away_loss", p["away_win"])),
+                        "refund": float(snapshot.get("dnb_draw_refund", p["draw"])),
+                        "loss": float(snapshot.get("dnb_home_win", p["home_win"])),
+                    },
+                },
+            },
             "BTTS": {
                 "yes_hit": (hg > 0 and ag > 0) == (float(snapshot["btts_yes"]) >= 0.5),
                 "predicted_side": "yes" if float(snapshot["btts_yes"]) >= 0.5 else "no",
