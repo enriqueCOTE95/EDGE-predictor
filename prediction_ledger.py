@@ -64,9 +64,7 @@ def _evaluate(snapshot, fixture, evaluated_at):
         predicted = max(p, key=p.get)
         actual = "home_win" if hg > ag else "draw" if hg == ag else "away_win"
         dc_predictions = {
-            "1X": predicted in {"home_win", "draw"} if False else (
-                float(snapshot.get("double_chance_1x", p["home_win"] + p["draw"])) >= 0.5
-            ),
+            "1X": float(snapshot.get("double_chance_1x", p["home_win"] + p["draw"])) >= 0.5,
             "X2": float(snapshot.get("double_chance_x2", p["draw"] + p["away_win"])) >= 0.5,
             "12": float(snapshot.get("double_chance_12", p["home_win"] + p["away_win"])) >= 0.5,
         }
