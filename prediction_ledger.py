@@ -26,6 +26,7 @@ FIELDS = [
 ]
 UPCOMING = {"SCHEDULED", "TIMED", "NS", "NOT_STARTED"}
 FINISHED = {"FINISHED", "AWARDED", "FT", "AET", "PEN", "AOT", "AWD", "WO"}
+VOID = {"CANCELLED", "POSTPONED", "CANC", "PST"}
 
 
 def _utc(value):
@@ -116,6 +117,12 @@ def build_prediction_ledger(live_rows, historical_csv, existing_csv="", now=None
                 evaluated = _evaluate(current, fixture, now_text)
                 if evaluated:
                     current.update(evaluated)
+            elif status in VOID and current.get("snapshot_status") == "PENDING":
+                current["snapshot_status"] = "VOID"
+                current["evaluated_at_utc"] = now_text
+                current["evaluation_json"] = json.dumps(
+                    {"reason": "fixture_" + status.lower()}, ensure_ascii=False
+                )
             continue
 
         if status not in UPCOMING or fixture.get("sport") != "football" or history.empty:
