@@ -316,12 +316,13 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                         }
                     prediction["total_goals_markets"] = legacy_markets
                 st.success("Muestra mínima alcanzada: estimación Poisson experimental disponible.")
-                pcols = st.columns(3)
-                pcols[0].metric("Victoria local", f"{prediction['home_win']:.1%}")
+                # Probabilidades 1X2 en una sola fila compacta.
+                pcols = st.columns([1, 0.8, 1], gap="small")
+                pcols[0].metric("Gana local", f"{prediction['home_win']:.1%}")
                 pcols[1].metric("Empate", f"{prediction['draw']:.1%}")
-                pcols[2].metric("Victoria visitante", f"{prediction['away_win']:.1%}")
-                mcols = st.columns(3)
-                mcols[0].metric("Más de 2.5 goles", f"{prediction['over_2_5']:.1%}")
+                pcols[2].metric("Gana visita", f"{prediction['away_win']:.1%}")
+                mcols = st.columns(3, gap="small")
+                mcols[0].metric("Over 2.5", f"{prediction['over_2_5']:.1%}")
                 mcols[1].metric("Ambos anotan", f"{prediction['btts_yes']:.1%}")
                 mcols[2].metric("Goles esperados", f"{prediction['expected_total']:.2f}")
     
