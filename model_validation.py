@@ -336,11 +336,28 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                 for market in ("1X", "X2", "12")
             },
             "draw_no_bet": {
-                side: _multiclass_metrics(
-                    [{"probabilities": item["dnb"][side]["probabilities"],
-                      "actual": item["dnb"][side]["actual"]} for item in evaluated],
-                    "probabilities", "actual",
-                )
+                side: {
+                    "settlement_3way": _multiclass_metrics(
+                        [{"probabilities": item["dnb"][side]["probabilities"],
+                          "actual": item["dnb"][side]["actual"]} for item in evaluated],
+                        "probabilities", "actual",
+                    ),
+                    "decisive_only": _binary_metrics(
+                        [{
+                            "p": item["dnb"][side]["probabilities"][0] /
+                                 (item["dnb"][side]["probabilities"][0] +
+                                  item["dnb"][side]["probabilities"][2]),
+                            "y": int(item["dnb"][side]["actual"] == 0),
+                        } for item in evaluated if item["dnb"][side]["actual"] != 1],
+                        "p", "y",
+                    ),
+                    "decisive_matches": sum(
+                        item["dnb"][side]["actual"] != 1 for item in evaluated
+                    ),
+                    "draw_refunds": sum(
+                        item["dnb"][side]["actual"] == 1 for item in evaluated
+                    ),
+                }
                 for side in ("home", "away")
             },
         },
