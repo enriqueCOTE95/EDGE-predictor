@@ -601,7 +601,10 @@ def preview_future_prediction(fixture):
                 "btts_yes": float(item["btts_yes"]),
                 "btts_no": float(item["btts_no"]),
                 "total_goals_markets": json.loads(item["total_goals_markets_json"]),
+                "team_goals_markets": json.loads(item.get("team_goals_markets_json") or "{}"),
+                "win_margin_markets": json.loads(item.get("win_margin_markets_json") or "{}"),
                 "top_scorelines": json.loads(item["top_scorelines_json"]),
+                "scoreline_matrix": json.loads(item.get("exact_scorelines_json") or "[]"),
                 "_saved": True,
                 "_generated_at": item.get("generated_at_utc", ""),
             }
@@ -681,6 +684,35 @@ for day, day_frame in calendar_days.groupby("fecha_local", sort=False):
                                     )
                                 )
                             st.markdown("\\n".join(market_rows))
+                            team_markets = preview.get("team_goals_markets", {})
+                            for side, label in (("home", fixture["home_team"]), ("away", fixture["away_team"])):
+                                side_markets = team_markets.get(side, {})
+                                if side_markets:
+                                    st.caption(label + " · " + " | ".join(
+                                        "{} O {:.0%}/U {:.0%}".format(line, values["over"], values["under"])
+                                        for line, values in side_markets.items()
+                                    ))
+                            margins = preview.get("win_margin_markets", {})
+                            if margins:
+                                margin_parts = []
+                                for side, label in (("home", "Local"), ("draw", "Empate"), ("away", "Visita")):
+                                    values = margins.get(side, 0.0)
+                                    if isinstance(values, dict):
+                                        margin_parts.extend("{} +{}: {:.0%}".format(label, band, prob) for band, prob in values.items())
+                                    else:
+                                        margin_parts.append("{}: {:.0%}".format(label, values))
+                                st.caption("Margen de victoria · " + " | ".join(margin_parts))
+                            exact = preview.get("scoreline_matrix", [])
+                            if exact:
+                                with st.expander("Matriz de marcadores 0–6", expanded=False):
+                                    lookup = {(x["home"], x["away"]): x["probability"] for x in exact}
+                                    matrix = []
+                                    for hg in range(7):
+                                        matrix.append({"Goles local": hg, **{
+                                            str(ag): "{:.2%}".format(lookup.get((hg, ag), 0.0))
+                                            for ag in range(7)
+                                        }})
+                                    st.dataframe(pd.DataFrame(matrix), use_container_width=True, hide_index=True)
                             scores = preview.get('top_scorelines', [])
                             if scores:
                                 score_text = " · ".join(
