@@ -80,6 +80,16 @@ class PredictionLedgerTests(unittest.TestCase):
         result = json.loads(row["evaluation_json"])
         self.assertIn("1X2", result)
         self.assertIn("totals", result)
+        self.assertIn(result["BTTS"]["predicted_side"], {"yes", "no"})
+        self.assertIsInstance(result["BTTS"]["yes_hit"], bool)
+        self.assertIn(result["1X2"]["prediction"], {"home_win", "draw", "away_win"})
+        self.assertIsInstance(result["1X2"]["hit"], bool)
+        self.assertIsInstance(result["top5_scoreline_hit"], bool)
+        self.assertTrue(result["totals"])
+        for market_result in result["totals"].values():
+            self.assertIn(market_result["predicted_side"], {"over", "under"})
+            self.assertIsInstance(market_result["over_hit"], bool)
+            self.assertIsInstance(market_result["actual_over"], bool)
 
         pending = build_prediction_ledger([fixture()], history_csv(), now=now)
         postponed = fixture(status="POSTPONED")
