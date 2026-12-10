@@ -66,6 +66,7 @@ def _evaluate(snapshot, fixture, evaluated_at):
             "1X2": {"prediction": predicted, "actual": actual, "hit": predicted == actual},
             "BTTS": {
                 "yes_hit": (hg > 0 and ag > 0) == (float(snapshot["btts_yes"]) >= 0.5),
+                "predicted_side": "yes" if float(snapshot["btts_yes"]) >= 0.5 else "no",
                 "actual_yes": hg > 0 and ag > 0,
             },
             "totals": {},
