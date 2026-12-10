@@ -27,6 +27,15 @@ class WalkForwardTests(unittest.TestCase):
         self.assertLess(result["first_test_kickoff"], result["last_test_kickoff"])
         self.assertIn("scorelines", result)
         self.assertIn("markets", result)
+        self.assertIn("result_markets", result)
+        self.assertEqual(set(result["result_markets"]["double_chance"]), {"1X", "X2", "12"})
+        for market in result["result_markets"]["double_chance"].values():
+            self.assertIsNotNone(market["log_loss"])
+            self.assertIsNotNone(market["brier"])
+        self.assertEqual(set(result["result_markets"]["draw_no_bet"]), {"home", "away"})
+        for side in result["result_markets"]["draw_no_bet"].values():
+            self.assertIsNotNone(side["log_loss"])
+            self.assertIsNotNone(side["brier"])
         self.assertEqual(
             list(result["markets"]["total_goals"]),
             ["0.5", "1.5", "2.5", "3.5", "4.5", "5.5", "6.5"],
