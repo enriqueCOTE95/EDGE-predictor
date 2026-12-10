@@ -10,6 +10,7 @@ if str(ROOT) not in sys.path:
 
 from historical_analysis import parse_history_csv
 from model_validation import walk_forward_backtest
+from temporal_audit import build_temporal_audit
 
 path = Path("data/football_history.csv")
 if not path.exists():
@@ -24,6 +25,7 @@ result = walk_forward_backtest(
     min_competition_matches=5,
 )
 summary = {k: v for k, v in result.items() if k != "predictions"}
+temporal_audit = build_temporal_audit(result.get("predictions", []))
 
 # Informe JSON/Markdown adjunto a cada ejecución de GitHub Actions.
 report_dir = Path("reports")
@@ -37,6 +39,7 @@ calibration_report = {
     "bin_width": 0.05,
     "markets": result.get("markets", {}),
     "rolling_calibration": result.get("rolling_calibration", {}),
+    "temporal_holdout": temporal_audit,
     "result_markets": result.get("result_markets", {}),
     "scorelines": result.get("scorelines", {}),
     "model_1x2": result.get("model_1x2", {}),
@@ -138,6 +141,41 @@ markdown.extend([
     "diagnósticos 1X2 one-vs-rest no forman un vector que sume 100%. Nada se activa "
     "automáticamente en los pronósticos de producción.",
 ])
+
+markdown.extend([
+    "",
+    "## Auditoría temporal independiente (60/20/20)",
+    "",
+    "Train ajusta el calibrador; validation selecciona la intensidad de suavizado; "
+    "test se evalúa una sola vez con el calibrador congelado. Esta sección no es "
+    "la calibración rolling online.",
+])
+if temporal_audit.get("status") == "completed":
+    markdown.extend([
+        f"- Train: {temporal_audit['train']['matches']} partidos ({temporal_audit['train']['first']} a {temporal_audit['train']['last']})",
+        f"- Validation: {temporal_audit['validation']['matches']} partidos ({temporal_audit['validation']['first']} a {temporal_audit['validation']['last']})",
+        f"- Test intocable: {temporal_audit['test']['matches']} partidos ({temporal_audit['test']['first']} a {temporal_audit['test']['last']})",
+        "",
+        "| Mercado | N test | Suavizado elegido | Δ log loss | Δ Brier |",
+        "|---|---:|---:|---:|---:|",
+    ])
+    for name, audit in temporal_audit["markets"].items():
+        markdown.append(f"| {name} | {audit['test_matches']} | {audit['selected_prior_strength']:g} | {audit['delta_log_loss']:+.5f} | {audit['delta_brier']:+.5f} |")
+    markdown.extend(["", "Desglose por temporada y competición (solo grupos con N ≥ 30):"])
+    for name, audit in temporal_audit["markets"].items():
+        markdown.append(f"### {name}")
+        for dimension in ("by_season", "by_competition"):
+            markdown.append(f"**{ 'Temporada' if dimension == 'by_season' else 'Competición' }**")
+            markdown.append("| Grupo | N | Acierto original | IC 95% Wilson | Acierto calibrado | Δ log loss |")
+            markdown.append("|---|---:|---:|---:|---:|---:|")
+            for row in audit[dimension]:
+                ci = row["raw_accuracy_95ci"]
+                ci_text = "—" if ci is None else f"{ci[0]*100:.1f}–{ci[1]*100:.1f}%"
+                markdown.append(f"| {row['group']} | {row['matches']} | {row['raw']['accuracy']*100:.1f}% | {ci_text} | {row['frozen_calibrated']['accuracy']*100:.1f}% | {row['frozen_calibrated']['log_loss']-row['raw']['log_loss']:+.5f} |")
+else:
+    markdown.append(f"Auditoría no ejecutada: {temporal_audit.get('status')} (N={temporal_audit.get('matches', 0)}).")
+markdown.extend(["", "Los resultados por grupo son descriptivos y requieren cautela con muestras pequeñas. Una mejora negativa en Δ log loss/Brier favorece al calibrador. No se activa ningún ajuste en producción."])
+
 md_path = report_dir / "backtest_calibration.md"
 md_path.write_text("\n".join(markdown) + "\n", encoding="utf-8")
 
