@@ -10,6 +10,7 @@ import streamlit as st
 
 from live_data import has_confirmed_final_score, load_historical_csv, load_live_matches, load_sync_state, load_prediction_ledger
 from calendar_filters import filter_calendar_matches
+from calendar_ui import render_month_calendar
 from historical_analysis import (
     parse_history_csv, team_history, summarize_team, competition_goal_averages
 )
@@ -120,19 +121,33 @@ if filtered.empty:
     st.info("No hay partidos que coincidan con esos filtros.")
     st.stop()
 
+# El mismo calendario mensual está disponible también en la ficha.
+shared_selected_date = render_month_calendar(
+    filtered["kickoff_mexico"].dropna().dt.date,
+    date_key="edge_shared_calendar_date",
+    month_key="edge_shared_calendar_month",
+    view_key="calendar_filter",
+    default_date=pd.Timestamp.now(tz=ZoneInfo("America/Mexico_City")).date(),
+    title="Calendario de partidos",
+)
+
 # Calendario tipo centro de partidos: agrupado por fecha y competición.
 st.markdown("### Calendario de partidos")
 st.caption("Todos los encuentros recibidos, agrupados por día y liga. Selecciona un filtro y abre el partido para consultar su análisis.")
 
 calendar_filter = st.segmented_control(
     "Vista",
-    options=["Todos", "En vivo", "Próximos", "Resultados"],
+    options=["Todos", "En vivo", "Próximos", "Resultados", "Calendario"],
     default="Todos",
     key="calendar_filter",
 )
 now_utc = pd.Timestamp.now(tz="UTC")
 now_mexico = now_utc.tz_convert(ZoneInfo("America/Mexico_City"))
 selected_calendar = filter_calendar_matches(filtered, calendar_filter, now_utc)
+if calendar_filter == "Calendario":
+    selected_calendar = filtered[
+        filtered["kickoff_mexico"].dt.date == shared_selected_date
+    ].copy()
 st.caption(
     f"Hora de referencia: {now_mexico.strftime('%d/%m/%Y %H:%M:%S')} · "
     "Próximos excluye encuentros cuyo inicio ya pasó; En vivo usa el estado reportado por el proveedor."
