@@ -81,6 +81,23 @@ class PoissonEngineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             derive_result_markets(0.6, 0.3, 0.2)
 
+    def test_team_totals_exact_scorelines_and_margins_are_coherent(self):
+        result = predict_from_rates(1.6, 1.1)
+        for side in ('home', 'away'):
+            for market in result['team_goals_markets'][side].values():
+                self.assertAlmostEqual(market['over'] + market['under'], 1.0)
+        matrix = result['scoreline_matrix']
+        self.assertAlmostEqual(sum(item['probability'] for item in matrix), 1.0, places=9)
+        matrix_home = sum(item['probability'] for item in matrix if item['home'] > item['away'])
+        matrix_draw = sum(item['probability'] for item in matrix if item['home'] == item['away'])
+        matrix_away = sum(item['probability'] for item in matrix if item['home'] < item['away'])
+        self.assertAlmostEqual(matrix_home, result['home_win'], places=9)
+        self.assertAlmostEqual(matrix_draw, result['draw'], places=9)
+        self.assertAlmostEqual(matrix_away, result['away_win'], places=9)
+        self.assertEqual(len(result['exact_scorelines']), 49)
+        margin_total = sum(result['win_margin_markets']['home'].values()) + result['win_margin_markets']['draw'] + sum(result['win_margin_markets']['away'].values())
+        self.assertAlmostEqual(margin_total, 1.0, places=9)
+
     def test_rejects_integer_total_goal_lines(self):
         from poisson_engine import _total_goals_markets
         with self.assertRaises(ValueError):
