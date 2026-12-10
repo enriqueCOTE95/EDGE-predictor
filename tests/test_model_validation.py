@@ -28,6 +28,10 @@ class WalkForwardTests(unittest.TestCase):
         self.assertIn("scorelines", result)
         self.assertIn("markets", result)
         self.assertIn("result_markets", result)
+        self.assertIn("rolling_calibration", result)
+        self.assertEqual(set(result["rolling_calibration"]["double_chance"]), {"1X", "X2", "12"})
+        self.assertEqual(set(result["rolling_calibration"]["draw_no_bet_decisive"]), {"home", "away"})
+        self.assertEqual(len(result["rolling_calibration"]["winning_margin"]), 9)
         self.assertEqual(set(result["result_markets"]["match_result"]), {"local", "empate", "visitante"})
         for outcome in result["result_markets"]["match_result"].values():
             self.assertIsNotNone(outcome["log_loss"])
@@ -107,6 +111,15 @@ class WalkForwardTests(unittest.TestCase):
         self.assertAlmostEqual(calibrated[29]["p"], 0.8)
         # El partido 31 usa únicamente los 30 resultados anteriores.
         self.assertAlmostEqual(calibrated[30]["p"], 0.5)
+
+    def test_rolling_calibration_comparison_reports_out_of_sample_deltas(self):
+        from model_validation import _rolling_calibration_comparison
+        rows = [{"p": 0.8, "y": 0} for _ in range(40)]
+        report = _rolling_calibration_comparison(rows, min_bin_samples=5, prior_strength=0)
+        self.assertEqual(report["raw"]["accuracy"], 0.0)
+        self.assertLess(report["rolling_calibrated"]["brier"], report["raw"]["brier"])
+        self.assertLess(report["delta_brier"], 0)
+        self.assertEqual(report["min_bin_samples"], 5)
 
     def test_binary_metrics_include_calibration_bins(self):
         rows = [
