@@ -29,6 +29,7 @@ class WalkForwardTests(unittest.TestCase):
         self.assertIn("markets", result)
         self.assertIn("result_markets", result)
         self.assertIn("rolling_calibration", result)
+        self.assertEqual(set(result["rolling_calibration"]["match_result_one_vs_rest"]), {"local", "empate", "visitante"})
         self.assertEqual(set(result["rolling_calibration"]["double_chance"]), {"1X", "X2", "12"})
         self.assertEqual(set(result["rolling_calibration"]["draw_no_bet_decisive"]), {"home", "away"})
         self.assertEqual(len(result["rolling_calibration"]["winning_margin"]), 9)
