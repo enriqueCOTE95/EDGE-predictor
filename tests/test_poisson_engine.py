@@ -1,7 +1,7 @@
 import unittest
 
 from poisson_engine import (
-    estimate_expected_goals, predict_from_rates, predict_match,
+    derive_result_markets, estimate_expected_goals, predict_from_rates, predict_match,
 )
 
 
@@ -52,6 +52,34 @@ class PoissonEngineTests(unittest.TestCase):
         rates = estimate_expected_goals(home, away, 1.5, 1.1)
         self.assertAlmostEqual(rates["home_lambda"], 2.0 * 2.0 / 1.5)
         self.assertAlmostEqual(rates["away_lambda"], 1.0 * 1.0 / 1.1)
+
+
+    def test_double_chance_and_draw_no_bet_probabilities(self):
+        markets = derive_result_markets(0.50, 0.25, 0.25)
+        self.assertAlmostEqual(markets["double_chance_1x"], 0.75)
+        self.assertAlmostEqual(markets["double_chance_x2"], 0.50)
+        self.assertAlmostEqual(markets["double_chance_12"], 0.75)
+        self.assertAlmostEqual(markets["dnb_home_win"], 0.50)
+        self.assertAlmostEqual(markets["dnb_draw_refund"], 0.25)
+        self.assertAlmostEqual(markets["dnb_away_loss"], 0.25)
+        self.assertAlmostEqual(markets["dnb_home_win_if_decisive"], 2/3)
+        self.assertAlmostEqual(markets["dnb_away_win_if_decisive"], 1/3)
+
+    def test_result_markets_are_returned_by_poisson_prediction(self):
+        result = predict_from_rates(1.8, 1.0)
+        self.assertAlmostEqual(
+            result["double_chance_1x"], result["home_win"] + result["draw"]
+        )
+        self.assertAlmostEqual(
+            result["double_chance_x2"], result["draw"] + result["away_win"]
+        )
+        self.assertAlmostEqual(
+            result["double_chance_12"], result["home_win"] + result["away_win"]
+        )
+
+    def test_result_markets_reject_invalid_probabilities(self):
+        with self.assertRaises(ValueError):
+            derive_result_markets(0.6, 0.3, 0.2)
 
     def test_rejects_integer_total_goal_lines(self):
         from poisson_engine import _total_goals_markets
