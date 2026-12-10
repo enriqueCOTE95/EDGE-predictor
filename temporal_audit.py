@@ -72,14 +72,6 @@ def _market_rows(items):
             put(f"Over goles {side} {line}", [(x["team_goal_markets"][side][line]["over_probability"], x["team_goal_markets"][side][line]["actual_over"]) for x in items])
     for market in items[0].get("winning_margin_markets", {}):
         put("Margen "+market, [(x["winning_margin_markets"][market]["p"], x["winning_margin_markets"][market]["y"]) for x in items])
-    for side in ("home", "away"):
-        decisive = []
-        for x in items:
-            d = x["dnb"][side]
-            if d["actual"] != 1:
-                probs = d["probabilities"]
-                decisive.append((probs[0]/(probs[0]+probs[2]), int(d["actual"] == 0)))
-        put("DNB decisivo "+side, decisive)
     return markets
 
 
@@ -118,6 +110,8 @@ def build_temporal_audit(predictions, *, train_fraction=0.60, validation_fractio
         train_rows = all_rows[:train_end]
         validation_rows = all_rows[train_end:validation_end]
         test_rows = all_rows[validation_end:]
+        if not train_rows or not validation_rows or not test_rows:
+            continue
         fitted = _fit_bins(train_rows)
         candidates = []
         for strength in prior_candidates:
