@@ -373,6 +373,24 @@ if selected_sport != "Todos":
 if team_query.strip():
     filtered = filtered[filtered["Partido"].str.contains(team_query.strip(), case=False, na=False)]
 
+# Selector de fecha siempre visible: al elegir un día, cambia automáticamente
+# a la vista Calendario. Así no queda escondido detrás de otra pestaña.
+def activate_calendar_date():
+    st.session_state["center_match_view"] = "Calendario"
+
+st.markdown("### 📅 Seleccionar fecha")
+date_col, help_col = st.columns([1.15, 2])
+with date_col:
+    selected_date = st.date_input(
+        "Ver partidos del día",
+        value=st.session_state.get("center_calendar_date", today_local),
+        format="DD/MM/YYYY",
+        key="center_calendar_date",
+        on_change=activate_calendar_date,
+    )
+with help_col:
+    st.caption("Abre el calendario y elige cualquier día para consultar sus partidos, horarios, resultados y pronósticos disponibles. Usa los filtros de deporte y equipo para afinar la búsqueda.")
+
 view = st.segmented_control(
     "Partidos",
     options=["Hoy", "En vivo", "Próximos", "Calendario"],
@@ -390,13 +408,6 @@ elif view == "Próximos":
     day_matches = filter_calendar_matches(filtered, "Próximos", now_utc).copy()
     view_title = "Próximos partidos · ordenados por hora de inicio"
 else:
-    available_dates = sorted(d for d in filtered["kickoff_day"].dropna().unique())
-    selected_date = st.date_input(
-        "Selecciona cualquier fecha",
-        value=today_local,
-        format="DD/MM/YYYY",
-        key="center_calendar_date",
-    )
     day_matches = filtered[filtered["kickoff_day"] == selected_date].copy()
     view_title = f"Calendario · {selected_date.strftime('%d/%m/%Y')}"
 
