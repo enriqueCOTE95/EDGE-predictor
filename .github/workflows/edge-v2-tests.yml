@@ -49,6 +49,8 @@ jobs:
         run: python scripts/run_historical_backtest.py
       - name: Compare score-matrix limits 10 vs 15 on the same historical backtest
         run: python scripts/run_goal_limit_sensitivity.py
+      - name: Compare team recency weighting and history windows
+        run: python scripts/run_recency_sensitivity.py
       - name: Upload historical calibration report
         uses: actions/upload-artifact@v4
         with:
@@ -58,5 +60,7 @@ jobs:
             reports/backtest_calibration.md
             reports/goal_limit_sensitivity.json
             reports/goal_limit_sensitivity.md
+            reports/recency_sensitivity.json
+            reports/recency_sensitivity.md
           if-no-files-found: error
           retention-days: 90
