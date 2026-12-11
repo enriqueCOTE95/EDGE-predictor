@@ -235,12 +235,14 @@ def estimate_expected_goals(
 
 
 def predict_match(home_home_summary, away_away_summary, league_home_avg, league_away_avg,
-                  *, min_team_matches=5):
+                  *, min_team_matches=5, max_goals=10):
     rates = estimate_expected_goals(
         home_home_summary, away_away_summary, league_home_avg, league_away_avg,
         min_team_matches=min_team_matches,
     )
     if rates is None:
         return {"available": False, "reason": "Muestra insuficiente o tasas no válidas."}
-    result = predict_from_rates(rates["home_lambda"], rates["away_lambda"])
+    result = predict_from_rates(
+        rates["home_lambda"], rates["away_lambda"], max_goals=max_goals
+    )
     return {"available": True, **rates, **result}
