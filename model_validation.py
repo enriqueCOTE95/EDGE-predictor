@@ -381,6 +381,8 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
     n = len(evaluated)
     return {
         "matches_evaluated": n,
+        "max_team_matches": max_team_matches,
+        "team_recency_half_life": team_recency_half_life,
         "rows_with_valid_date_and_score": int(len(data)),
         "matches_not_evaluated": int(len(data) - n),
         "skipped_reasons": dict(skipped),
