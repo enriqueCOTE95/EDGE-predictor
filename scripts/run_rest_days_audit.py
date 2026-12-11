@@ -32,6 +32,8 @@ def _team_rows(predictions):
         rows.extend([
             {
                 "side": "local",
+                "year": str(item["kickoff"])[:4],
+                "competition": item["competition"],
                 "rest_days": item["home_rest_days"],
                 "matches_7d": item["home_matches_7d"],
                 "matches_14d": item["home_matches_14d"],
@@ -41,6 +43,8 @@ def _team_rows(predictions):
             },
             {
                 "side": "visitante",
+                "year": str(item["kickoff"])[:4],
+                "competition": item["competition"],
                 "rest_days": item["away_rest_days"],
                 "matches_7d": item["away_matches_7d"],
                 "matches_14d": item["away_matches_14d"],
@@ -70,6 +74,63 @@ def _team_group_metrics(rows, key):
             ) / n,
         }
     return output
+
+
+def _rest_robustness(rows):
+    """Compara descanso corto (0-4d) vs largo (5+d) por año y competición."""
+    by_year = defaultdict(list)
+    by_competition = defaultdict(list)
+    for row in rows:
+        if row["rest_days"] is None:
+            continue
+        band = "short_0_4d" if row["rest_days"] < 5 else "long_5d_plus"
+        by_year[(row["year"], band)].append(row)
+        by_competition[(row["competition"], band)].append(row)
+
+    yearly = {}
+    for year in sorted({x["year"] for x in rows}):
+        yearly[year] = {}
+        for band in ("short_0_4d", "long_5d_plus"):
+            values = by_year.get((year, band), [])
+            if len(values) >= 50:
+                residuals = [x["actual"] - x["expected"] for x in values]
+                yearly[year][band] = {
+                    "team_appearances": len(values),
+                    "mean_residual_actual_minus_expected": sum(residuals) / len(residuals),
+                    "mae_goals": sum(abs(x["actual"] - x["expected"]) for x in values) / len(values),
+                }
+
+    competitions = sorted({x["competition"] for x in rows})
+    comp_deltas = []
+    comp_report = {}
+    for competition in competitions:
+        short = by_competition.get((competition, "short_0_4d"), [])
+        long = by_competition.get((competition, "long_5d_plus"), [])
+        if len(short) < 50 or len(long) < 50:
+            continue
+        short_res = sum(x["actual"] - x["expected"] for x in short) / len(short)
+        long_res = sum(x["actual"] - x["expected"] for x in long) / len(long)
+        delta = short_res - long_res
+        comp_deltas.append(delta)
+        comp_report[competition] = {
+            "short_team_appearances": len(short),
+            "long_team_appearances": len(long),
+            "short_rest_residual": short_res,
+            "long_rest_residual": long_res,
+            "short_minus_long_residual": delta,
+        }
+    return {
+        "yearly_short_vs_long_rest": yearly,
+        "competitions_with_min_50_appearances_per_band": comp_report,
+        "competition_summary": {
+            "competitions_eligible": len(comp_deltas),
+            "competitions_short_rest_more_underestimated": sum(x > 0 for x in comp_deltas),
+            "competitions_short_rest_more_overestimated": sum(x < 0 for x in comp_deltas),
+            "mean_competition_delta_short_minus_long": (
+                sum(comp_deltas) / len(comp_deltas) if comp_deltas else None
+            ),
+        },
+    }
 
 
 def _match_metrics(predictions, label_fn):
@@ -153,6 +214,7 @@ def main():
             team_rows, lambda x: _bucket(x["matches_30d"], congestion_30)
         ),
         "home_away_rest_difference": rest_difference,
+        "rest_robustness": _rest_robustness(team_rows),
         "definitions": {
             "rest_days": "Diferencia exacta en días entre kickoff actual y kickoff anterior del equipo.",
             "congestion": "Número de partidos previos del equipo dentro de la ventana móvil indicada; el partido actual queda excluido.",
@@ -209,8 +271,23 @@ def main():
             f"{x['brier_1x2']:.5f} | {x['accuracy_1x2']:.2%} | "
             f"{x['home_goals_mae']:.3f} | {x['away_goals_mae']:.3f} |"
         )
+    lines.extend(["", "## Robustez por año: descanso corto vs largo", "",
+                  "| Año | Grupo | Apariciones | Sesgo real - esperado | MAE goles |",
+                  "|---|---|---:|---:|---:|"])
+    for year, bands in report["rest_robustness"]["yearly_short_vs_long_rest"].items():
+        for band, x in bands.items():
+            lines.append(
+                f"| {year} | {band} | {x['team_appearances']} | "
+                f"{x['mean_residual_actual_minus_expected']:+.3f} | {x['mae_goals']:.3f} |"
+            )
+    comp_summary = report["rest_robustness"]["competition_summary"]
     lines.extend([
-        "", "## Interpretación", "",
+        "",
+        f"Competiciones con al menos 50 apariciones en ambos grupos: **{comp_summary['competitions_eligible']}**.",
+        f"Competiciones donde el descanso corto tuvo mayor subestimación: **{comp_summary['competitions_short_rest_more_underestimated']}**.",
+        f"Competiciones donde el descanso corto tuvo mayor sobreestimación: **{comp_summary['competitions_short_rest_more_overestimated']}**.",
+        "",
+        "## Interpretación", "",
         "Este informe es descriptivo: identifica asociaciones y posibles segmentos donde el modelo falla, "
         "pero no prueba causalidad ni modifica las probabilidades. Antes de incorporar fatiga se necesitará "
         "una segunda prueba con un ajuste estimado exclusivamente con datos anteriores a cada partido.",
