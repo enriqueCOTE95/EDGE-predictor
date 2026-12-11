@@ -35,9 +35,35 @@ def main():
             team_recency_half_life=half_life,
         )
 
+    # Intersección exacta de partidos que los cinco modelos pudieron predecir.
+    key_sets = [
+        {
+            (str(item["kickoff"]), item["home_team_id"], item["away_team_id"],
+             item["competition_code"] or item["competition"])
+            for item in result.get("predictions", [])
+        }
+        for result in reports.values()
+    ]
+    common_keys = set.intersection(*key_sets)
+    if not common_keys:
+        raise RuntimeError("No existe una muestra común entre escenarios.")
+
+    # Segunda pasada: todos los escenarios puntúan exactamente esos mismos partidos.
+    for name, window, half_life in SCENARIOS:
+        print(f"Reevaluando {name} sobre {len(common_keys)} partidos comunes...", flush=True)
+        reports[name] = walk_forward_backtest(
+            frame,
+            min_team_matches=5,
+            max_team_matches=window,
+            min_competition_matches=5,
+            team_recency_half_life=half_life,
+            evaluation_match_keys=common_keys,
+        )
+
     counts = {result["matches_evaluated"] for result in reports.values()}
-    if len(counts) != 1:
-        raise RuntimeError(f"Muestras distintas entre escenarios: {counts}")
+    if len(counts) != 1 or counts.pop() != len(common_keys):
+        raise RuntimeError("La segunda pasada no conservó la misma muestra en todos los escenarios.")
+    counts = {len(common_keys)}
 
     baseline = reports["current_10_equal"]
     metrics = {}
@@ -59,6 +85,7 @@ def main():
         "method": "strict_chronological_walk_forward_same_matches_all_scenarios",
         "dataset_matches": len(frame),
         "matches_evaluated": counts.pop(),
+        "common_sample_method": "intersection_of_match_keys_predicted_by_all_scenarios_then_second_pass",
         "first_test_kickoff": baseline["first_test_kickoff"],
         "last_test_kickoff": baseline["last_test_kickoff"],
         "production_configuration_unchanged": {
