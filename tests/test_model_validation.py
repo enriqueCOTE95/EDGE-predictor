@@ -92,6 +92,23 @@ class WalkForwardTests(unittest.TestCase):
         result = walk_forward_backtest(frame, min_team_matches=5, min_competition_matches=5)
         self.assertEqual(result["matches_evaluated"], 2)
 
+
+    def test_recency_weighted_summary_gives_more_weight_to_recent_matches(self):
+        from model_validation import _summary
+        rows = [(0, 0)] * 9 + [(4, 2)]
+        plain = _summary(rows, limit=10)
+        weighted = _summary(rows, limit=10, recency_half_life=2)
+        self.assertAlmostEqual(plain["gf"], 0.4)
+        self.assertAlmostEqual(plain["ga"], 0.2)
+        self.assertGreater(weighted["gf"], plain["gf"])
+        self.assertGreater(weighted["ga"], plain["ga"])
+        self.assertEqual(weighted["matches"], 10)
+
+    def test_recency_weighted_summary_rejects_invalid_half_life(self):
+        from model_validation import _summary
+        with self.assertRaises(ValueError):
+            _summary([(1, 0)] * 5, recency_half_life=0)
+
     def test_insufficient_history_returns_clear_reason(self):
         rows = [
             "ID partido,Fecha UTC,Competición,Código competición,ID equipo local,Local,ID equipo visitante,Visitante,Estado,Goles local,Goles visitante",
