@@ -53,6 +53,8 @@ jobs:
         run: python scripts/run_recency_sensitivity.py
       - name: Audit rest days and fixture congestion without changing production
         run: python scripts/run_rest_days_audit.py
+      - name: Inventory historical competitions for lineup data coverage
+        run: python scripts/run_lineup_data_inventory.py
       - name: Upload historical calibration report
         uses: actions/upload-artifact@v4
         with:
@@ -66,5 +68,7 @@ jobs:
             reports/recency_sensitivity.md
             reports/rest_days_audit.json
             reports/rest_days_audit.md
+            reports/lineup_data_inventory.json
+            reports/lineup_data_inventory.md
           if-no-files-found: error
           retention-days: 90
