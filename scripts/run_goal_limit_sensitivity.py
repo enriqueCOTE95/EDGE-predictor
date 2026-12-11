@@ -1,6 +1,12 @@
 """Compara límites de marcadores 10 y 15 en el mismo backtest cronológico."""
 import json
+import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from historical_analysis import parse_history_csv
 from model_validation import walk_forward_backtest
 
