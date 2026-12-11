@@ -121,6 +121,8 @@ def build_temporal_audit(predictions, *, train_fraction=0.60, validation_fractio
         calibrated_test = _apply(test_rows, fitted, selected_strength)
         raw_test = _metrics(test_rows)
         cal_test = _metrics(calibrated_test)
+        if raw_test["matches"] == 0 or cal_test["matches"] == 0:
+            continue
         markets[name] = {
             "train_matches": len(train_rows), "validation_matches": len(validation_rows),
             "test_matches": len(test_rows), "selected_prior_strength": selected_strength,
