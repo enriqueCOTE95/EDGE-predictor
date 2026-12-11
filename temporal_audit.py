@@ -21,6 +21,36 @@ def _metrics(rows):
     return {"matches": n, "log_loss": ll/n, "brier": bs/n, "accuracy": correct/n}
 
 
+def _calibration_bins(rows):
+    """Desglose por deciles: probabilidad media frente a frecuencia observada."""
+    bins = defaultdict(list)
+    for p, y in rows:
+        p = min(1.0, max(0.0, float(p)))
+        bins[min(9, int(p * 10))].append((p, int(y)))
+    return [
+        {"decile": f"{bucket * 10}-{(bucket + 1) * 10}%", "matches": len(values),
+         "mean_probability": sum(x[0] for x in values) / len(values),
+         "observed_frequency": sum(x[1] for x in values) / len(values)}
+        for bucket, values in sorted(bins.items())
+    ]
+
+
+def _split_indices(ordered, train_fraction, validation_fraction):
+    """Elige cortes cercanos a 60/80% sin separar partidos del mismo kickoff."""
+    n = len(ordered)
+    boundaries = [i for i in range(1, n) if _date_key(ordered[i]) != _date_key(ordered[i - 1])]
+    if len(boundaries) < 2:
+        return None, None
+    train_target = n * train_fraction
+    validation_target = n * (train_fraction + validation_fraction)
+    train_end = min(boundaries, key=lambda i: (abs(i - train_target), i))
+    valid_boundaries = [i for i in boundaries if i > train_end]
+    if not valid_boundaries:
+        return None, None
+    validation_end = min(valid_boundaries, key=lambda i: (abs(i - validation_target), i))
+    return train_end, validation_end
+
+
 def _fit_bins(rows):
     bins = defaultdict(list)
     for p, y in rows:
@@ -96,13 +126,14 @@ def _group_report(items, rows, calibrated_rows, key):
 def build_temporal_audit(predictions, *, train_fraction=0.60, validation_fraction=0.20,
                          prior_candidates=(0, 25, 50, 100, 200)):
     """60/20/20 cronológico; validación selecciona suavizado, test nunca ajusta."""
+    if not (0 < train_fraction < 1 and 0 < validation_fraction < 1 and train_fraction + validation_fraction < 1):
+        raise ValueError("Las fracciones train/validation deben ser positivas y sumar menos de 1.")
     ordered = sorted(predictions, key=_date_key)
     n = len(ordered)
     if n < 100:
         return {"status": "insufficient_sample", "matches": n, "minimum": 100}
-    train_end = int(n*train_fraction)
-    validation_end = int(n*(train_fraction+validation_fraction))
-    if train_end < 30 or validation_end <= train_end or validation_end >= n:
+    train_end, validation_end = _split_indices(ordered, train_fraction, validation_fraction)
+    if train_end is None or validation_end is None or train_end < 30 or validation_end <= train_end or validation_end >= n:
         return {"status": "invalid_split", "matches": n}
     train, validation, test = ordered[:train_end], ordered[train_end:validation_end], ordered[validation_end:]
     markets = {}
@@ -132,6 +163,8 @@ def build_temporal_audit(predictions, *, train_fraction=0.60, validation_fractio
             "delta_brier": cal_test["brier"]-raw_test["brier"],
             "train_decile_counts": {str(k): v[0] for k, v in fitted.items()},
             "test_calibration": _metrics(calibrated_test),
+            "raw_test_deciles": _calibration_bins(test_rows),
+            "frozen_calibrated_test_deciles": _calibration_bins(calibrated_test),
         }
         # Segmentación de estabilidad descriptiva en test, con calibrador idéntico congelado.
         test_items = test
