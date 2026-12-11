@@ -1,8 +1,6 @@
 """Consulta conservadora de cobertura de alineaciones y lesiones en API-Football."""
 from __future__ import annotations
 
-from api_client import _request
-
 # IDs oficiales de API-Football para las competiciones del histórico EDGE.
 # El código de football-data.org se conserva como clave de unión del inventario.
 COMPETITIONS = {
@@ -53,6 +51,8 @@ def extract_season_coverage(response: dict, competition_code: str) -> list[dict]
 
 def fetch_competition_coverage() -> list[dict]:
     """Hace una solicitud /leagues por competición: máximo 13 solicitudes."""
+    from api_client import _request
+
     rows = []
     for code, config in COMPETITIONS.items():
         payload = _request("football", "leagues", {"id": config["api_league_id"]})
