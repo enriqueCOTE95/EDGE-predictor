@@ -1,6 +1,8 @@
 """Audita ponderación por recencia y tamaño de ventana en backtest walk-forward."""
 import json
+import math
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +21,35 @@ SCENARIOS = [
     ("10_half_life_3", 10, 3.0),
     ("15_equal", 15, None),
     ("20_equal", 20, None),
+    ("25_equal", 25, None),
+    ("30_equal", 30, None),
 ]
+
+
+def _yearly_metrics(predictions):
+    groups = defaultdict(list)
+    for item in predictions:
+        groups[str(item["kickoff"])[:4]].append(item)
+    report = {}
+    for year, rows in sorted(groups.items()):
+        n = len(rows)
+        if n < 100:
+            continue
+        losses, briers, correct = [], [], 0
+        for item in rows:
+            probs = item["probabilities"]
+            actual = item["actual_1x2"]
+            losses.append(-math.log(max(1e-15, probs[actual])))
+            briers.append(sum((p - (1.0 if i == actual else 0.0)) ** 2
+                              for i, p in enumerate(probs)))
+            correct += int(max(range(3), key=lambda i: probs[i]) == actual)
+        report[year] = {
+            "matches": n,
+            "log_loss": sum(losses) / n,
+            "brier": sum(briers) / n,
+            "accuracy": correct / n,
+        }
+    return report
 
 
 def main():
@@ -79,6 +109,7 @@ def main():
             "mae_away_goals": result["mae_away_goals"],
             "scorelines": result["scorelines"],
             "markets": result["markets"],
+            "yearly_1x2": _yearly_metrics(result["predictions"]),
         }
 
     out = {
@@ -124,6 +155,19 @@ def main():
             f"| {name} | {ll:.6f} | {brier:.6f} | {accuracy:.4%} | "
             f"{mae_home:.4f} | {mae_away:.4f} | {top5:.4%} |"
         )
+
+    lines.extend([
+        "",
+        "## Estabilidad por año (log loss 1X2)",
+        "",
+        "| Escenario | " + " | ".join(sorted({year for x in metrics.values() for year in x["yearly_1x2"]})) + " |",
+        "|---|" + "|".join(["---:"] * len(sorted({year for x in metrics.values() for year in x["yearly_1x2"]}))) + "|",
+    ])
+    years = sorted({year for x in metrics.values() for year in x["yearly_1x2"]})
+    for name, _, _ in SCENARIOS:
+        yearly = metrics[name]["yearly_1x2"]
+        values = [f'{yearly[y]["log_loss"]:.4f}' if y in yearly else "N/D" for y in years]
+        lines.append("| " + name + " | " + " | ".join(values) + " |")
 
     lines.extend([
         "",
