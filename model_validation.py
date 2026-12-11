@@ -203,6 +203,8 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
     data = frame.dropna(subset=["kickoff_dt", "home_goals", "away_goals"]).copy()
     data = data.sort_values("kickoff_dt")
     team_home, team_away = defaultdict(list), defaultdict(list)
+    # Historial cronológico global por equipo para variables de descanso y congestión.
+    team_match_times = defaultdict(list)
     comp_history = defaultdict(list)
     comp_outcomes = defaultdict(lambda: [0, 0, 0])
     evaluated = []
@@ -226,6 +228,22 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                 continue
 
             hg, ag = int(row["home_goals"]), int(row["away_goals"])
+            # Solo se consultan encuentros estrictamente anteriores al kickoff actual.
+            def _load_context(team_id):
+                previous = team_match_times[team_id]
+                elapsed_days = [
+                    (kickoff - prior).total_seconds() / 86400.0
+                    for prior in previous
+                    if prior < kickoff
+                ]
+                return {
+                    "rest_days": min(elapsed_days) if elapsed_days else None,
+                    "matches_7d": sum(days <= 7 for days in elapsed_days),
+                    "matches_14d": sum(days <= 14 for days in elapsed_days),
+                    "matches_30d": sum(days <= 30 for days in elapsed_days),
+                }
+            home_load = _load_context(home_id)
+            away_load = _load_context(away_id)
             actual = 0 if hg > ag else 1 if hg == ag else 2
             counts = comp_outcomes[comp_key]
             baseline_probs = [
@@ -270,6 +288,14 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                         "away_team_id": away_id,
                         "competition_code": comp_code,
                         "competition": comp_name,
+                        "home_rest_days": home_load["rest_days"],
+                        "away_rest_days": away_load["rest_days"],
+                        "home_matches_7d": home_load["matches_7d"],
+                        "away_matches_7d": away_load["matches_7d"],
+                        "home_matches_14d": home_load["matches_14d"],
+                        "away_matches_14d": away_load["matches_14d"],
+                        "home_matches_30d": home_load["matches_30d"],
+                        "away_matches_30d": away_load["matches_30d"],
                         "actual_home_goals": hg,
                         "actual_away_goals": ag,
                         "predicted_home_goals": lam_h,
@@ -350,6 +376,8 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
             outcome = 0 if hg > ag else 1 if hg == ag else 2
             team_home[home_id].append((hg, ag))
             team_away[away_id].append((ag, hg))
+            team_match_times[home_id].append(kickoff)
+            team_match_times[away_id].append(kickoff)
             comp_history[comp_key].append((hg, ag))
             comp_outcomes[comp_key][outcome] += 1
 
