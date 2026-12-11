@@ -96,7 +96,7 @@ def main():
         x, y = rows10[name], rows15[name]
         lines.append(f"| {name} | {fmt(x[0])} | {fmt(y[0])} | {fmt(y[0]-x[0])} | {fmt(x[1])} | {fmt(y[1])} | {fmt(y[1]-x[1])} | {fmt(x[2])} | {fmt(y[2])} |")
     lines.extend(["", "Los valores negativos en Δ log loss y Δ Brier favorecen al límite 15. La decisión no se basa solo en una mejora agregada: también se revisan cambios de probabilidad por partido y mercados. El marcador exacto observado se puntúa con la probabilidad Poisson no truncada; el límite afecta la matriz renormalizada y sus mercados derivados.", "", "No se cambia el límite de producción automáticamente."])
-    OUT_MD.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+    OUT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"GOAL_LIMIT_SENSITIVITY_JSON={OUT_JSON}")
     print(f"GOAL_LIMIT_SENSITIVITY_MARKDOWN={OUT_MD}")
     print(f"MATCHES_EVALUATED={a['matches_evaluated']}")
