@@ -9,14 +9,23 @@ import pandas as pd
 from poisson_engine import predict_match
 
 
-def _summary(rows, limit=10):
+def _summary(rows, limit=10, recency_half_life=None):
     sample = rows[-limit:]
     if not sample:
         return {"matches": 0, "gf": None, "ga": None}
+    if recency_half_life is None:
+        weights = [1.0] * len(sample)
+    else:
+        if not math.isfinite(float(recency_half_life)) or recency_half_life <= 0:
+            raise ValueError("recency_half_life debe ser positivo o None.")
+        # La observación más reciente pesa 1; cada half-life de antigüedad reduce el peso a la mitad.
+        weights = [2.0 ** (-age / float(recency_half_life))
+                   for age in range(len(sample) - 1, -1, -1)]
+    total_weight = sum(weights)
     return {
         "matches": len(sample),
-        "gf": sum(x[0] for x in sample) / len(sample),
-        "ga": sum(x[1] for x in sample) / len(sample),
+        "gf": sum(x[0] * w for x, w in zip(sample, weights)) / total_weight,
+        "ga": sum(x[1] * w for x, w in zip(sample, weights)) / total_weight,
     }
 
 
@@ -174,7 +183,7 @@ def _competition_metrics(items):
 
 def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                           min_competition_matches=5, baseline_alpha=1.0,
-                          max_goals=10):
+                          max_goals=10, team_recency_half_life=None):
     """Predice cada partido solo con partidos anteriores.
 
     Los partidos simultáneos se predicen antes de actualizar el historial.
@@ -233,8 +242,8 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                 league_home = sum(x[0] for x in league_rows) / len(league_rows)
                 league_away = sum(x[1] for x in league_rows) / len(league_rows)
                 prediction = predict_match(
-                    _summary(team_home[home_id], max_team_matches),
-                    _summary(team_away[away_id], max_team_matches),
+                    _summary(team_home[home_id], max_team_matches, team_recency_half_life),
+                    _summary(team_away[away_id], max_team_matches, team_recency_half_life),
                     league_home, league_away,
                     min_team_matches=min_team_matches,
                     max_goals=max_goals,
@@ -343,6 +352,8 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
             "matches_evaluated": 0,
             "reason": "No hubo partidos con muestra histórica mínima suficiente.",
             "method": "strict_chronological_walk_forward",
+        "team_recency_half_life": team_recency_half_life,
+        "max_team_matches": max_team_matches,
         }
 
     model_ll, model_brier, model_correct = [], [], 0
