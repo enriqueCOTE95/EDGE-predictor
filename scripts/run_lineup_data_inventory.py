@@ -111,3 +111,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# Inventory report is included in the CI artifact by the updated workflow.
