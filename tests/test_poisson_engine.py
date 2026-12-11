@@ -110,5 +110,68 @@ class PoissonEngineTests(unittest.TestCase):
             predict_from_rates(7.0, 1.2)
 
 
+    def test_all_markets_are_aggregated_from_one_coherent_score_matrix(self):
+        # Cubre expectativas bajas, medias y altas dentro del rango admitido.
+        for home_rate, away_rate in ((0.2, 0.3), (0.8, 2.1), (1.5, 1.5), (3.8, 4.5), (5.0, 5.0)):
+            with self.subTest(home_rate=home_rate, away_rate=away_rate):
+                result = predict_from_rates(home_rate, away_rate)
+                matrix = result["scoreline_matrix"]
+                self.assertAlmostEqual(sum(x["probability"] for x in matrix), 1.0, places=10)
+
+                p_home = sum(x["probability"] for x in matrix if x["home"] > x["away"])
+                p_draw = sum(x["probability"] for x in matrix if x["home"] == x["away"])
+                p_away = sum(x["probability"] for x in matrix if x["home"] < x["away"])
+                self.assertAlmostEqual(p_home, result["home_win"], places=10)
+                self.assertAlmostEqual(p_draw, result["draw"], places=10)
+                self.assertAlmostEqual(p_away, result["away_win"], places=10)
+
+                p_btts = sum(x["probability"] for x in matrix if x["home"] > 0 and x["away"] > 0)
+                self.assertAlmostEqual(p_btts, result["btts_yes"], places=10)
+                self.assertAlmostEqual(result["btts_yes"] + result["btts_no"], 1.0, places=10)
+
+                for line, market in result["total_goals_markets"].items():
+                    cutoff = int(float(line))
+                    under = sum(x["probability"] for x in matrix if x["home"] + x["away"] <= cutoff)
+                    self.assertAlmostEqual(market["under"], under, places=10)
+                    self.assertAlmostEqual(market["over"] + market["under"], 1.0, places=10)
+
+                for side, field in (("home", "home"), ("away", "away")):
+                    for line, market in result["team_goals_markets"][side].items():
+                        cutoff = int(float(line))
+                        under = sum(x["probability"] for x in matrix if x[field] <= cutoff)
+                        self.assertAlmostEqual(market["under"], under, places=10)
+
+                self.assertAlmostEqual(
+                    result["double_chance_1x"] + result["double_chance_away_win"],
+                    1.0, places=10
+                ) if "double_chance_away_win" in result else self.assertAlmostEqual(
+                    result["double_chance_1x"] + result["double_chance_x2"] - result["draw"],
+                    1.0, places=10
+                )
+                self.assertAlmostEqual(
+                    result["double_chance_1x"], result["home_win"] + result["draw"], places=10
+                )
+                self.assertAlmostEqual(
+                    result["double_chance_x2"], result["draw"] + result["away_win"], places=10
+                )
+                self.assertAlmostEqual(
+                    result["double_chance_12"], result["home_win"] + result["away_win"], places=10
+                )
+                self.assertAlmostEqual(
+                    result["dnb_home_win_if_decisive"] + result["dnb_away_win_if_decisive"],
+                    1.0, places=10
+                )
+                self.assertAlmostEqual(
+                    result["dnb_home_win_if_decisive"],
+                    result["home_win"] / (result["home_win"] + result["away_win"]), places=10
+                )
+                margin_total = (
+                    sum(result["win_margin_markets"]["home"].values())
+                    + result["win_margin_markets"]["draw"]
+                    + sum(result["win_margin_markets"]["away"].values())
+                )
+                self.assertAlmostEqual(margin_total, 1.0, places=10)
+
+
 if __name__ == "__main__":
     unittest.main()
