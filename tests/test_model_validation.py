@@ -27,6 +27,11 @@ class WalkForwardTests(unittest.TestCase):
         self.assertLess(result["first_test_kickoff"], result["last_test_kickoff"])
         self.assertIn("scorelines", result)
         self.assertIn("markets", result)
+        first_prediction = result["predictions"][0]
+        self.assertAlmostEqual(first_prediction["home_rest_days"], 1.0)
+        self.assertAlmostEqual(first_prediction["away_rest_days"], 1.0)
+        self.assertEqual(first_prediction["home_matches_7d"], 5)
+        self.assertEqual(first_prediction["away_matches_14d"], 5)
         self.assertIn("result_markets", result)
         self.assertIn("rolling_calibration", result)
         self.assertEqual(set(result["rolling_calibration"]["match_result_one_vs_rest"]), {"local", "empate", "visitante"})
