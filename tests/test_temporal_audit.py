@@ -41,13 +41,6 @@ class TemporalAuditTests(unittest.TestCase):
         self.assertIsNotNone(btts["frozen_calibrated_test"]["log_loss"])
         self.assertTrue(btts["raw_test_deciles"])
         self.assertTrue(btts["frozen_calibrated_test_deciles"])
-        btts = result["markets"]["BTTS Sí"]
-        self.assertEqual(btts["train_matches"], 120)
-        self.assertEqual(btts["validation_matches"], 40)
-        self.assertEqual(btts["test_matches"], 40)
-        self.assertIsNotNone(btts["raw_test"]["log_loss"])
-        self.assertIsNotNone(btts["frozen_calibrated_test"]["log_loss"])
-        self.assertIsNotNone(btts["delta_brier"])
 
     def test_frozen_mapping_does_not_learn_from_test(self):
         train = [(0.8, 0)] * 40
