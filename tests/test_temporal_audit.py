@@ -23,12 +23,24 @@ class TemporalAuditTests(unittest.TestCase):
     def test_split_is_chronological_and_test_is_separate(self):
         result = build_temporal_audit(self._rows())
         self.assertEqual(result["status"], "completed")
-        self.assertEqual(result["train"]["matches"], 120)
-        self.assertEqual(result["validation"]["matches"], 40)
-        self.assertEqual(result["test"]["matches"], 40)
+        total = result["matches"]
+        self.assertGreaterEqual(result["train"]["matches"] / total, 0.55)
+        self.assertLessEqual(result["train"]["matches"] / total, 0.65)
+        self.assertGreaterEqual(result["validation"]["matches"] / total, 0.15)
+        self.assertLessEqual(result["validation"]["matches"] / total, 0.25)
+        self.assertGreaterEqual(result["test"]["matches"] / total, 0.15)
+        self.assertLessEqual(result["test"]["matches"] / total, 0.25)
         self.assertLess(result["train"]["last"], result["validation"]["first"])
         self.assertLess(result["validation"]["last"], result["test"]["first"])
         self.assertIn("BTTS Sí", result["markets"])
+        btts = result["markets"]["BTTS Sí"]
+        self.assertEqual(btts["train_matches"], result["train"]["matches"])
+        self.assertEqual(btts["validation_matches"], result["validation"]["matches"])
+        self.assertEqual(btts["test_matches"], result["test"]["matches"])
+        self.assertIsNotNone(btts["raw_test"]["log_loss"])
+        self.assertIsNotNone(btts["frozen_calibrated_test"]["log_loss"])
+        self.assertTrue(btts["raw_test_deciles"])
+        self.assertTrue(btts["frozen_calibrated_test_deciles"])
         btts = result["markets"]["BTTS Sí"]
         self.assertEqual(btts["train_matches"], 120)
         self.assertEqual(btts["validation_matches"], 40)
