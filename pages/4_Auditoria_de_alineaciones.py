@@ -1,6 +1,7 @@
 import pandas as pd
 import streamlit as st
 
+from api_client import check_football_api_connection
 from lineup_data_audit import COMPETITIONS, fetch_competition_coverage
 
 st.set_page_config(page_title="EDGE V2 | Cobertura de alineaciones", page_icon="🧩", layout="wide")
@@ -8,12 +9,47 @@ st.title("🧩 Auditoría de alineaciones y ausencias")
 st.caption("Consulta de cobertura de API-Football para las 13 competiciones del historial EDGE.")
 
 st.info(
-    "Esta consulta utiliza la clave API_SPORTS_KEY que ya está configurada en Streamlit Secrets. "
-    "El botón realiza como máximo 13 solicitudes (una por competición), no modifica el modelo "
-    "ni descarga alineaciones de todos los partidos."
+    "Esta auditoría utiliza la clave API_SPORTS_KEY configurada en Streamlit Secrets. "
+    "Primero puedes comprobar la autenticación con una sola solicitud al endpoint /status. "
+    "La prueba no modifica datos ni consume las 13 consultas de cobertura."
 )
 
-st.markdown("### Competiciones que se van a revisar")
+st.markdown("### 1. Comprobar conexión y autenticación")
+if st.button("Probar conexión con API-Football", type="primary"):
+    with st.spinner("Comprobando autenticación..."):
+        try:
+            result = check_football_api_connection()
+        except Exception as exc:
+            result = {
+                "ok": False,
+                "kind": "secret_error",
+                "message": str(exc),
+            }
+    st.session_state["edge_api_connection_test"] = result
+
+connection = st.session_state.get("edge_api_connection_test")
+if connection:
+    if connection["ok"]:
+        st.success(connection["message"])
+        st.caption(f"Respuesta HTTP: {connection['http_status']}")
+        if connection.get("subscription_plan"):
+            st.write(f"Plan reportado por API-Football: {connection['subscription_plan']}")
+        if connection.get("requests_current") is not None:
+            st.write(
+                f"Consultas utilizadas hoy: {connection['requests_current']} / "
+                f"{connection.get('requests_limit', 'no informado')}"
+            )
+    else:
+        st.error(connection["message"])
+        if connection.get("http_status") is not None:
+            st.caption(f"Respuesta HTTP: {connection['http_status']}")
+        st.caption(f"Diagnóstico: {connection['kind']}")
+
+st.divider()
+st.markdown("### 2. Consultar cobertura por temporada")
+st.caption("Esta segunda prueba realiza como máximo 13 solicitudes, una por competición.")
+
+st.markdown("#### Competiciones que se van a revisar")
 st.dataframe(
     pd.DataFrame([
         {"Código EDGE": code, "Competición": item["name"], "ID API-Football": item["api_league_id"]}
@@ -23,7 +59,7 @@ st.dataframe(
     hide_index=True,
 )
 
-if st.button("Consultar cobertura por temporada", type="primary"):
+if st.button("Consultar cobertura por temporada"):
     try:
         with st.spinner("Consultando cobertura de las competiciones..."):
             rows = fetch_competition_coverage()
@@ -40,8 +76,8 @@ if st.button("Consultar cobertura por temporada", type="primary"):
     except Exception as exc:
         st.error(f"No se pudo consultar API-Football: {exc}")
         st.caption(
-            "No se modificó ningún dato. Si aparece un error 403, 429 o de conexión, "
-            "la consulta no se debe interpretar como cobertura inexistente."
+            "No se modificó ningún dato. Un error de autenticación, límite o conexión "
+            "no se debe interpretar como cobertura inexistente."
         )
 
 frame = st.session_state.get("edge_lineup_coverage")
