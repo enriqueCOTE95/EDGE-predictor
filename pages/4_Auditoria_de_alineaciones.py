@@ -1,39 +1,106 @@
 import pandas as pd
+import requests
 import streamlit as st
 
-from api_client import check_football_api_connection
 from lineup_data_audit import COMPETITIONS, fetch_competition_coverage
 
 st.set_page_config(page_title="EDGE V2 | Cobertura de alineaciones", page_icon="🧩", layout="wide")
+
+
+def test_api_football_auth():
+    """Prueba /status desde esta página sin depender de imports de api_client."""
+    try:
+        api_key = st.secrets.get("API_SPORTS_KEY")
+    except Exception as exc:
+        return {
+            "ok": False,
+            "kind": "secret_error",
+            "message": f"Streamlit no pudo leer API_SPORTS_KEY ({type(exc).__name__}).",
+        }
+
+    if not isinstance(api_key, str) or not api_key.strip():
+        return {
+            "ok": False,
+            "kind": "missing_secret",
+            "message": "No se encontró una clave no vacía llamada API_SPORTS_KEY.",
+        }
+
+    try:
+        response = requests.get(
+            "https://v3.football.api-sports.io/status",
+            headers={"x-apisports-key": api_key.strip()},
+            timeout=20,
+        )
+    except requests.RequestException as exc:
+        return {
+            "ok": False,
+            "kind": "connection_error",
+            "message": f"No se pudo conectar con API-Football ({type(exc).__name__}).",
+        }
+
+    try:
+        payload = response.json()
+    except ValueError:
+        return {
+            "ok": False,
+            "kind": "invalid_response",
+            "http_status": response.status_code,
+            "message": "API-Football respondió con un formato no JSON.",
+        }
+
+    errors = payload.get("errors") or {}
+    if response.status_code >= 400 or errors:
+        error_text = str(errors).lower()
+        if "token" in error_text or response.status_code in (401, 403):
+            kind = "authentication_rejected"
+            message = "API-Football rechazó la clave enviada. Aún no podemos afirmar si está revocada o si hay otro problema de cuenta/configuración."
+        elif response.status_code == 429:
+            kind = "rate_limited"
+            message = "La API recibió la solicitud, pero se alcanzó el límite de consultas."
+        else:
+            kind = "api_error"
+            message = f"API-Football devolvió HTTP {response.status_code}: {errors or 'error sin detalle'}."
+        return {
+            "ok": False,
+            "kind": kind,
+            "http_status": response.status_code,
+            "message": message,
+        }
+
+    data = payload.get("response") or {}
+    requests_info = data.get("requests") or {}
+    subscription = data.get("subscription") or {}
+    return {
+        "ok": True,
+        "kind": "authenticated",
+        "http_status": response.status_code,
+        "message": "API-Football reconoció la clave: autenticación correcta.",
+        "requests_current": requests_info.get("current"),
+        "requests_limit": requests_info.get("limit_day"),
+        "plan": subscription.get("plan"),
+    }
+
+
 st.title("🧩 Auditoría de alineaciones y ausencias")
 st.caption("Consulta de cobertura de API-Football para las 13 competiciones del historial EDGE.")
 
 st.info(
-    "Esta auditoría utiliza la clave API_SPORTS_KEY configurada en Streamlit Secrets. "
-    "Primero puedes comprobar la autenticación con una sola solicitud al endpoint /status. "
-    "La prueba no modifica datos ni consume las 13 consultas de cobertura."
+    "Primero comprueba la autenticación con una sola solicitud al endpoint /status. "
+    "Esta prueba no modifica datos ni consume las 13 consultas de cobertura."
 )
 
 st.markdown("### 1. Comprobar conexión y autenticación")
 if st.button("Probar conexión con API-Football", type="primary"):
     with st.spinner("Comprobando autenticación..."):
-        try:
-            result = check_football_api_connection()
-        except Exception as exc:
-            result = {
-                "ok": False,
-                "kind": "secret_error",
-                "message": str(exc),
-            }
-    st.session_state["edge_api_connection_test"] = result
+        st.session_state["edge_api_connection_test"] = test_api_football_auth()
 
 connection = st.session_state.get("edge_api_connection_test")
 if connection:
     if connection["ok"]:
         st.success(connection["message"])
         st.caption(f"Respuesta HTTP: {connection['http_status']}")
-        if connection.get("subscription_plan"):
-            st.write(f"Plan reportado por API-Football: {connection['subscription_plan']}")
+        if connection.get("plan"):
+            st.write(f"Plan reportado por API-Football: {connection['plan']}")
         if connection.get("requests_current") is not None:
             st.write(
                 f"Consultas utilizadas hoy: {connection['requests_current']} / "
@@ -41,9 +108,9 @@ if connection:
             )
     else:
         st.error(connection["message"])
+        st.caption(f"Diagnóstico: {connection['kind']}")
         if connection.get("http_status") is not None:
             st.caption(f"Respuesta HTTP: {connection['http_status']}")
-        st.caption(f"Diagnóstico: {connection['kind']}")
 
 st.divider()
 st.markdown("### 2. Consultar cobertura por temporada")
@@ -105,10 +172,9 @@ if frame is not None and not frame.empty:
     c2.metric("Con alineaciones", int(frame["lineups"].sum()))
     c3.metric("Con lesiones", int(frame["injuries"].sum()))
     st.warning(
-        "Importante: coverage=True indica disponibilidad general de esa función para la "
-        "competición/temporada; no garantiza que cada partido tenga alineación o lesión. "
-        "El siguiente paso será probar fixtures reales y medir cobertura efectiva antes "
-        "de cruzar datos con el historial."
+        "coverage=True indica disponibilidad general para la competición/temporada; "
+        "no garantiza que cada partido tenga alineación o lesión. Antes de cruzar datos "
+        "con el histórico probaremos fixtures reales."
     )
 else:
     st.caption("Todavía no hay una consulta de cobertura en esta sesión.")
