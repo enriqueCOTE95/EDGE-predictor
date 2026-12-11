@@ -173,7 +173,8 @@ def _competition_metrics(items):
 
 
 def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
-                          min_competition_matches=5, baseline_alpha=1.0):
+                          min_competition_matches=5, baseline_alpha=1.0,
+                          max_goals=10):
     """Predice cada partido solo con partidos anteriores.
 
     Los partidos simultáneos se predicen antes de actualizar el historial.
@@ -236,6 +237,7 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                     _summary(team_away[away_id], max_team_matches),
                     league_home, league_away,
                     min_team_matches=min_team_matches,
+                    max_goals=max_goals,
                 )
                 if prediction.get("available"):
                     probabilities = [
