@@ -42,3 +42,5 @@ class LineupDataAuditTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# Keep this parser test independent from the Streamlit runtime.
