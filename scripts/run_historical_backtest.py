@@ -11,6 +11,7 @@ if str(ROOT) not in sys.path:
 from historical_analysis import parse_history_csv
 from model_validation import walk_forward_backtest
 from temporal_audit import build_temporal_audit
+from competition_market_audit import build_competition_market_audit
 
 path = Path("data/football_history.csv")
 if not path.exists():
@@ -26,6 +27,7 @@ result = walk_forward_backtest(
 )
 summary = {k: v for k, v in result.items() if k != "predictions"}
 temporal_audit = build_temporal_audit(result.get("predictions", []))
+market_audit = build_competition_market_audit(result.get("predictions", []))
 
 # Informe JSON/Markdown adjunto a cada ejecución de GitHub Actions.
 report_dir = Path("reports")
@@ -175,6 +177,50 @@ if temporal_audit.get("status") == "completed":
 else:
     markdown.append(f"Auditoría no ejecutada: {temporal_audit.get('status')} (N={temporal_audit.get('matches', 0)}).")
 markdown.extend(["", "Los resultados por grupo son descriptivos y requieren cautela con muestras pequeñas. Una mejora negativa en Δ log loss/Brier favorece al calibrador. No se activa ningún ajuste en producción."])
+
+# Auditoría adicional de confianza alta desglosada por competición.
+market_audit_json = report_dir / "competition_market_calibration.json"
+market_audit_json.write_text(
+    json.dumps(market_audit, ensure_ascii=False, indent=2, sort_keys=True),
+    encoding="utf-8",
+)
+market_lines = [
+    "# EDGE V2 — Calibración por competición y confianza alta",
+    "",
+    f"- Partidos evaluados: **{market_audit['matches_evaluated']}**",
+    f"- Observaciones de mercado: **{market_audit['market_observations']}**",
+    "- Bandas revisadas: **80–85%, 85–90%, 90–95%, 95–100%**",
+    f"- Muestra mínima orientativa por celda: **{market_audit['minimum_reliable_n']}**",
+    "",
+    "Gap = frecuencia observada − probabilidad media. Un valor negativo indica sobreestimación.",
+    "Las celdas con N inferior al mínimo son exploratorias. Este informe no modifica producción.",
+]
+for market_name, market in market_audit["markets"].items():
+    if not (market_name.startswith(("Over total ", "Under total "))
+            or market_name == "BTTS Sí"
+            or market_name.startswith("1X2 ")):
+        continue
+    market_lines.extend([
+        "",
+        f"## {market_name}",
+        "",
+        "| Competición | N total | N banda | Banda | Prob. media | Frecuencia real | Gap | Brier | Log loss |",
+        "|---|---:|---:|---|---:|---:|---:|---:|---:|",
+    ])
+    for comp in market["by_competition"]:
+        if not comp["confidence_bins"]:
+            continue
+        for bucket in comp["confidence_bins"]:
+            nflag = "" if bucket["sample_reliable"] else " (N baja)"
+            market_lines.append(
+                f"| {comp['competition']} ({comp['competition_code']}) | {comp['matches']} | "
+                f"{bucket['matches']}{nflag} | {bucket['range']} | "
+                f"{pct(bucket['mean_probability'])} | {pct(bucket['observed_frequency'])} | "
+                f"{pct(bucket['calibration_gap'])} | {bucket['brier']:.4f} | "
+                f"{bucket['log_loss']:.4f} |"
+            )
+market_md = report_dir / "competition_market_calibration.md"
+market_md.write_text("\\n".join(market_lines) + "\\n", encoding="utf-8")
 
 md_path = report_dir / "backtest_calibration.md"
 md_path.write_text("\n".join(markdown) + "\n", encoding="utf-8")
