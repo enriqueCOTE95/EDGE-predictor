@@ -13,6 +13,7 @@ on:
       - "historical_analysis.py"
       - "poisson_engine.py"
       - "model_validation.py"
+      - "competition_market_audit.py"
       - "temporal_audit.py"
       - "odds_analysis.py"
       - "pages/**"
@@ -62,6 +63,8 @@ jobs:
           path: |
             reports/backtest_calibration.json
             reports/backtest_calibration.md
+            reports/competition_market_calibration.json
+            reports/competition_market_calibration.md
             reports/goal_limit_sensitivity.json
             reports/goal_limit_sensitivity.md
             reports/recency_sensitivity.json
