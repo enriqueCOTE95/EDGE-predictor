@@ -43,7 +43,7 @@ jobs:
       - name: Install test dependency
         run: python -m pip install requests pandas
       - name: Check Python syntax
-        run: python -m compileall -q live_sync.py live_data.py historical_analysis.py poisson_engine.py model_validation.py odds_analysis.py prediction_ledger.py pages tests scripts
+        run: python -m compileall -q live_sync.py live_data.py historical_analysis.py poisson_engine.py model_validation.py competition_market_audit.py odds_analysis.py prediction_ledger.py pages tests scripts
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Evaluate historical football dataset and build calibration report
