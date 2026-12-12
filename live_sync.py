@@ -200,6 +200,32 @@ def fetch_apisports(sport,start,end,token):
         rows.extend(normalize(x) for x in games); day+=timedelta(days=1)
     return rows
 
+def configured_providers(environ=None):
+    """Return only providers whose credentials and explicit switches are configured.
+
+    Providers are independent: a missing token for one source must not prevent
+    another configured source from running. Each normalizer keeps its own
+    source namespace in record_key.
+    """
+    env = os.environ if environ is None else environ
+    providers = []
+    football_data_token = (env.get("FOOTBALL_DATA_TOKEN") or "").strip()
+    if football_data_token:
+        providers.append(("football-data", lambda: fetch_football_data(
+            *date_window(utc_now().astimezone(MEXICO).date()), football_data_token
+        )))
+
+    api_key = (env.get("API_SPORTS_KEY") or "").strip()
+    api_enabled = (env.get("EDGE_SYNC_API_SPORTS", "false") or "").lower() == "true"
+    if api_key and api_enabled:
+        start, end = date_window(utc_now().astimezone(MEXICO).date())
+        providers.extend([
+            ("api-sports-football", lambda: fetch_apisports("football", start, end, api_key)),
+            ("api-sports-basketball", lambda: fetch_apisports("basketball", start, end, api_key)),
+        ])
+    return providers
+
+
 def merge_rows(existing,incoming):
     by_key={r["record_key"]:r.copy() for r in existing if r.get("record_key")}
     added=changed=0
@@ -223,19 +249,21 @@ def merge_rows(existing,incoming):
 
 def run_sync():
     if BRANCH!="edge-v2-development": raise RuntimeError("Bloqueo: rama destino no autorizada.")
-    gh=os.getenv("EDGE_GITHUB_TOKEN"); fd=os.getenv("FOOTBALL_DATA_TOKEN")
-    if not gh or not fd: raise RuntimeError("Faltan EDGE_GITHUB_TOKEN o FOOTBALL_DATA_TOKEN.")
+    gh=os.getenv("EDGE_GITHUB_TOKEN")
+    if not gh:
+        raise RuntimeError("Falta EDGE_GITHUB_TOKEN para leer y publicar la sincronización.")
     today=utc_now().astimezone(MEXICO).date(); start,end=date_window(today)
     csv_data,csv_sha=github_read(LIVE_PATH,gh); state_data,state_sha=github_read(STATE_PATH,gh)
     history_data,_=github_read(HISTORY_PATH,gh)
     predictions_data,_=github_read(PREDICTIONS_PATH,gh)
     existing=read_csv_rows(csv_data)
     state=json.loads(state_data) if state_data else {"schema_version":1,"sources":{}}
-    providers=[("football-data",lambda:fetch_football_data(start,end,fd))]
-    api_key=os.getenv("API_SPORTS_KEY")
-    if api_key and os.getenv("EDGE_SYNC_API_SPORTS","false").lower()=="true":
-        providers += [("api-sports-football",lambda:fetch_apisports("football",start,end,api_key)),
-                      ("api-sports-basketball",lambda:fetch_apisports("basketball",start,end,api_key))]
+    providers=configured_providers()
+    if not providers:
+        raise RuntimeError(
+            "No hay proveedores configurados. Define el token de al menos una fuente "
+            "habilitada; EDGE_GITHUB_TOKEN por sí solo no consulta datos deportivos."
+        )
     incoming=[]; results={}; failures=[]
     for name,fn in providers:
         try:
