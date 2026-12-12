@@ -126,4 +126,37 @@ class LiveSyncTests(unittest.TestCase):
         self.assertEqual(patch_ref.call_count,1)
         self.assertEqual(patch_ref.call_args.kwargs["json"]["force"],False)
 
+    def test_provider_registry_allows_football_data_without_api_sports(self):
+        from live_sync import configured_providers
+        providers = configured_providers({"FOOTBALL_DATA_TOKEN": "fd-test"})
+        self.assertEqual([name for name, _ in providers], ["football-data"])
+
+    def test_provider_registry_allows_api_sports_without_football_data(self):
+        from live_sync import configured_providers
+        providers = configured_providers({
+            "API_SPORTS_KEY": "api-test",
+            "EDGE_SYNC_API_SPORTS": "true",
+        })
+        self.assertEqual(
+            [name for name, _ in providers],
+            ["api-sports-football", "api-sports-basketball"],
+        )
+
+    def test_provider_registry_requires_explicit_api_sports_switch(self):
+        from live_sync import configured_providers
+        providers = configured_providers({"API_SPORTS_KEY": "api-test"})
+        self.assertEqual(providers, [])
+
+    def test_provider_registry_can_enable_multiple_independent_sources(self):
+        from live_sync import configured_providers
+        providers = configured_providers({
+            "FOOTBALL_DATA_TOKEN": "fd-test",
+            "API_SPORTS_KEY": "api-test",
+            "EDGE_SYNC_API_SPORTS": "true",
+        })
+        self.assertEqual(
+            [name for name, _ in providers],
+            ["football-data", "api-sports-football", "api-sports-basketball"],
+        )
+
 if __name__=="__main__": unittest.main()
