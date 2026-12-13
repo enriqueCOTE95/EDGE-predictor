@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 
-from live_data import has_confirmed_final_score, load_live_matches, load_sync_state, load_prediction_ledger, load_featured_recommendations
+from live_data import has_confirmed_final_score, load_live_matches, load_sync_state, load_prediction_ledger, load_featured_recommendations, load_all_market_predictions
 from calendar_ui import render_date_picker
 
 st.set_page_config(page_title="EDGE V2 | Centro de partidos", page_icon="⚽", layout="wide")
@@ -71,6 +71,7 @@ try:
         state = load_sync_state(token, branch)
         prediction_records = load_prediction_ledger(token, branch)
         featured_records = load_featured_recommendations(token, branch)
+        all_market_records = load_all_market_predictions(token, branch)
 except Exception as exc:
     st.error(f"No se pudo cargar el calendario: {exc}")
     st.stop()
@@ -485,3 +486,89 @@ else:
         else:
             st.info("ROI todavía no disponible: necesitamos registrar cuotas decimales verificadas antes de cada partido. No estimaremos cuotas ni rentabilidad.")
         st.caption("La tasa de acierto y el ROI son métricas distintas. El ROI solo incluye selecciones con cuota decimal registrada y resultado WON/LOST; cada selección representa una unidad de stake.")
+
+
+
+# Auditoría completa: cada mercado y cada rango de probabilidad.
+st.divider()
+st.subheader("🧪 Auditoría completa de pronósticos EDGE")
+st.caption("Incluye todas las selecciones guardadas en cada fotografía prepartido, sin umbral mínimo ni límite de cantidad. Las anuladas, devoluciones y pendientes no entran en la tasa de acierto.")
+
+audit_df = pd.DataFrame(all_market_records)
+if audit_df.empty:
+    st.info("El registro completo empezará a llenarse en la siguiente sincronización válida que procese fotografías de pronósticos.")
+else:
+    audit_df["probability"] = pd.to_numeric(audit_df["probability"], errors="coerce")
+    for col in ("status", "market_group", "market", "probability_band"):
+        if col not in audit_df.columns:
+            audit_df[col] = ""
+    audit_df["status"] = audit_df["status"].astype(str).str.upper()
+    wins_all = int((audit_df["status"] == "WON").sum())
+    losses_all = int((audit_df["status"] == "LOST").sum())
+    pending_all = int((audit_df["status"] == "PENDING").sum())
+    void_all = int((audit_df["status"] == "VOID").sum())
+    decided_all = wins_all + losses_all
+    accuracy_all = wins_all / decided_all if decided_all else None
+    a1, a2, a3, a4, a5 = st.columns(5)
+    a1.metric("Selecciones registradas", len(audit_df))
+    a2.metric("Tasa de acierto", f"{accuracy_all:.2%}" if accuracy_all is not None else "—")
+    a3.metric("Ganadas", wins_all)
+    a4.metric("Fallidas", losses_all)
+    a5.metric("Pendientes / nulas", f"{pending_all} / {void_all}")
+
+    st.markdown("**Efectividad por mercado y probabilidad**")
+    settled = audit_df[audit_df["status"].isin(["WON", "LOST"])].copy()
+    if settled.empty:
+        st.info("Aún no hay suficientes partidos finalizados para calcular tasas de acierto.")
+    else:
+        grouped = settled.groupby(["market_group", "market", "probability_band"], dropna=False).agg(
+            Ganadas=("status", lambda x: int((x == "WON").sum())),
+            Fallidas=("status", lambda x: int((x == "LOST").sum())),
+            Selecciones=("status", "count"),
+        ).reset_index()
+        grouped["Tasa de acierto"] = (
+            grouped["Ganadas"] / (grouped["Ganadas"] + grouped["Fallidas"])
+        )
+        grouped["Tasa de acierto"] = grouped["Tasa de acierto"].map(lambda x: f"{x:.2%}")
+        grouped = grouped.rename(columns={
+            "market_group": "Familia de mercado",
+            "market": "Mercado",
+            "probability_band": "Rango de probabilidad",
+        })
+        st.dataframe(
+            grouped[["Familia de mercado", "Mercado", "Rango de probabilidad",
+                     "Ganadas", "Fallidas", "Selecciones", "Tasa de acierto"]],
+            use_container_width=True, hide_index=True,
+        )
+
+    st.markdown("**Explorar selecciones individuales**")
+    market_groups = ["Todos"] + sorted(x for x in audit_df["market_group"].dropna().unique() if str(x))
+    selected_group = st.selectbox("Familia de mercado", market_groups, key="all_market_group_filter")
+    bands = ["Todos"] + sorted(x for x in audit_df["probability_band"].dropna().unique() if str(x))
+    selected_band = st.selectbox("Rango de probabilidad", bands, key="all_market_band_filter")
+    filtered_audit = audit_df.copy()
+    if selected_group != "Todos":
+        filtered_audit = filtered_audit[filtered_audit["market_group"] == selected_group]
+    if selected_band != "Todos":
+        filtered_audit = filtered_audit[filtered_audit["probability_band"] == selected_band]
+    filtered_audit = filtered_audit.sort_values(["captured_at_utc", "kickoff_utc"], ascending=[False, True])
+    filtered_audit["Probabilidad EDGE"] = filtered_audit["probability"].map(
+        lambda x: f"{x:.2%}" if pd.notna(x) else "—"
+    )
+    filtered_audit["Partido"] = (
+        filtered_audit["home_team"].astype(str) + " vs " + filtered_audit["away_team"].astype(str)
+    )
+    display_audit = filtered_audit.rename(columns={
+        "market_group": "Familia", "market": "Mercado", "selection": "Selección",
+        "status": "Resultado", "probability_band": "Rango",
+        "captured_at_utc": "Capturado UTC", "kickoff_utc": "Inicio UTC",
+        "actual_home_score": "Goles local", "actual_away_score": "Goles visitante",
+    })
+    visible_columns = [
+        "Capturado UTC", "Inicio UTC", "competition", "Partido", "Familia",
+        "Mercado", "Selección", "Probabilidad EDGE", "Rango", "Resultado",
+        "Goles local", "Goles visitante",
+    ]
+    visible_columns = [c for c in visible_columns if c in display_audit.columns]
+    st.caption(f"Mostrando {len(display_audit)} selecciones; cada selección se cuenta una sola vez por fotografía del partido.")
+    st.dataframe(display_audit[visible_columns], use_container_width=True, hide_index=True)
