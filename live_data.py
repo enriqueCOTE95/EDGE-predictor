@@ -12,6 +12,7 @@ HISTORY_PATH = "data/football_history.csv"
 STATE_PATH = "data/football_sync_state.json"
 PREDICTIONS_PATH = "data/football_predictions.csv"
 FEATURED_PATH = "data/football_featured_recommendations.csv"
+ALL_MARKETS_PATH = "data/football_all_market_predictions.csv"
 TIMEOUT = 25
 
 FINAL_STATUSES = {"FINISHED", "AWARDED", "FT", "AET", "PEN", "AOT", "AWD", "WO"}
@@ -107,4 +108,17 @@ def load_featured_recommendations(token, branch="edge-v2-development"):
         {key: (value or "") for key, value in row.items()}
         for row in csv.DictReader(io.StringIO(content))
         if row.get("recommendation_id")
+    ]
+
+
+
+def load_all_market_predictions(token, branch="edge-v2-development"):
+    """Carga el registro completo de selecciones por mercado."""
+    content = _read_file(ALL_MARKETS_PATH, token, branch)
+    if content is None:
+        return []
+    return [
+        {key: (value or "") for key, value in row.items()}
+        for row in csv.DictReader(io.StringIO(content))
+        if row.get("selection_id")
     ]
