@@ -1,6 +1,8 @@
 name: EDGE V2 - Live data sync
 
 on:
+  schedule:
+    - cron: '0 */3 * * *'
   workflow_dispatch:
     inputs:
       include_api_sports:
