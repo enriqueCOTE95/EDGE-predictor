@@ -236,6 +236,10 @@ def build_all_market_ledger(predictions_csv, live_rows, existing_csv="", now=Non
                 }
 
     for row in by_id.values():
+        # La primera liquidación queda congelada; las sincronizaciones posteriores
+        # no deben alterar el resultado ni la fecha de evaluación.
+        if row.get("status") != "PENDING":
+            continue
         fixture = fixtures.get(row.get("fixture_record_key"), {})
         status = str(fixture.get("status", "")).upper()
         if status in VOID:
