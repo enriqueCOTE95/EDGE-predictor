@@ -11,11 +11,13 @@ from zoneinfo import ZoneInfo
 import requests
 
 from prediction_ledger import build_prediction_ledger
+from featured_recommendations import build_featured_recommendations
 
 OWNER, REPO = "enriqueCOTE95", "EDGE-predictor"
 BRANCH = os.getenv("EDGE_GITHUB_BRANCH", "edge-v2-development")
 LIVE_PATH, STATE_PATH = "data/football_live_matches.csv", "data/football_sync_state.json"
 PREDICTIONS_PATH = "data/football_predictions.csv"
+FEATURED_PATH = "data/football_featured_recommendations.csv"
 HISTORY_PATH = "data/football_history.csv"
 TIMEOUT = 30
 MEXICO = ZoneInfo("America/Mexico_City")
@@ -260,6 +262,7 @@ def run_sync():
     csv_data,csv_sha=github_read(LIVE_PATH,gh); state_data,state_sha=github_read(STATE_PATH,gh)
     history_data,_=github_read(HISTORY_PATH,gh)
     predictions_data,_=github_read(PREDICTIONS_PATH,gh)
+    featured_data,_=github_read(FEATURED_PATH,gh)
     existing=read_csv_rows(csv_data)
     state=json.loads(state_data) if state_data else {"schema_version":1,"sources":{}}
     providers=configured_providers(start=start, end=end)
@@ -291,6 +294,10 @@ def run_sync():
             merged, history_data, predictions_data or ""
         )
         files_to_publish[PREDICTIONS_PATH] = prediction_ledger
+        featured_ledger = build_featured_recommendations(
+            prediction_ledger, merged, featured_data or ""
+        )
+        files_to_publish[FEATURED_PATH] = featured_ledger
     commit_sha=github_write_many(
         files_to_publish,gh,
         "EDGE: sincronizar partidos, pronósticos y estado en un solo commit"
