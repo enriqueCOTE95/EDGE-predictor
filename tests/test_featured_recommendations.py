@@ -56,6 +56,15 @@ class FeaturedRecommendationTests(unittest.TestCase):
         self.assertEqual(by_market["Victoria visitante"]["status"], "LOST")
         self.assertTrue(all(r["odds_decimal"] == "" for r in rows))
 
+    def test_postponed_fixture_remains_pending(self):
+        now = datetime(2026, 12, 13, 12, tzinfo=timezone.utc)
+        first = build_featured_recommendations(predictions(), [fixture()], now=now)
+        postponed = build_featured_recommendations(
+            predictions(), [fixture("POSTPONED")], first,
+            now=datetime(2026, 12, 14, 12, tzinfo=timezone.utc),
+        )
+        self.assertTrue(all(r["status"] == "PENDING" for r in _rows(postponed)))
+
     def test_integer_total_line_is_void_on_exact_total(self):
         row = {
             "recommendation_id": "x", "market": "Over 3", "selection": "Over 3",
