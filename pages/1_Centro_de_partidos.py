@@ -439,7 +439,14 @@ else:
     m4.metric("Pendientes / nulas", f"{pending} / {voids}")
     capture_days = sorted(featured_df["capture_date_local"].dropna().unique().tolist(), reverse=True)
     chosen_capture = st.selectbox("Fecha de captura", capture_days, key="featured_capture_day")
-    view_df = featured_df[featured_df["capture_date_local"] == chosen_capture].copy()
+    captured_df = featured_df[featured_df["capture_date_local"] == chosen_capture].copy()
+    target_days = sorted(captured_df["target_match_date_local"].dropna().unique().tolist())
+    if target_days:
+        chosen_target = st.selectbox("Jornada de partidos", target_days, key="featured_target_day")
+        view_df = captured_df[captured_df["target_match_date_local"] == chosen_target].copy()
+    else:
+        view_df = captured_df.copy()
+    view_df = view_df.sort_values("probability", ascending=False).head(10)
     view_df["Probabilidad EDGE"] = view_df["probability"].map(lambda x: f"{x:.1%}" if pd.notna(x) else "—")
     view_df["Partido"] = view_df["home_team"].astype(str) + " vs " + view_df["away_team"].astype(str)
     view_df["Marcador"] = view_df.apply(lambda r: f"{r['actual_home_score']} - {r['actual_away_score']}" if str(r.get("actual_home_score", "")).strip() and str(r.get("actual_away_score", "")).strip() else "—", axis=1)
