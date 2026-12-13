@@ -515,6 +515,7 @@ else:
     a3.metric("Ganadas", wins_all)
     a4.metric("Fallidas", losses_all)
     a5.metric("Pendientes / nulas", f"{pending_all} / {void_all}")
+    st.caption("La tasa global es solo descriptiva: cada partido aporta varias selecciones y los mercados con más opciones, como marcador exacto, generan más filas. Para evaluar el modelo, compara siempre dentro de la misma familia de mercado y rango. En DNB, la probabilidad es condicional a que el partido no termine empatado; el empate se registra como devolución.")
 
     st.markdown("**Efectividad por mercado y probabilidad**")
     settled = audit_df[audit_df["status"].isin(["WON", "LOST"])].copy()
