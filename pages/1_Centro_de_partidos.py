@@ -209,15 +209,20 @@ else:
                     except (TypeError, ValueError, AttributeError):
                         pass
         if radar_rows:
-            radar = pd.DataFrame(radar_rows).sort_values(
+            radar = pd.DataFrame(radar_rows)
+            radar = radar[radar["Probabilidad EDGE"] >= 0.90].sort_values(
                 "Probabilidad EDGE", ascending=False
-            ).head(10)
-            st.markdown("**🔎 Radar de mercados · 10 probabilidades más altas**")
+            )
+            st.markdown(f"**🔎 Radar EDGE · {len(radar)} selecciones con probabilidad ≥90%**")
             radar["Probabilidad EDGE"] = radar["Probabilidad EDGE"].map(lambda value: f"{value:.1%}")
-            st.dataframe(radar, use_container_width=True, hide_index=True)
+            if radar.empty:
+                st.caption("Ningún mercado de esta jornada alcanza el umbral mínimo de 90.00%.")
+            else:
+                radar["Probabilidad EDGE"] = radar["Probabilidad EDGE"].map(lambda value: f"{value:.2%}")
+                st.dataframe(radar, use_container_width=True, hide_index=True)
             st.caption(
-                "Ordenado por probabilidad estimada del modelo. No es una clasificación de valor: "
-                "sin cuotas reales verificadas no calculamos ventaja, EV ni rentabilidad."
+                "Se muestran todas las selecciones que alcanzan 90.00%–100.00%, sin límite de cantidad. "
+                "La probabilidad alta no garantiza valor ni rentabilidad; para calcular ROI hacen falta cuotas verificadas."
             )
 
         for _, game in selected_games.iterrows():
@@ -416,15 +421,21 @@ else:
 st.caption("Hoy incluye todos los estados de los partidos de la fecha local. Próximos excluye los encuentros cuyo inicio ya pasó y los ordena cronológicamente. Calendario permite consultar fechas pasadas y futuras. Los registros de proveedores distintos se mantienen separados; los datos ausentes no se sustituyen por estimaciones.")
 
 
-# Historial independiente del radar de las diez probabilidades más altas.
+# Historial de todas las recomendaciones EDGE con probabilidad mínima del 90%.
 st.divider()
-st.subheader("📊 Historial del radar destacado")
-st.caption("Capturas diarias inmutables de las 10 probabilidades más altas por fecha de partido. Las cuotas permanecen vacías hasta disponer de una fuente verificable.")
+st.subheader("📊 Historial de recomendaciones ≥90%")
+st.caption("Se conservan todas las selecciones que cumplen el umbral, sin cupo. Los registros del criterio anterior se mantienen identificados por separado.")
 featured_df = pd.DataFrame(featured_records)
 if featured_df.empty:
     st.info("El radar histórico comenzará a llenarse después de la primera sincronización válida con pronósticos disponibles.")
 else:
     featured_df["probability"] = pd.to_numeric(featured_df["probability"], errors="coerce")
+    if "strategy_version" not in featured_df.columns:
+        featured_df["strategy_version"] = ""
+    legacy_count = int((featured_df["strategy_version"] != "probability_gte_0.90").sum())
+    featured_df = featured_df[featured_df["strategy_version"] == "probability_gte_0.90"].copy()
+    if legacy_count:
+        st.caption(f"Se conservan {legacy_count} registros del radar anterior; no se mezclan con las métricas del nuevo criterio ≥90%.")
     counts = featured_df["status"].value_counts().to_dict()
     wins = int(counts.get("WON", 0))
     losses = int(counts.get("LOST", 0))
@@ -446,10 +457,26 @@ else:
         view_df = captured_df[captured_df["target_match_date_local"] == chosen_target].copy()
     else:
         view_df = captured_df.copy()
-    view_df = view_df.sort_values("probability", ascending=False).head(10)
+    view_df = view_df.sort_values("probability", ascending=False)
     view_df["Probabilidad EDGE"] = view_df["probability"].map(lambda x: f"{x:.1%}" if pd.notna(x) else "—")
     view_df["Partido"] = view_df["home_team"].astype(str) + " vs " + view_df["away_team"].astype(str)
     view_df["Marcador"] = view_df.apply(lambda r: f"{r['actual_home_score']} - {r['actual_away_score']}" if str(r.get("actual_home_score", "")).strip() and str(r.get("actual_away_score", "")).strip() else "—", axis=1)
     show = view_df.rename(columns={"competition":"Competición","market":"Mercado","selection":"Selección","status":"Resultado","kickoff_utc":"Inicio UTC"})
     st.dataframe(show[["capture_date_local","Inicio UTC","Competición","Partido","Selección","Probabilidad EDGE","Resultado","Marcador"]].rename(columns={"capture_date_local":"Captura"}), use_container_width=True, hide_index=True)
-    st.caption("La tasa de acierto no equivale a rentabilidad. No se calcula ROI sin cuotas decimales verificadas y capturadas al recomendar.")
+    odds_df = featured_df.copy()
+    odds_df["odds_decimal"] = pd.to_numeric(odds_df["odds_decimal"], errors="coerce")
+    priced = odds_df[odds_df["odds_decimal"].notna() & (odds_df["odds_decimal"] > 1)].copy()
+    settled_priced = priced[priced["status"].isin(["WON", "LOST"])].copy()
+    if not settled_priced.empty:
+        settled_priced["profit_units"] = settled_priced.apply(
+            lambda r: r["odds_decimal"] - 1 if r["status"] == "WON" else -1, axis=1
+        )
+        net_units = float(settled_priced["profit_units"].sum())
+        roi = net_units / len(settled_priced)
+        r1, r2, r3 = st.columns(3)
+        r1.metric("ROI con cuotas registradas", f"{roi:.2%}")
+        r2.metric("Beneficio neto", f"{net_units:+.2f} unidades")
+        r3.metric("Apuestas liquidadas con cuota", len(settled_priced))
+    else:
+        st.info("ROI todavía no disponible: necesitamos registrar cuotas decimales verificadas antes de cada partido. No estimaremos cuotas ni rentabilidad.")
+    st.caption("La tasa de acierto y el ROI son métricas distintas. El ROI solo incluye selecciones con cuota decimal registrada y resultado WON/LOST; cada selección representa una unidad de stake.")
