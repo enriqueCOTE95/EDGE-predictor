@@ -436,47 +436,50 @@ else:
     featured_df = featured_df[featured_df["strategy_version"] == "probability_gte_0.90"].copy()
     if legacy_count:
         st.caption(f"Se conservan {legacy_count} registros del radar anterior; no se mezclan con las métricas del nuevo criterio ≥90%.")
-    counts = featured_df["status"].value_counts().to_dict()
-    wins = int(counts.get("WON", 0))
-    losses = int(counts.get("LOST", 0))
-    voids = int(counts.get("VOID", 0))
-    pending = int(counts.get("PENDING", 0))
-    decided = wins + losses
-    hit_rate = wins / decided if decided else None
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Acierto", f"{hit_rate:.1%}" if hit_rate is not None else "—", help="Solo ganadas / (ganadas + perdidas); excluye nulas y pendientes.")
-    m2.metric("Ganadas", wins)
-    m3.metric("Fallidas", losses)
-    m4.metric("Pendientes / nulas", f"{pending} / {voids}")
-    capture_days = sorted(featured_df["capture_date_local"].dropna().unique().tolist(), reverse=True)
-    chosen_capture = st.selectbox("Fecha de captura", capture_days, key="featured_capture_day")
-    captured_df = featured_df[featured_df["capture_date_local"] == chosen_capture].copy()
-    target_days = sorted(captured_df["target_match_date_local"].dropna().unique().tolist())
-    if target_days:
-        chosen_target = st.selectbox("Jornada de partidos", target_days, key="featured_target_day")
-        view_df = captured_df[captured_df["target_match_date_local"] == chosen_target].copy()
+    if featured_df.empty:
+        st.info("Todavía no hay recomendaciones registradas con el nuevo criterio ≥90%. Las capturas antiguas se conservan por separado.")
     else:
-        view_df = captured_df.copy()
-    view_df = view_df.sort_values("probability", ascending=False)
-    view_df["Probabilidad EDGE"] = view_df["probability"].map(lambda x: f"{x:.1%}" if pd.notna(x) else "—")
-    view_df["Partido"] = view_df["home_team"].astype(str) + " vs " + view_df["away_team"].astype(str)
-    view_df["Marcador"] = view_df.apply(lambda r: f"{r['actual_home_score']} - {r['actual_away_score']}" if str(r.get("actual_home_score", "")).strip() and str(r.get("actual_away_score", "")).strip() else "—", axis=1)
-    show = view_df.rename(columns={"competition":"Competición","market":"Mercado","selection":"Selección","status":"Resultado","kickoff_utc":"Inicio UTC"})
-    st.dataframe(show[["capture_date_local","Inicio UTC","Competición","Partido","Selección","Probabilidad EDGE","Resultado","Marcador"]].rename(columns={"capture_date_local":"Captura"}), use_container_width=True, hide_index=True)
-    odds_df = featured_df.copy()
-    odds_df["odds_decimal"] = pd.to_numeric(odds_df["odds_decimal"], errors="coerce")
-    priced = odds_df[odds_df["odds_decimal"].notna() & (odds_df["odds_decimal"] > 1)].copy()
-    settled_priced = priced[priced["status"].isin(["WON", "LOST"])].copy()
-    if not settled_priced.empty:
-        settled_priced["profit_units"] = settled_priced.apply(
-            lambda r: r["odds_decimal"] - 1 if r["status"] == "WON" else -1, axis=1
-        )
-        net_units = float(settled_priced["profit_units"].sum())
-        roi = net_units / len(settled_priced)
-        r1, r2, r3 = st.columns(3)
-        r1.metric("ROI con cuotas registradas", f"{roi:.2%}")
-        r2.metric("Beneficio neto", f"{net_units:+.2f} unidades")
-        r3.metric("Apuestas liquidadas con cuota", len(settled_priced))
-    else:
-        st.info("ROI todavía no disponible: necesitamos registrar cuotas decimales verificadas antes de cada partido. No estimaremos cuotas ni rentabilidad.")
-    st.caption("La tasa de acierto y el ROI son métricas distintas. El ROI solo incluye selecciones con cuota decimal registrada y resultado WON/LOST; cada selección representa una unidad de stake.")
+        counts = featured_df["status"].value_counts().to_dict()
+        wins = int(counts.get("WON", 0))
+        losses = int(counts.get("LOST", 0))
+        voids = int(counts.get("VOID", 0))
+        pending = int(counts.get("PENDING", 0))
+        decided = wins + losses
+        hit_rate = wins / decided if decided else None
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Acierto", f"{hit_rate:.1%}" if hit_rate is not None else "—", help="Solo ganadas / (ganadas + perdidas); excluye nulas y pendientes.")
+        m2.metric("Ganadas", wins)
+        m3.metric("Fallidas", losses)
+        m4.metric("Pendientes / nulas", f"{pending} / {voids}")
+        capture_days = sorted(featured_df["capture_date_local"].dropna().unique().tolist(), reverse=True)
+        chosen_capture = st.selectbox("Fecha de captura", capture_days, key="featured_capture_day")
+        captured_df = featured_df[featured_df["capture_date_local"] == chosen_capture].copy()
+        target_days = sorted(captured_df["target_match_date_local"].dropna().unique().tolist())
+        if target_days:
+            chosen_target = st.selectbox("Jornada de partidos", target_days, key="featured_target_day")
+            view_df = captured_df[captured_df["target_match_date_local"] == chosen_target].copy()
+        else:
+            view_df = captured_df.copy()
+        view_df = view_df.sort_values("probability", ascending=False)
+        view_df["Probabilidad EDGE"] = view_df["probability"].map(lambda x: f"{x:.1%}" if pd.notna(x) else "—")
+        view_df["Partido"] = view_df["home_team"].astype(str) + " vs " + view_df["away_team"].astype(str)
+        view_df["Marcador"] = view_df.apply(lambda r: f"{r['actual_home_score']} - {r['actual_away_score']}" if str(r.get("actual_home_score", "")).strip() and str(r.get("actual_away_score", "")).strip() else "—", axis=1)
+        show = view_df.rename(columns={"competition":"Competición","market":"Mercado","selection":"Selección","status":"Resultado","kickoff_utc":"Inicio UTC"})
+        st.dataframe(show[["capture_date_local","Inicio UTC","Competición","Partido","Selección","Probabilidad EDGE","Resultado","Marcador"]].rename(columns={"capture_date_local":"Captura"}), use_container_width=True, hide_index=True)
+        odds_df = featured_df.copy()
+        odds_df["odds_decimal"] = pd.to_numeric(odds_df["odds_decimal"], errors="coerce")
+        priced = odds_df[odds_df["odds_decimal"].notna() & (odds_df["odds_decimal"] > 1)].copy()
+        settled_priced = priced[priced["status"].isin(["WON", "LOST"])].copy()
+        if not settled_priced.empty:
+            settled_priced["profit_units"] = settled_priced.apply(
+                lambda r: r["odds_decimal"] - 1 if r["status"] == "WON" else -1, axis=1
+            )
+            net_units = float(settled_priced["profit_units"].sum())
+            roi = net_units / len(settled_priced)
+            r1, r2, r3 = st.columns(3)
+            r1.metric("ROI con cuotas registradas", f"{roi:.2%}")
+            r2.metric("Beneficio neto", f"{net_units:+.2f} unidades")
+            r3.metric("Apuestas liquidadas con cuota", len(settled_priced))
+        else:
+            st.info("ROI todavía no disponible: necesitamos registrar cuotas decimales verificadas antes de cada partido. No estimaremos cuotas ni rentabilidad.")
+        st.caption("La tasa de acierto y el ROI son métricas distintas. El ROI solo incluye selecciones con cuota decimal registrada y resultado WON/LOST; cada selección representa una unidad de stake.")
