@@ -13,7 +13,7 @@ import pandas as pd
 PATH = "data/football_featured_recommendations.csv"
 MEXICO = ZoneInfo("America/Mexico_City")
 FIELDS = [
-    "recommendation_id", "capture_date_local", "captured_at_utc",
+    "recommendation_id", "capture_date_local", "target_match_date_local", "captured_at_utc",
     "fixture_record_key", "competition", "kickoff_utc", "home_team", "away_team",
     "market", "selection", "probability", "model_version", "odds_decimal",
     "status", "actual_home_score", "actual_away_score", "settled_at_utc",
@@ -169,7 +169,7 @@ def build_featured_recommendations(predictions_csv, live_rows, existing_csv="", 
                 continue
             by_id[rec_id] = {
                 "recommendation_id": rec_id, "capture_date_local": capture_day,
-                "captured_at_utc": now_text, **match, "market": market,
+                "target_match_date_local": target_day, "captured_at_utc": now_text, **match, "market": market,
                 "selection": selection, "probability": f"{probability:.8f}",
                 "odds_decimal": "", "status": "PENDING",
                 "actual_home_score": "", "actual_away_score": "", "settled_at_utc": "",
