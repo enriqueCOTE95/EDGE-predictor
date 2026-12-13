@@ -34,7 +34,7 @@ class FeaturedRecommendationTests(unittest.TestCase):
         now = datetime(2026, 12, 13, 12, tzinfo=timezone.utc)
         first = build_featured_recommendations(predictions(), [fixture()], now=now)
         rows = _rows(first)
-        self.assertEqual(len(rows), 7)
+        self.assertEqual(len(rows), 9)
         self.assertEqual({r["target_match_date_local"] for r in rows}, {"2026-12-15"})
         self.assertTrue(all(r["status"] == "PENDING" for r in rows))
         self.assertTrue(all(r["odds_decimal"] == "" for r in rows))
