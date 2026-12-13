@@ -97,6 +97,15 @@ class AllMarketLedgerTests(unittest.TestCase):
             settled_at,
         )
 
+
+    def test_void_snapshot_stays_void_even_if_fixture_later_finishes(self):
+        void_snapshot = snapshot().replace('"record_key": "snap-1",','"record_key": "snap-1", "snapshot_status": "VOID",')
+        result = build_all_market_ledger(
+            void_snapshot, [fixture("FINISHED", "3", "1")],
+            now=datetime(2026, 12, 21, 21, tzinfo=timezone.utc),
+        )
+        self.assertTrue(all(r["status"] == "VOID" for r in _read(result)))
+
     def test_postponed_fixture_marks_records_void(self):
         result = build_all_market_ledger(
             snapshot(), [fixture("POSTPONED")],
