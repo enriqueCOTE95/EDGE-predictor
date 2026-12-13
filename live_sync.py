@@ -12,12 +12,14 @@ import requests
 
 from prediction_ledger import build_prediction_ledger
 from featured_recommendations import build_featured_recommendations
+from all_market_ledger import build_all_market_ledger
 
 OWNER, REPO = "enriqueCOTE95", "EDGE-predictor"
 BRANCH = os.getenv("EDGE_GITHUB_BRANCH", "edge-v2-development")
 LIVE_PATH, STATE_PATH = "data/football_live_matches.csv", "data/football_sync_state.json"
 PREDICTIONS_PATH = "data/football_predictions.csv"
 FEATURED_PATH = "data/football_featured_recommendations.csv"
+ALL_MARKETS_PATH = "data/football_all_market_predictions.csv"
 HISTORY_PATH = "data/football_history.csv"
 TIMEOUT = 30
 MEXICO = ZoneInfo("America/Mexico_City")
@@ -263,6 +265,7 @@ def run_sync():
     history_data,_=github_read(HISTORY_PATH,gh)
     predictions_data,_=github_read(PREDICTIONS_PATH,gh)
     featured_data,_=github_read(FEATURED_PATH,gh)
+    all_markets_data,_=github_read(ALL_MARKETS_PATH,gh)
     existing=read_csv_rows(csv_data)
     state=json.loads(state_data) if state_data else {"schema_version":1,"sources":{}}
     providers=configured_providers(start=start, end=end)
@@ -294,6 +297,10 @@ def run_sync():
             merged, history_data, predictions_data or ""
         )
         files_to_publish[PREDICTIONS_PATH] = prediction_ledger
+        all_markets_ledger = build_all_market_ledger(
+            prediction_ledger, merged, all_markets_data or ""
+        )
+        files_to_publish[ALL_MARKETS_PATH] = all_markets_ledger
         featured_ledger = build_featured_recommendations(
             prediction_ledger, merged, featured_data or ""
         )
