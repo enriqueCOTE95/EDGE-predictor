@@ -44,7 +44,7 @@ class FeaturedRecommendationTests(unittest.TestCase):
 
     def test_settles_won_lost_and_void_without_odds(self):
         now = datetime(2026, 12, 13, 12, tzinfo=timezone.utc)
-        high = predictions().replace('"0.72"', '"0.92"').replace('"0.18"', '"0.03"').replace('"0.10"', '"0.05"')
+        high = predictions().replace('0.72', '0.92').replace('0.18', '0.03').replace('0.10', '0.05')
         first = build_featured_recommendations(high, [fixture()], now=now)
         finished = fixture("FINISHED", "2", "1")
         settled = build_featured_recommendations(predictions(), [finished], first,
@@ -59,7 +59,7 @@ class FeaturedRecommendationTests(unittest.TestCase):
 
     def test_postponed_fixture_remains_pending(self):
         now = datetime(2026, 12, 13, 12, tzinfo=timezone.utc)
-        high = predictions().replace('"0.72"', '"0.92"')
+        high = predictions().replace('0.72', '0.92')
         first = build_featured_recommendations(high, [fixture()], now=now)
         postponed = build_featured_recommendations(
             predictions(), [fixture("POSTPONED")], first,
