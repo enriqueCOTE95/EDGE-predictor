@@ -84,6 +84,18 @@ class AllMarketLedgerTests(unittest.TestCase):
         self.assertEqual(by_key[("Ambos anotan", "Ambos anotan", "Sí")]["status"], "WON")
         self.assertEqual(by_key[("Marcador exacto", "Marcador exacto", "1-1")]["status"], "WON")
         self.assertTrue(all(r["status"] != "PENDING" for r in rows))
+        settled_at = by_key[("1X2", "Resultado 1X2", "Empate")]["settled_at_utc"]
+        repeated = build_all_market_ledger(
+            snapshot(), [fixture("FINISHED", "1", "1")], final,
+            now=datetime(2026, 12, 21, 21, tzinfo=timezone.utc),
+        )
+        repeated_by_key = {
+            (r["market_group"], r["market"], r["selection"]): r for r in _read(repeated)
+        }
+        self.assertEqual(
+            repeated_by_key[("1X2", "Resultado 1X2", "Empate")]["settled_at_utc"],
+            settled_at,
+        )
 
     def test_postponed_fixture_marks_records_void(self):
         result = build_all_market_ledger(
