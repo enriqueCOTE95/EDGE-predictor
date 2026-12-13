@@ -216,6 +216,16 @@ def build_all_market_ledger(predictions_csv, live_rows, existing_csv="", now=Non
             raw_id = "|".join((snapshot["record_key"], group, market, selection))
             selection_id = hashlib.sha256(raw_id.encode("utf-8")).hexdigest()
             if selection_id not in by_id:
+                snapshot_status = str(snapshot.get("snapshot_status", "")).upper()
+                initial_status = "VOID" if snapshot_status == "VOID" else "PENDING"
+                actual_home = snapshot.get("actual_home_score", "")
+                actual_away = snapshot.get("actual_away_score", "")
+                settled_at = snapshot.get("evaluated_at_utc", "") if snapshot_status in {"VOID", "EVALUATED"} else ""
+                if snapshot_status == "EVALUATED":
+                    try:
+                        initial_status = _settlement(group, market, selection, int(actual_home), int(actual_away))
+                    except (TypeError, ValueError):
+                        initial_status = "PENDING"
                 by_id[selection_id] = {
                     "selection_id": selection_id,
                     "snapshot_record_key": snapshot["record_key"],
@@ -231,8 +241,10 @@ def build_all_market_ledger(predictions_csv, live_rows, existing_csv="", now=Non
                     "market_group": group, "market": market, "selection": selection,
                     "probability": f"{probability:.10f}",
                     "probability_band": _band(probability),
-                    "status": "PENDING", "actual_home_score": "",
-                    "actual_away_score": "", "settled_at_utc": "",
+                    "status": initial_status,
+                    "actual_home_score": actual_home if snapshot_status == "EVALUATED" else "",
+                    "actual_away_score": actual_away if snapshot_status == "EVALUATED" else "",
+                    "settled_at_utc": settled_at,
                 }
 
     for row in by_id.values():
