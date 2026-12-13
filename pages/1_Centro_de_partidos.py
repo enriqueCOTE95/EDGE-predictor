@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 
-from live_data import has_confirmed_final_score, load_live_matches, load_sync_state, load_prediction_ledger
+from live_data import has_confirmed_final_score, load_live_matches, load_sync_state, load_prediction_ledger, load_featured_recommendations
 from calendar_ui import render_date_picker
 
 st.set_page_config(page_title="EDGE V2 | Centro de partidos", page_icon="⚽", layout="wide")
@@ -68,6 +68,7 @@ try:
         records = load_live_matches(token, branch)
         state = load_sync_state(token, branch)
         prediction_records = load_prediction_ledger(token, branch)
+        featured_records = load_featured_recommendations(token, branch)
 except Exception as exc:
     st.error(f"No se pudo cargar el calendario: {exc}")
     st.stop()
@@ -413,3 +414,35 @@ if day_matches.empty:
 else:
     st.dataframe(day_matches[available], use_container_width=True, hide_index=True)
 st.caption("Hoy incluye todos los estados de los partidos de la fecha local. Próximos excluye los encuentros cuyo inicio ya pasó y los ordena cronológicamente. Calendario permite consultar fechas pasadas y futuras. Los registros de proveedores distintos se mantienen separados; los datos ausentes no se sustituyen por estimaciones.")
+
+
+# Historial independiente del radar de las diez probabilidades más altas.
+st.divider()
+st.subheader("📊 Historial del radar destacado")
+st.caption("Capturas diarias inmutables de las 10 probabilidades más altas por fecha de partido. Las cuotas permanecen vacías hasta disponer de una fuente verificable.")
+featured_df = pd.DataFrame(featured_records)
+if featured_df.empty:
+    st.info("El radar histórico comenzará a llenarse después de la primera sincronización válida con pronósticos disponibles.")
+else:
+    featured_df["probability"] = pd.to_numeric(featured_df["probability"], errors="coerce")
+    counts = featured_df["status"].value_counts().to_dict()
+    wins = int(counts.get("WON", 0))
+    losses = int(counts.get("LOST", 0))
+    voids = int(counts.get("VOID", 0))
+    pending = int(counts.get("PENDING", 0))
+    decided = wins + losses
+    hit_rate = wins / decided if decided else None
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Acierto", f"{hit_rate:.1%}" if hit_rate is not None else "—", help="Solo ganadas / (ganadas + perdidas); excluye nulas y pendientes.")
+    m2.metric("Ganadas", wins)
+    m3.metric("Fallidas", losses)
+    m4.metric("Pendientes / nulas", f"{pending} / {voids}")
+    capture_days = sorted(featured_df["capture_date_local"].dropna().unique().tolist(), reverse=True)
+    chosen_capture = st.selectbox("Fecha de captura", capture_days, key="featured_capture_day")
+    view_df = featured_df[featured_df["capture_date_local"] == chosen_capture].copy()
+    view_df["Probabilidad EDGE"] = view_df["probability"].map(lambda x: f"{x:.1%}" if pd.notna(x) else "—")
+    view_df["Partido"] = view_df["home_team"].astype(str) + " vs " + view_df["away_team"].astype(str)
+    view_df["Marcador"] = view_df.apply(lambda r: f"{r['actual_home_score']} - {r['actual_away_score']}" if str(r.get("actual_home_score", "")).strip() and str(r.get("actual_away_score", "")).strip() else "—", axis=1)
+    show = view_df.rename(columns={"competition":"Competición","market":"Mercado","selection":"Selección","status":"Resultado","kickoff_utc":"Inicio UTC"})
+    st.dataframe(show[["capture_date_local","Inicio UTC","Competición","Partido","Selección","Probabilidad EDGE","Resultado","Marcador"]].rename(columns={"capture_date_local":"Captura"}), use_container_width=True, hide_index=True)
+    st.caption("La tasa de acierto no equivale a rentabilidad. No se calcula ROI sin cuotas decimales verificadas y capturadas al recomendar.")
