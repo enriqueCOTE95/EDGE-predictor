@@ -62,7 +62,7 @@ class AllMarketLedgerTests(unittest.TestCase):
         now = datetime(2026, 12, 19, 11, tzinfo=timezone.utc)
         first = build_all_market_ledger(snapshot(), [fixture()], now=now)
         rows = _read(first)
-        self.assertEqual(len(rows), 3 + 3 + 2 + 2 + 4 + 2 + 9 + 2)
+        self.assertEqual(len(rows), 3 + 3 + 2 + 2 + 4 + 4 + 9 + 2)
         self.assertIn("50–59.99%", {r["probability_band"] for r in rows})
         self.assertIn("0–49.99%", {r["probability_band"] for r in rows})
         self.assertIn("95–100%", {r["probability_band"] for r in rows})
