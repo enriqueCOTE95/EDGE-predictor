@@ -1,4 +1,4 @@
-"""Registro diario e inmutable del radar de 10 mercados destacados de EDGE."""
+"""Registro diario e inmutable del todas las recomendaciones con probabilidad >=90% de EDGE."""
 from __future__ import annotations
 
 import csv
@@ -11,11 +11,13 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 PATH = "data/football_featured_recommendations.csv"
+MIN_PROBABILITY = 0.90
+STRATEGY_VERSION = "probability_gte_0.90"
 MEXICO = ZoneInfo("America/Mexico_City")
 FIELDS = [
     "recommendation_id", "capture_date_local", "target_match_date_local", "captured_at_utc",
     "fixture_record_key", "competition", "kickoff_utc", "home_team", "away_team",
-    "market", "selection", "probability", "model_version", "odds_decimal",
+    "market", "selection", "probability", "model_version", "strategy_version", "odds_decimal",
     "status", "actual_home_score", "actual_away_score", "settled_at_utc",
 ]
 FINAL = {"FINISHED", "AWARDED", "FT", "AET", "PEN", "AOT", "AWD", "WO"}
@@ -117,7 +119,7 @@ def _settle(row, fixture, now_text):
 
 
 def build_featured_recommendations(predictions_csv, live_rows, existing_csv="", now=None):
-    """Guarda top 10 por fecha local; primera captura diaria inmutable e idempotente."""
+    """Guarda todas las selecciones >=90%; no impone cupo y evita duplicados por día."""
     now_dt = now or datetime.now(timezone.utc)
     if now_dt.tzinfo is None:
         raise ValueError("now debe incluir zona horaria.")
@@ -159,10 +161,10 @@ def build_featured_recommendations(predictions_csv, live_rows, existing_csv="", 
             "model_version": snapshot.get("model_version", ""),
         }
         for market, selection, probability in _market_candidates(snapshot):
-            grouped.setdefault(day, []).append((probability, match, market, selection))
+            if probability >= MIN_PROBABILITY:
+                grouped.setdefault(day, []).append((probability, match, market, selection))
     for target_day, candidates in grouped.items():
-        top = sorted(candidates, key=lambda x: x[0], reverse=True)[:10]
-        for probability, match, market, selection in top:
+        for probability, match, market, selection in sorted(candidates, key=lambda x: x[0], reverse=True):
             raw = "|".join((capture_day, match["fixture_record_key"], market, selection))
             rec_id = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
             if rec_id in by_id:
@@ -171,7 +173,7 @@ def build_featured_recommendations(predictions_csv, live_rows, existing_csv="", 
                 "recommendation_id": rec_id, "capture_date_local": capture_day,
                 "target_match_date_local": target_day, "captured_at_utc": now_text, **match, "market": market,
                 "selection": selection, "probability": f"{probability:.8f}",
-                "odds_decimal": "", "status": "PENDING",
+                "strategy_version": STRATEGY_VERSION, "odds_decimal": "", "status": "PENDING",
                 "actual_home_score": "", "actual_away_score": "", "settled_at_utc": "",
             }
     return _csv(list(by_id.values()))
