@@ -115,7 +115,7 @@ def _candidates(snapshot):
     try:
         team = json.loads(snapshot.get("team_goals_markets_json") or "{}")
         for side, data in team.items():
-            add_sides("Goles por equipo", f"Goles {('local' if side == 'home' else 'visitante')} ", data)
+            add_sides("Goles por equipo", f"Goles {('local' if side == 'home' else 'visitante')}", data)
     except (TypeError, ValueError):
         pass
 
