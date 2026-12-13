@@ -10,6 +10,7 @@ from all_market_ledger import build_all_market_ledger, _read
 def snapshot():
     row = {
         "record_key": "snap-1",
+        "snapshot_status": "PENDING",
         "fixture_record_key": "fd:1",
         "source": "football-data",
         "source_match_id": "1",
@@ -99,7 +100,7 @@ class AllMarketLedgerTests(unittest.TestCase):
 
 
     def test_void_snapshot_stays_void_even_if_fixture_later_finishes(self):
-        void_snapshot = snapshot().replace('"record_key": "snap-1",','"record_key": "snap-1", "snapshot_status": "VOID",')
+        void_snapshot = snapshot().replace("PENDING", "VOID", 1)
         result = build_all_market_ledger(
             void_snapshot, [fixture("FINISHED", "3", "1")],
             now=datetime(2026, 12, 21, 21, tzinfo=timezone.utc),
