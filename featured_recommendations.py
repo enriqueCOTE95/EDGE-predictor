@@ -19,7 +19,7 @@ FIELDS = [
     "status", "actual_home_score", "actual_away_score", "settled_at_utc",
 ]
 FINAL = {"FINISHED", "AWARDED", "FT", "AET", "PEN", "AOT", "AWD", "WO"}
-CANCELLED = {"CANCELLED", "CANC", "POSTPONED", "PST"}
+CANCELLED = {"CANCELLED", "CANC"}
 
 
 def _rows(content):
