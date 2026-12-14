@@ -44,8 +44,7 @@ hr {margin: .4rem 0 !important;}
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown('<div id="edge-page-top"></div>', unsafe_allow_html=True)
-st.markdown("""<style>.edge-back-to-top{position:fixed;right:18px;bottom:24px;z-index:999999;background:#24364f;color:#fff!important;border:1px solid #526782;border-radius:999px;padding:10px 14px;text-decoration:none!important;font-size:14px;font-weight:700;box-shadow:0 3px 12px rgba(0,0,0,.35)}.edge-back-to-top:hover{background:#365477}</style><a class="edge-back-to-top" href="#edge-page-top" aria-label="Volver al inicio">↑ Arriba</a>""", unsafe_allow_html=True)
+from navigation_ui import render_back_to_top\nrender_back_to_top()
 st.title("🏟️ Centro de partidos")
 st.caption("Calendario y resultados recibidos por el sincronizador independiente de EDGE V2.")
 st.info("Esta pantalla consulta exclusivamente el calendario incremental. No modifica ni utiliza el histórico protegido.")
@@ -217,7 +216,7 @@ else:
                 "Probabilidad EDGE", ascending=False
             )
             st.markdown(f"**🔎 Radar EDGE · {len(radar)} selecciones con probabilidad ≥90%**")
-            radar["Probabilidad EDGE"] = radar["Probabilidad EDGE"].map(lambda value: f"{value:.1%}")
+            # Formatear una sola vez; un segundo map intentaba operar sobre texto y causaba ValueError.
             if radar.empty:
                 st.caption("Ningún mercado de esta jornada alcanza el umbral mínimo de 90.00%.")
             else:
