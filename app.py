@@ -117,6 +117,9 @@ st.set_page_config(
     layout="wide"
 )
 
+from navigation_ui import render_back_to_top
+render_back_to_top()
+
 st.markdown("""
 <style>
 .stApp {
