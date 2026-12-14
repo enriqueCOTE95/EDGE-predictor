@@ -555,7 +555,7 @@ else:
         st.dataframe(
             grouped[["Familia de mercado", "Mercado", "Rango de probabilidad",
                      "Ganadas", "Fallidas", "Selecciones", "Tasa de acierto",
-                     "Probabilidad media", "Brecha de calibración", "Brier Score", "Log Loss"]],
+                     "Brecha de calibración", "Brier Score", "Log Loss", "Probabilidad media"]],
             use_container_width=True, hide_index=True,
         )
         st.caption("Brecha negativa = el acierto observado quedó por debajo de la probabilidad anunciada. Brier Score y Log Loss evalúan la calidad probabilística (menor es mejor). Las selecciones de un mismo partido/mercado no son observaciones independientes.")
