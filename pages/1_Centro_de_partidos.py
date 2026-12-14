@@ -590,4 +590,15 @@ else:
     ]
     visible_columns = [c for c in visible_columns if c in display_audit.columns]
     st.caption(f"Mostrando {len(display_audit)} selecciones; cada selección se cuenta una sola vez por fotografía del partido.")
-    st.dataframe(display_audit[visible_columns], use_container_width=True, hide_index=True)
+    st.dataframe(
+        display_audit[visible_columns],
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "Mercado": st.column_config.TextColumn(
+                "Mercado",
+                width="large",
+                help="Nombre completo del mercado para evitar que se corte en pantalla.",
+            ),
+        },
+    )
