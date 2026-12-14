@@ -468,7 +468,7 @@ else:
         view_df["Partido"] = view_df["home_team"].astype(str) + " vs " + view_df["away_team"].astype(str)
         view_df["Marcador"] = view_df.apply(lambda r: f"{r['actual_home_score']} - {r['actual_away_score']}" if str(r.get("actual_home_score", "")).strip() and str(r.get("actual_away_score", "")).strip() else "—", axis=1)
         show = view_df.rename(columns={"competition":"Competición","market":"Mercado","selection":"Selección","status":"Resultado","kickoff_utc":"Inicio UTC"})
-        st.dataframe(show[["capture_date_local","Inicio UTC","Competición","Partido","Selección","Probabilidad EDGE","Resultado","Marcador"]].rename(columns={"capture_date_local":"Captura"}), use_container_width=True, hide_index=True)
+        st.dataframe(show[["capture_date_local","Inicio UTC","Competición","Partido","Selección","Resultado","Marcador","Probabilidad EDGE"]].rename(columns={"capture_date_local":"Captura"}), use_container_width=True, hide_index=True)
         odds_df = featured_df.copy()
         odds_df["odds_decimal"] = pd.to_numeric(odds_df["odds_decimal"], errors="coerce")
         priced = odds_df[odds_df["odds_decimal"].notna() & (odds_df["odds_decimal"] > 1)].copy()
@@ -585,8 +585,8 @@ else:
     })
     visible_columns = [
         "Capturado UTC", "Inicio UTC", "competition", "Partido", "Familia",
-        "Mercado", "Selección", "Probabilidad EDGE", "Rango", "Resultado",
-        "Goles local", "Goles visitante",
+        "Mercado", "Selección", "Rango", "Resultado",
+        "Goles local", "Goles visitante", "Probabilidad EDGE",
     ]
     visible_columns = [c for c in visible_columns if c in display_audit.columns]
     st.caption(f"Mostrando {len(display_audit)} selecciones; cada selección se cuenta una sola vez por fotografía del partido.")
