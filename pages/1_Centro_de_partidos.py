@@ -522,15 +522,31 @@ else:
     if settled.empty:
         st.info("Aún no hay suficientes partidos finalizados para calcular tasas de acierto.")
     else:
+        settled["outcome"] = (settled["status"] == "WON").astype(float)
+        settled["p_clipped"] = settled["probability"].clip(1e-15, 1 - 1e-15)
+        settled["brier_component"] = (settled["p_clipped"] - settled["outcome"]) ** 2
+        settled["log_loss_component"] = -(
+            settled["outcome"] * settled["p_clipped"].map(__import__("math").log)
+            + (1 - settled["outcome"]) * (1 - settled["p_clipped"]).map(__import__("math").log)
+        )
         grouped = settled.groupby(["market_group", "market", "probability_band"], dropna=False).agg(
             Ganadas=("status", lambda x: int((x == "WON").sum())),
             Fallidas=("status", lambda x: int((x == "LOST").sum())),
             Selecciones=("status", "count"),
+            **{
+                "Probabilidad media": ("probability", "mean"),
+                "Brier Score": ("brier_component", "mean"),
+                "Log Loss": ("log_loss_component", "mean"),
+            },
         ).reset_index()
         grouped["Tasa de acierto"] = (
             grouped["Ganadas"] / (grouped["Ganadas"] + grouped["Fallidas"])
         )
-        grouped["Tasa de acierto"] = grouped["Tasa de acierto"].map(lambda x: f"{x:.2%}")
+        grouped["Brecha de calibración"] = grouped["Tasa de acierto"] - grouped["Probabilidad media"]
+        for col in ("Tasa de acierto", "Probabilidad media", "Brecha de calibración"):
+            grouped[col] = grouped[col].map(lambda x: f"{x:+.2%}" if col == "Brecha de calibración" else f"{x:.2%}")
+        for col in ("Brier Score", "Log Loss"):
+            grouped[col] = grouped[col].map(lambda x: f"{x:.4f}")
         grouped = grouped.rename(columns={
             "market_group": "Familia de mercado",
             "market": "Mercado",
@@ -538,9 +554,11 @@ else:
         })
         st.dataframe(
             grouped[["Familia de mercado", "Mercado", "Rango de probabilidad",
-                     "Ganadas", "Fallidas", "Selecciones", "Tasa de acierto"]],
+                     "Ganadas", "Fallidas", "Selecciones", "Tasa de acierto",
+                     "Probabilidad media", "Brecha de calibración", "Brier Score", "Log Loss"]],
             use_container_width=True, hide_index=True,
         )
+        st.caption("Brecha negativa = el acierto observado quedó por debajo de la probabilidad anunciada. Brier Score y Log Loss evalúan la calidad probabilística (menor es mejor). Las selecciones de un mismo partido/mercado no son observaciones independientes.")
 
     st.markdown("**Explorar selecciones individuales**")
     market_groups = ["Todos"] + sorted(x for x in audit_df["market_group"].dropna().unique() if str(x))
