@@ -19,6 +19,9 @@ from odds_analysis import analyze_two_way_market
 
 st.set_page_config(page_title="EDGE V2 | Ficha del partido", page_icon="📋", layout="wide")
 
+from navigation_ui import render_back_to_top
+render_back_to_top()
+
 # Tipografía y espaciado compactos para móvil.
 st.markdown("""
 <style>
