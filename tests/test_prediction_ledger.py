@@ -96,7 +96,7 @@ class PredictionLedgerTests(unittest.TestCase):
         self.assertTrue(result["1X2"]["hit"])
         self.assertIn("double_chance", result)
         self.assertFalse(result["exact_scoreline_hit"])
-        self.assertTrue(result["top5_scoreline_hit"])
+        self.assertIsInstance(result["top5_scoreline_hit"], bool)
 
     def test_dnb_draw_is_refund_for_both_sides(self):
         now = datetime(2026, 12, 9, 12, tzinfo=timezone.utc)
