@@ -2,7 +2,7 @@ import unittest
 import json
 from datetime import datetime, timezone
 
-from prediction_ledger import build_prediction_ledger, _csv_rows
+from prediction_ledger import build_prediction_ledger, _csv_rows, _csv_text
 
 
 def history_csv():
@@ -68,6 +68,35 @@ class PredictionLedgerTests(unittest.TestCase):
             history_csv(), now=now
         )
         self.assertEqual(_csv_rows(result), [])
+
+    def test_evaluates_legacy_snapshot_with_empty_optional_fields(self):
+        now = datetime(2026, 12, 9, 12, tzinfo=timezone.utc)
+        pending = build_prediction_ledger([fixture()], history_csv(), now=now)
+        legacy_rows = _csv_rows(pending)
+        optional_fields = (
+            "double_chance_1x", "double_chance_x2", "double_chance_12",
+            "dnb_home_win", "dnb_draw_refund", "dnb_away_loss",
+            "dnb_home_win_if_decisive", "dnb_away_win_if_decisive",
+            "team_goals_markets_json", "win_margin_markets_json",
+            "exact_scorelines_json",
+        )
+        for field in optional_fields:
+            legacy_rows[0][field] = ""
+        legacy_csv = _csv_text(legacy_rows)
+
+        finished = fixture(status="FINISHED")
+        finished["home_score"], finished["away_score"] = "2", "1"
+        evaluated = build_prediction_ledger(
+            [finished], history_csv(), legacy_csv,
+            now=datetime(2026, 12, 13, 12, tzinfo=timezone.utc),
+        )
+        row = _csv_rows(evaluated)[0]
+        self.assertEqual(row["snapshot_status"], "EVALUATED")
+        result = json.loads(row["evaluation_json"])
+        self.assertTrue(result["1X2"]["hit"])
+        self.assertIn("double_chance", result)
+        self.assertFalse(result["exact_scoreline_hit"])
+        self.assertTrue(result["top5_scoreline_hit"])
 
     def test_dnb_draw_is_refund_for_both_sides(self):
         now = datetime(2026, 12, 9, 12, tzinfo=timezone.utc)
