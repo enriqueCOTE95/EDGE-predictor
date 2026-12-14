@@ -44,7 +44,8 @@ hr {margin: .4rem 0 !important;}
 </style>
 """, unsafe_allow_html=True)
 
-from navigation_ui import render_back_to_top\nrender_back_to_top()
+from navigation_ui import render_back_to_top
+render_back_to_top()
 st.title("🏟️ Centro de partidos")
 st.caption("Calendario y resultados recibidos por el sincronizador independiente de EDGE V2.")
 st.info("Esta pantalla consulta exclusivamente el calendario incremental. No modifica ni utiliza el histórico protegido.")
