@@ -6,6 +6,9 @@ from lineup_data_audit import COMPETITIONS, fetch_competition_coverage
 
 st.set_page_config(page_title="EDGE V2 | Cobertura de alineaciones", page_icon="🧩", layout="wide")
 
+from navigation_ui import render_back_to_top
+render_back_to_top()
+
 
 def test_api_football_auth():
     """Prueba /status desde esta página sin depender de imports de api_client."""
