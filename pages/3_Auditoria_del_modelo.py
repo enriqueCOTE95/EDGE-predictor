@@ -12,6 +12,38 @@ st.set_page_config(page_title="EDGE V2 | Auditoría del modelo", page_icon="📊
 
 from navigation_ui import render_back_to_top
 render_back_to_top()
+
+st.markdown("""
+<style>
+/* EDGE compact mobile-first: reduce typography, vertical rhythm and card height. */
+.block-container {padding-top: 1.15rem !important; padding-bottom: 1rem !important; max-width: 1500px;}
+html, body, [class*="css"] {font-size: 13px !important;}
+[data-testid="stAppViewContainer"] .main .block-container {gap: .45rem !important;}
+h1 {font-size: 1.45rem !important; line-height: 1.2 !important; margin: 0 0 .35rem 0 !important;}
+h2 {font-size: 1.18rem !important; line-height: 1.2 !important; margin: .55rem 0 .25rem 0 !important;}
+h3 {font-size: 1.02rem !important; line-height: 1.2 !important; margin: .35rem 0 .2rem 0 !important;}
+p, label, li, [data-testid="stCaptionContainer"], [data-testid="stMarkdownContainer"] {font-size: .82rem !important; line-height: 1.28 !important;}
+[data-testid="stMetric"] {padding: 5px 7px !important; min-height: 0 !important; gap: 1px !important;}
+[data-testid="stMetricLabel"] {font-size: .72rem !important; line-height: 1.15 !important;}
+[data-testid="stMetricValue"] {font-size: 1.08rem !important; line-height: 1.15 !important;}
+[data-testid="stMetricDelta"] {font-size: .68rem !important;}
+[data-testid="stVerticalBlock"] {gap: .42rem !important;}
+[data-testid="stHorizontalBlock"] {gap: .45rem !important;}
+div[data-testid="stVerticalBlockBorderWrapper"] {padding: .48rem .58rem !important; border-radius: 9px !important;}
+[data-testid="stExpander"] details summary {padding: .35rem .55rem !important; font-size: .82rem !important;}
+[data-testid="stSelectbox"] label, [data-testid="stTextInput"] label {font-size: .78rem !important;}
+[data-testid="stDataFrame"] {font-size: .76rem !important;}
+.stButton button {min-height: 2rem !important; padding: .25rem .55rem !important; font-size: .8rem !important;}
+hr {margin: .4rem 0 !important;}
+@media (max-width: 700px) {
+  .block-container {padding-left: .65rem !important; padding-right: .65rem !important;}
+  h1 {font-size: 1.25rem !important;}
+  h2 {font-size: 1.05rem !important;}
+  [data-testid="stMetricValue"] {font-size: .98rem !important;}
+  [data-testid="stMetric"] {padding: 4px 5px !important;}
+}
+</style>
+""", unsafe_allow_html=True)
 st.title("📊 Auditoría del modelo")
 st.caption(
     "Evaluación cronológica: cada pronóstico se reconstruye usando solo partidos "
