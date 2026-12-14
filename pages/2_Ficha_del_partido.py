@@ -16,6 +16,7 @@ from historical_analysis import (
 )
 from poisson_engine import predict_match
 from odds_analysis import analyze_two_way_market
+from match_export import build_match_excel, build_match_pdf
 
 st.set_page_config(page_title="EDGE V2 | Ficha del partido", page_icon="📋", layout="wide")
 
@@ -546,6 +547,49 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                         "el backtest global ni demuestra rentabilidad."
                     )
     
+                # Descargas integrales: todos los mercados del pronóstico de este partido.
+                export_metadata = {
+                    "competition": match.get("competition", ""),
+                    "country": match.get("country", ""),
+                    "season": match.get("season", ""),
+                    "kickoff_mexico": kickoff.strftime("%d/%m/%Y %H:%M") if pd.notna(kickoff) else "No disponible",
+                    "status": status,
+                    "source": match.get("source", ""),
+                    "source_match_id": match.get("source_match_id", ""),
+                    "generated_at": datetime.now(ZoneInfo("America/Mexico_City")).strftime("%d/%m/%Y %H:%M:%S"),
+                    "model_version": prediction.get("model_version", "Poisson experimental"),
+                    "venue": match.get("venue", ""),
+                    "home_team": match.get("home_team", ""),
+                    "away_team": match.get("away_team", ""),
+                }
+                excel_bytes = build_match_excel(export_metadata, prediction)
+                pdf_bytes = build_match_pdf(export_metadata, prediction)
+                st.markdown("##### 📥 Descargar pronóstico completo")
+                st.caption("Un solo archivo con todos los mercados, probabilidades y marcadores exactos.")
+                export_col1, export_col2 = st.columns(2)
+                safe_match_name = "{}_vs_{}".format(
+                    str(match.get("home_team", "local")).replace(" ", "_"),
+                    str(match.get("away_team", "visitante")).replace(" ", "_"),
+                )
+                with export_col1:
+                    st.download_button(
+                        "⬇️ Excel completo",
+                        data=excel_bytes,
+                        file_name="EDGE_{}_pronostico_completo.xlsx".format(safe_match_name),
+                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        key="full_excel_{}".format(selected_key),
+                        use_container_width=True,
+                    )
+                with export_col2:
+                    st.download_button(
+                        "⬇️ PDF completo",
+                        data=pdf_bytes,
+                        file_name="EDGE_{}_pronostico_completo.pdf".format(safe_match_name),
+                        mime="application/pdf",
+                        key="full_pdf_{}".format(selected_key),
+                        use_container_width=True,
+                    )
+
                 st.caption(
                     f"λ local: {prediction['home_lambda']:.2f} · "
                     f"λ visitante: {prediction['away_lambda']:.2f} · "
