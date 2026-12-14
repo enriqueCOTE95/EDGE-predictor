@@ -2,6 +2,7 @@
 import math
 import json
 import os
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -26,17 +27,33 @@ render_back_to_top()
 # Tipografía y espaciado compactos para móvil.
 st.markdown("""
 <style>
-html, body, [class*="css"] { font-size: 0.86rem; }
-.block-container { padding-top: 1rem; padding-bottom: 1.25rem; max-width: 1100px; }
-h1 { font-size: 1.5rem !important; line-height: 1.15 !important; }
-h2 { font-size: 1.2rem !important; line-height: 1.15 !important; }
-h3 { font-size: 1.02rem !important; line-height: 1.15 !important; }
-h4, h5 { font-size: 0.92rem !important; line-height: 1.15 !important; }
-[data-testid="stMetric"] { padding: 0.25rem 0.4rem; }
-[data-testid="stMetricLabel"] { font-size: 0.7rem !important; }
-[data-testid="stMetricValue"] { font-size: 1.15rem !important; }
-[data-testid="stCaptionContainer"] { font-size: 0.7rem !important; }
-.stButton button { min-height: 2rem; padding: 0.2rem 0.55rem; font-size: 0.8rem; }
+/* EDGE compact mobile-first: reduce typography, vertical rhythm and card height. */
+.block-container {padding-top: 1.15rem !important; padding-bottom: 1rem !important; max-width: 1500px;}
+html, body, [class*="css"] {font-size: 13px !important;}
+[data-testid="stAppViewContainer"] .main .block-container {gap: .45rem !important;}
+h1 {font-size: 1.45rem !important; line-height: 1.2 !important; margin: 0 0 .35rem 0 !important;}
+h2 {font-size: 1.18rem !important; line-height: 1.2 !important; margin: .55rem 0 .25rem 0 !important;}
+h3 {font-size: 1.02rem !important; line-height: 1.2 !important; margin: .35rem 0 .2rem 0 !important;}
+p, label, li, [data-testid="stCaptionContainer"], [data-testid="stMarkdownContainer"] {font-size: .82rem !important; line-height: 1.28 !important;}
+[data-testid="stMetric"] {padding: 5px 7px !important; min-height: 0 !important; gap: 1px !important;}
+[data-testid="stMetricLabel"] {font-size: .72rem !important; line-height: 1.15 !important;}
+[data-testid="stMetricValue"] {font-size: 1.08rem !important; line-height: 1.15 !important;}
+[data-testid="stMetricDelta"] {font-size: .68rem !important;}
+[data-testid="stVerticalBlock"] {gap: .42rem !important;}
+[data-testid="stHorizontalBlock"] {gap: .45rem !important;}
+div[data-testid="stVerticalBlockBorderWrapper"] {padding: .48rem .58rem !important; border-radius: 9px !important;}
+[data-testid="stExpander"] details summary {padding: .35rem .55rem !important; font-size: .82rem !important;}
+[data-testid="stSelectbox"] label, [data-testid="stTextInput"] label {font-size: .78rem !important;}
+[data-testid="stDataFrame"] {font-size: .76rem !important;}
+.stButton button {min-height: 2rem !important; padding: .25rem .55rem !important; font-size: .8rem !important;}
+hr {margin: .4rem 0 !important;}
+@media (max-width: 700px) {
+  .block-container {padding-left: .65rem !important; padding-right: .65rem !important;}
+  h1 {font-size: 1.25rem !important;}
+  h2 {font-size: 1.05rem !important;}
+  [data-testid="stMetricValue"] {font-size: .98rem !important;}
+  [data-testid="stMetric"] {padding: 4px 5px !important;}
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -162,6 +179,67 @@ if selected_calendar.empty:
 
 if st.session_state.get("calendar_selected_key") not in selected_calendar["record_key"].tolist():
     st.session_state["calendar_selected_key"] = None
+
+
+def render_full_prediction_downloads(match, prediction, key_suffix):
+    """Muestra descargas integrales junto al pronóstico visible del partido."""
+    kickoff = match.get("kickoff_mexico")
+    if kickoff is None or pd.isna(kickoff):
+        kickoff_label = "No disponible"
+    elif hasattr(kickoff, "strftime"):
+        kickoff_label = kickoff.strftime("%d/%m/%Y %H:%M")
+    else:
+        kickoff_label = str(kickoff)
+
+    def clean(value):
+        return "" if value is None or pd.isna(value) else str(value)
+
+    metadata = {
+        "competition": clean(match.get("competition")),
+        "country": clean(match.get("country")),
+        "season": clean(match.get("season")),
+        "kickoff_mexico": kickoff_label,
+        "status": clean(match.get("status")),
+        "source": clean(match.get("source")),
+        "source_match_id": clean(match.get("source_match_id")),
+        "generated_at": datetime.now(ZoneInfo("America/Mexico_City")).strftime("%d/%m/%Y %H:%M:%S"),
+        "model_version": clean(prediction.get("model_version") or prediction.get("model") or "Poisson experimental"),
+        "venue": clean(match.get("venue")),
+        "home_team": clean(match.get("home_team")),
+        "away_team": clean(match.get("away_team")),
+    }
+    try:
+        excel_bytes = build_match_excel(metadata, prediction)
+        pdf_bytes = build_match_pdf(metadata, prediction)
+    except Exception as exc:
+        st.error("No se pudieron preparar los archivos completos: {}".format(exc))
+        return
+
+    st.markdown("##### 📥 Pronóstico completo · Descargar")
+    st.caption("Incluye todos los mercados disponibles, líneas, goles esperados y marcadores exactos.")
+    safe_name = re.sub(
+        r"[^A-Za-z0-9_-]+", "_",
+        "{}_vs_{}".format(metadata["home_team"], metadata["away_team"])
+    ).strip("_") or "partido"
+    col_excel, col_pdf = st.columns(2, gap="small")
+    with col_excel:
+        st.download_button(
+            "⬇️ Excel completo",
+            data=excel_bytes,
+            file_name="EDGE_{}_completo.xlsx".format(safe_name),
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            key="edge_full_excel_{}".format(key_suffix),
+            use_container_width=True,
+        )
+    with col_pdf:
+        st.download_button(
+            "⬇️ PDF completo",
+            data=pdf_bytes,
+            file_name="EDGE_{}_completo.pdf".format(safe_name),
+            mime="application/pdf",
+            key="edge_full_pdf_{}".format(key_suffix),
+            use_container_width=True,
+        )
 
 
 def render_match_detail(match, historical_csv, selected_key, prediction_ledger=None):
@@ -349,24 +427,47 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                         }
                     prediction["total_goals_markets"] = legacy_markets
                 st.success("Muestra mínima alcanzada: estimación Poisson experimental disponible.")
-                # Probabilidades 1X2 en una sola fila compacta.
-                pcols = st.columns([1, 0.8, 1], gap="small")
-                pcols[0].metric("Gana local", f"{prediction['home_win']:.1%}")
-                pcols[1].metric("Empate", f"{prediction['draw']:.1%}")
-                pcols[2].metric("Gana visita", f"{prediction['away_win']:.1%}")
-                dc = st.columns(3, gap="small")
-                dc[0].metric("Doble oportunidad 1X", f"{prediction['double_chance_1x']:.1%}")
-                dc[1].metric("Doble oportunidad X2", f"{prediction['double_chance_x2']:.1%}")
-                dc[2].metric("Doble oportunidad 12", f"{prediction['double_chance_12']:.1%}")
-                dnb = st.columns(3, gap="small")
-                dnb[0].metric("DNB local · Gana", f"{prediction['dnb_home_win']:.1%}")
-                dnb[1].metric("DNB · Devuelve", f"{prediction['dnb_draw_refund']:.1%}")
-                dnb[2].metric("DNB local · Pierde", f"{prediction['dnb_away_loss']:.1%}")
-                st.caption("Para DNB visitante se invierten las probabilidades de ganar y perder; el empate siempre devuelve la apuesta.")
-                mcols = st.columns(3, gap="small")
-                mcols[0].metric("Over 2.5", f"{prediction['over_2_5']:.1%}")
-                mcols[1].metric("Ambos anotan", f"{prediction['btts_yes']:.1%}")
-                mcols[2].metric("Goles esperados", f"{prediction['expected_total']:.2f}")
+                # Resumen de mercados en tablas compactas, siguiendo el formato del Centro.
+                render_full_prediction_downloads(match, prediction, "detail_{}".format(selected_key))
+                result_rows = [
+                    {
+                        "Mercado": "1X2",
+                        "Local": "{:.1%}".format(prediction["home_win"]),
+                        "Empate": "{:.1%}".format(prediction["draw"]),
+                        "Visitante": "{:.1%}".format(prediction["away_win"]),
+                        "12": "—",
+                    },
+                    {
+                        "Mercado": "Doble oportunidad",
+                        "Local": "{:.1%}".format(prediction["double_chance_1x"]),
+                        "Empate": "—",
+                        "Visitante": "{:.1%}".format(prediction["double_chance_x2"]),
+                        "12": "{:.1%}".format(prediction["double_chance_12"]),
+                    },
+                    {
+                        "Mercado": "DNB (condicional)",
+                        "Local": "{:.1%}".format(prediction["dnb_home_win_if_decisive"]),
+                        "Empate": "Devolución {:.1%}".format(prediction["dnb_draw_refund"]),
+                        "Visitante": "{:.1%}".format(prediction["dnb_away_win_if_decisive"]),
+                        "12": "—",
+                    },
+                ]
+                st.dataframe(pd.DataFrame(result_rows), use_container_width=True, hide_index=True, height=145)
+                goals_summary = pd.DataFrame([
+                    {
+                        "Mercado": "Ambos anotan",
+                        "Sí / Over": "{:.1%}".format(prediction["btts_yes"]),
+                        "No / Under": "{:.1%}".format(prediction["btts_no"]),
+                        "Goles esperados": "{:.2f}".format(prediction["expected_total"]),
+                    },
+                    {
+                        "Mercado": "Total 2.5 goles",
+                        "Sí / Over": "{:.1%}".format(prediction["over_2_5"]),
+                        "No / Under": "{:.1%}".format(prediction["under_2_5"]),
+                        "Goles esperados": "{:.2f}".format(prediction["expected_total"]),
+                    },
+                ])
+                st.dataframe(goals_summary, use_container_width=True, hide_index=True, height=112)
     
                 st.markdown("##### Escalera de goles totales")
                 st.caption(
@@ -547,49 +648,6 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                         "el backtest global ni demuestra rentabilidad."
                     )
     
-                # Descargas integrales: todos los mercados del pronóstico de este partido.
-                export_metadata = {
-                    "competition": match.get("competition", ""),
-                    "country": match.get("country", ""),
-                    "season": match.get("season", ""),
-                    "kickoff_mexico": kickoff.strftime("%d/%m/%Y %H:%M") if pd.notna(kickoff) else "No disponible",
-                    "status": status,
-                    "source": match.get("source", ""),
-                    "source_match_id": match.get("source_match_id", ""),
-                    "generated_at": datetime.now(ZoneInfo("America/Mexico_City")).strftime("%d/%m/%Y %H:%M:%S"),
-                    "model_version": prediction.get("model_version", "Poisson experimental"),
-                    "venue": match.get("venue", ""),
-                    "home_team": match.get("home_team", ""),
-                    "away_team": match.get("away_team", ""),
-                }
-                excel_bytes = build_match_excel(export_metadata, prediction)
-                pdf_bytes = build_match_pdf(export_metadata, prediction)
-                st.markdown("##### 📥 Descargar pronóstico completo")
-                st.caption("Un solo archivo con todos los mercados, probabilidades y marcadores exactos.")
-                export_col1, export_col2 = st.columns(2)
-                safe_match_name = "{}_vs_{}".format(
-                    str(match.get("home_team", "local")).replace(" ", "_"),
-                    str(match.get("away_team", "visitante")).replace(" ", "_"),
-                )
-                with export_col1:
-                    st.download_button(
-                        "⬇️ Excel completo",
-                        data=excel_bytes,
-                        file_name="EDGE_{}_pronostico_completo.xlsx".format(safe_match_name),
-                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        key="full_excel_{}".format(selected_key),
-                        use_container_width=True,
-                    )
-                with export_col2:
-                    st.download_button(
-                        "⬇️ PDF completo",
-                        data=pdf_bytes,
-                        file_name="EDGE_{}_pronostico_completo.pdf".format(safe_match_name),
-                        mime="application/pdf",
-                        key="full_pdf_{}".format(selected_key),
-                        use_container_width=True,
-                    )
-
                 st.caption(
                     f"λ local: {prediction['home_lambda']:.2f} · "
                     f"λ visitante: {prediction['away_lambda']:.2f} · "
@@ -697,6 +755,9 @@ for day, day_frame in calendar_days.groupby("fecha_local", sort=False):
                             else "VISTA PREVIA · aún no archivada por la sincronización"
                         )
                         st.caption(source_label)
+                        render_full_prediction_downloads(
+                            fixture, preview, "calendar_{}".format(fixture["record_key"])
+                        )
                         st.caption(
                             'EDGE · 1X2: Local {:.0%} | Empate {:.0%} | Visitante {:.0%} · '
                             'Goles esperados: {:.2f}'.format(
