@@ -67,9 +67,9 @@ def _evaluate(snapshot, fixture, evaluated_at):
         predicted = max(p, key=p.get)
         actual = "home_win" if hg > ag else "draw" if hg == ag else "away_win"
         dc_predictions = {
-            "1X": float(snapshot.get("double_chance_1x", p["home_win"] + p["draw"])) >= 0.5,
-            "X2": float(snapshot.get("double_chance_x2", p["draw"] + p["away_win"])) >= 0.5,
-            "12": float(snapshot.get("double_chance_12", p["home_win"] + p["away_win"])) >= 0.5,
+            "1X": float(snapshot.get("double_chance_1x") or (p["home_win"] + p["draw"])) >= 0.5,
+            "X2": float(snapshot.get("double_chance_x2") or (p["draw"] + p["away_win"])) >= 0.5,
+            "12": float(snapshot.get("double_chance_12") or (p["home_win"] + p["away_win"])) >= 0.5,
         }
         dc_actual = {
             "1X": actual in {"home_win", "draw"},
@@ -86,9 +86,9 @@ def _evaluate(snapshot, fixture, evaluated_at):
                 "home": {
                     "outcome": "win" if hg > ag else "refund" if hg == ag else "loss",
                     "probabilities": {
-                        "win": float(snapshot.get("dnb_home_win", p["home_win"])),
-                        "refund": float(snapshot.get("dnb_draw_refund", p["draw"])),
-                        "loss": float(snapshot.get("dnb_away_loss", p["away_win"])),
+                        "win": float(snapshot.get("dnb_home_win") or p["home_win"]),
+                        "refund": float(snapshot.get("dnb_draw_refund") or p["draw"]),
+                        "loss": float(snapshot.get("dnb_away_loss") or p["away_win"]),
                     },
                 },
                 "away": {
