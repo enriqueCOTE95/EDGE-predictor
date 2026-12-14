@@ -94,9 +94,9 @@ def _evaluate(snapshot, fixture, evaluated_at):
                 "away": {
                     "outcome": "win" if ag > hg else "refund" if hg == ag else "loss",
                     "probabilities": {
-                        "win": float(snapshot.get("dnb_away_loss", p["away_win"])),
-                        "refund": float(snapshot.get("dnb_draw_refund", p["draw"])),
-                        "loss": float(snapshot.get("dnb_home_win", p["home_win"])),
+                        "win": float(snapshot.get("dnb_away_loss") or p["away_win"]),
+                        "refund": float(snapshot.get("dnb_draw_refund") or p["draw"]),
+                        "loss": float(snapshot.get("dnb_home_win") or p["home_win"]),
                     },
                 },
             },
