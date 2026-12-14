@@ -9,12 +9,9 @@ from match_export import build_match_excel, build_match_pdf
 class MatchExportTests(unittest.TestCase):
     def setUp(self):
         self.metadata = {
-            "home_team": "Atalanta",
-            "away_team": "Inter",
-            "competition": "Serie A",
-            "country": "Italia",
-            "kickoff_mexico": "14/12/2026 12:00",
-            "status": "SCHEDULED",
+            "home_team": "Atalanta", "away_team": "Inter",
+            "competition": "Serie A", "country": "Italia",
+            "kickoff_mexico": "14/12/2026 12:00", "status": "SCHEDULED",
             "model_version": "Poisson experimental",
             "generated_at": "14/12/2026 11:00:00",
         }
@@ -42,21 +39,22 @@ class MatchExportTests(unittest.TestCase):
             ],
         }
 
-    def test_excel_contains_complete_market_and_score_sheets(self):
+    def test_excel_contains_all_markets_and_compact_sheets(self):
         data = build_match_excel(self.metadata, self.prediction)
-        workbook = load_workbook(BytesIO(data), read_only=True)
-        self.assertIn("Resumen", workbook.sheetnames)
-        self.assertIn("Todos los mercados", workbook.sheetnames)
-        self.assertIn("Marcadores exactos", workbook.sheetnames)
-        self.assertIn("Matriz 0 a 6", workbook.sheetnames)
-        markets = list(workbook["Todos los mercados"].values)
+        workbook = load_workbook(BytesIO(data), read_only=False)
+        self.assertEqual(workbook.sheetnames, ["Resumen", "Mercados", "Marcadores", "Matriz 0-6"])
+        markets = list(workbook["Mercados"].values)
         self.assertTrue(any(row[0] == "Goles totales" for row in markets))
         self.assertTrue(any(row[0] == "Margen" for row in markets))
+        self.assertFalse(workbook["Mercados"].sheet_view.showGridLines)
+        self.assertLessEqual(workbook["Mercados"].row_dimensions[2].height, 16)
+        self.assertEqual(workbook["Resumen"].sheet_view.zoomScale, 90)
 
-    def test_pdf_is_valid_pdf_payload(self):
+    def test_pdf_is_valid_and_compact_pdf_payload(self):
         data = build_match_pdf(self.metadata, self.prediction)
         self.assertTrue(data.startswith(b"%PDF"))
         self.assertGreater(len(data), 1000)
+        self.assertLess(len(data), 100000)
 
 
 if __name__ == "__main__":
