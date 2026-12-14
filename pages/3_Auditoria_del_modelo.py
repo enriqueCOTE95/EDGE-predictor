@@ -9,6 +9,9 @@ from live_data import load_historical_csv
 from model_validation import walk_forward_backtest
 
 st.set_page_config(page_title="EDGE V2 | Auditoría del modelo", page_icon="📊", layout="wide")
+
+from navigation_ui import render_back_to_top
+render_back_to_top()
 st.title("📊 Auditoría del modelo")
 st.caption(
     "Evaluación cronológica: cada pronóstico se reconstruye usando solo partidos "
