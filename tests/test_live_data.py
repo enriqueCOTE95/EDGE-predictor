@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch, Mock
-from live_data import load_live_matches, load_sync_state, _read_file, has_confirmed_final_score
+from live_data import load_live_matches, load_sync_state, load_historical_csv, _read_file, has_confirmed_final_score
 
 
 class LiveDataTests(unittest.TestCase):
@@ -17,6 +17,21 @@ class LiveDataTests(unittest.TestCase):
     def test_branch_guard(self):
         with self.assertRaises(RuntimeError):
             _read_file("data/football_live_matches.csv", "token", "main")
+
+
+    @patch("live_data.requests.get")
+    def test_historical_csv_is_read_from_main(self, get):
+        import base64
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = {
+            "content": base64.b64encode(b"ID partido,Fecha UTC\\n1,2026-12-14T12:00:00Z\\n").decode(),
+            "encoding": "base64",
+        }
+        get.return_value = response
+        content = load_historical_csv("token", branch="edge-v2-development")
+        self.assertIn("2026-12-14", content)
+        self.assertEqual(get.call_args.kwargs["params"]["ref"], "main")
 
     @patch("live_data.requests.get")
     def test_load_csv_rows(self, get):
