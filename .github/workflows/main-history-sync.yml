@@ -1,6 +1,12 @@
 name: EDGE main - Actualización automática de resultados
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/update_main_history.py"
+      - ".github/workflows/main-history-sync.yml"
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
