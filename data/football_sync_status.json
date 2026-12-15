@@ -1,0 +1,17 @@
+{
+  "branch": "main",
+  "source": "football-data.org",
+  "last_success_utc": "2026-12-15T11:57:24.580533+00:00",
+  "queried_from": "2026-11-29",
+  "queried_through": "2026-12-15",
+  "api_matches_returned": 231,
+  "new_matches": 180,
+  "updated_matches": 51,
+  "total_unique_matches": 10954,
+  "csv_written": true,
+  "blocks": [
+    "2026-11-29..2026-12-08: 140 consultados, 89 nuevos, 51 actualizados",
+    "2026-12-09..2026-12-15: 91 consultados, 91 nuevos, 0 actualizados"
+  ],
+  "note": "No se modificaron el algoritmo, la interfaz ni football_progress.json."
+}
