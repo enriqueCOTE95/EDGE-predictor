@@ -76,6 +76,34 @@ def github_read(path,token):
         raise RuntimeError(f"No se pudo decodificar {path} como UTF-8 desde GitHub: {exc}") from exc
     return decoded,payload.get("sha")
 
+def github_read_main_history(token):
+    """Read-only access to the canonical historical CSV on main.
+
+    V2 operational files remain on edge-v2-development; only the shared
+    historical results source is read from main.
+    """
+    path = HISTORY_PATH
+    url = f"https://api.github.com/repos/{OWNER}/{REPO}/contents/{path}"
+    headers = _gh_headers(token)
+    response = requests.get(url, headers=headers, params={"ref": "main"}, timeout=TIMEOUT)
+    if response.status_code != 200:
+        raise RuntimeError(
+            f"No se pudo leer el histórico compartido de main: "
+            f"HTTP {response.status_code} {response.text[:300]}"
+        )
+    payload = response.json()
+    content = payload.get("content") or ""
+    if not content.strip() or payload.get("encoding") == "none":
+        raw_headers = dict(headers)
+        raw_headers["Accept"] = "application/vnd.github.raw+json"
+        raw = requests.get(url, headers=raw_headers, params={"ref": "main"}, timeout=60)
+        raw.raise_for_status()
+        return raw.content.decode("utf-8-sig"), payload.get("sha")
+    try:
+        return base64.b64decode(content).decode("utf-8-sig"), payload.get("sha")
+    except Exception as exc:
+        raise RuntimeError(f"El histórico de main no se pudo decodificar: {exc}") from exc
+
 def github_write(path,content,token,sha,message):
     if BRANCH!="edge-v2-development":
         raise RuntimeError("Bloqueo de seguridad: live sync solo escribe en edge-v2-development.")
@@ -262,7 +290,7 @@ def run_sync():
         raise RuntimeError("Falta EDGE_GITHUB_TOKEN para leer y publicar la sincronización.")
     today=utc_now().astimezone(MEXICO).date(); start,end=date_window(today)
     csv_data,csv_sha=github_read(LIVE_PATH,gh); state_data,state_sha=github_read(STATE_PATH,gh)
-    history_data,_=github_read(HISTORY_PATH,gh)
+    history_data,_=github_read_main_history(gh)
     predictions_data,_=github_read(PREDICTIONS_PATH,gh)
     featured_data,_=github_read(FEATURED_PATH,gh)
     all_markets_data,_=github_read(ALL_MARKETS_PATH,gh)
