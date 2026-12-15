@@ -91,6 +91,8 @@ jobs:
         run: python scripts/run_recency_sensitivity.py
       - name: Audit joint 1X2 multinomial temperature calibration (strictly out of sample)
         run: python scripts/run_1x2_calibration_audit.py
+      - name: Audit independent market calibration and cross-market coherence
+        run: python scripts/run_market_coherence_audit.py
       - name: Audit rest days and fixture congestion without changing production
         run: python scripts/run_rest_days_audit.py
       - name: Inventory historical competitions for lineup data coverage
@@ -110,6 +112,8 @@ jobs:
             reports/recency_sensitivity.md
             reports/1x2_calibration_audit.json
             reports/1x2_calibration_audit.md
+            reports/market_coherence_audit.json
+            reports/market_coherence_audit.md
             reports/rest_days_audit.json
             reports/rest_days_audit.md
             reports/lineup_data_inventory.json
