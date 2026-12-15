@@ -185,7 +185,7 @@ def main():
         "Se incluyen resultados por mercado en el JSON adjunto para revisión detallada.",
         "Los cambios solo se considerarán si mejoran de forma consistente las métricas probabilísticas, sin deteriorar mercados importantes ni la coherencia entre desenlaces.",
         "",
-        "No se modifica la configuración de producción. Esta auditoría compara la ventana live real de 5 partidos con ventanas alternativas sobre la misma muestra.");
+        "No se modifica la configuración de producción. Esta auditoría compara la ventana live real de 5 partidos con ventanas alternativas sobre la misma muestra.",
     ])
     OUT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"RECENCY_SENSITIVITY_JSON={OUT_JSON}")
