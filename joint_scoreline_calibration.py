@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
 
 def poisson_pmf(rate: float, max_goals: int = 10) -> list[float]:
     rate = float(rate)
@@ -109,18 +111,29 @@ def fit_temperature(rows: list[dict], *, candidates=None,
     if not rows:
         raise ValueError("Se requiere historial para ajustar la temperatura.")
     if candidates is None:
-        candidates = [round(0.70 + i * 0.025, 3) for i in range(33)]
+        candidates = [round(0.70 + i * 0.05, 3) for i in range(17)]
+    log_rows = []
+    actual_indices = []
+    for row in rows:
+        matrix = scoreline_distribution(
+            row["predicted_home_goals"], row["predicted_away_goals"],
+            temperature=1.0, max_goals=max_goals)
+        log_rows.append(np.log(np.maximum(
+            np.asarray(matrix, dtype=float).reshape(-1), 1e-300)))
+        hg, ag = int(row["actual_home_goals"]), int(row["actual_away_goals"])
+        if not (0 <= hg <= max_goals and 0 <= ag <= max_goals):
+            raise ValueError("Marcador real fuera del soporte del calibrador.")
+        actual_indices.append(hg * (max_goals + 1) + ag)
+    logp = np.vstack(log_rows)
+    actual = np.asarray(actual_indices, dtype=int)
     best_t, best_loss = 1.0, float("inf")
     for temperature in candidates:
-        losses = []
-        for row in rows:
-            matrix = scoreline_distribution(
-                row["predicted_home_goals"], row["predicted_away_goals"],
-                temperature=temperature, max_goals=max_goals)
-            losses.append(exact_score_nll(
-                matrix, int(row["actual_home_goals"]),
-                int(row["actual_away_goals"])))
-        mean_loss = sum(losses) / len(losses)
+        scaled = logp / float(temperature)
+        row_max = np.max(scaled, axis=1, keepdims=True)
+        log_normalizer = row_max[:, 0] + np.log(
+            np.exp(scaled - row_max).sum(axis=1))
+        losses = log_normalizer - scaled[np.arange(len(rows)), actual]
+        mean_loss = float(np.mean(losses))
         if mean_loss < best_loss:
             best_t, best_loss = float(temperature), mean_loss
     return best_t
