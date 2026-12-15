@@ -58,8 +58,32 @@ def _read_file(path, token, branch):
 
 
 def load_historical_csv(token, branch="edge-v2-development"):
-    """Lee el CSV histórico protegido sin permitir acceso a main desde V2."""
-    return _read_file(HISTORY_PATH, token, branch)
+    """Lee el histórico compartido de main en modo exclusivamente lectura.
+
+    El argumento branch se conserva por compatibilidad con las páginas V2,
+    pero el histórico oficial siempre procede de main. Los archivos operativos,
+    predicciones y estados de V2 continúan restringidos a edge-v2-development.
+    """
+    url = f"https://api.github.com/repos/{OWNER}/{REPO}/contents/{HISTORY_PATH}"
+    headers = _headers(token)
+    response = requests.get(url, headers=headers, params={"ref": "main"}, timeout=TIMEOUT)
+    if response.status_code != 200:
+        raise RuntimeError(
+            f"No se pudo leer el histórico oficial de main: "
+            f"HTTP {response.status_code} {response.text[:300]}"
+        )
+    payload = response.json()
+    content = payload.get("content") or ""
+    if not content.strip() or payload.get("encoding") == "none":
+        raw_headers = dict(headers)
+        raw_headers["Accept"] = "application/vnd.github.raw+json"
+        raw = requests.get(url, headers=raw_headers, params={"ref": "main"}, timeout=60)
+        raw.raise_for_status()
+        return raw.content.decode("utf-8-sig")
+    try:
+        return base64.b64decode(content).decode("utf-8-sig")
+    except Exception as exc:
+        raise RuntimeError(f"El histórico oficial de main no se pudo decodificar como UTF-8: {exc}") from exc
 
 
 def load_live_matches(token, branch="edge-v2-development"):
