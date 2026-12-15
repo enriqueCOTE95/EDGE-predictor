@@ -16,6 +16,9 @@ DATA = Path("data/football_history.csv")
 OUT_JSON = Path("reports/recency_sensitivity.json")
 OUT_MD = Path("reports/recency_sensitivity.md")
 SCENARIOS = [
+    # The live prediction ledger currently requests the last 5 venue-specific matches.
+    # Keep this scenario explicit so experiments are compared against the real live baseline.
+    ("live_5_equal", 5, None),
     ("current_10_equal", 10, None),
     ("10_half_life_5", 10, 5.0),
     ("10_half_life_3", 10, 3.0),
@@ -65,7 +68,7 @@ def main():
             team_recency_half_life=half_life,
         )
 
-    # Intersección exacta de partidos que los cinco modelos pudieron predecir.
+    # Intersección exacta de partidos que todos los escenarios pudieron predecir.
     key_sets = [
         {
             (str(item["kickoff"]), item["home_team_id"], item["away_team_id"],
@@ -120,8 +123,14 @@ def main():
         "first_test_kickoff": baseline["first_test_kickoff"],
         "last_test_kickoff": baseline["last_test_kickoff"],
         "production_configuration_unchanged": {
+            "window": 5,
+            "recency_half_life": None,
+            "source": "prediction_ledger.py: team_history(limit=5)",
+        },
+        "historical_reference_configuration": {
             "window": 10,
             "recency_half_life": None,
+            "source": "previous recency audit baseline",
         },
         "scenarios": metrics,
         "note": "Exploratory sensitivity audit. No scenario is activated automatically.",
@@ -176,7 +185,7 @@ def main():
         "Se incluyen resultados por mercado en el JSON adjunto para revisión detallada.",
         "Los cambios solo se considerarán si mejoran de forma consistente las métricas probabilísticas, sin deteriorar mercados importantes ni la coherencia entre desenlaces.",
         "",
-        "No se modifica la configuración de producción.",
+        "No se modifica la configuración de producción. Esta auditoría compara la ventana live real de 5 partidos con ventanas alternativas sobre la misma muestra.");
     ])
     OUT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"RECENCY_SENSITIVITY_JSON={OUT_JSON}")
