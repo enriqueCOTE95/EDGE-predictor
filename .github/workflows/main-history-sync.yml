@@ -1,0 +1,40 @@
+name: EDGE main - Actualización automática de resultados
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      from_date:
+        description: "Fecha inicial UTC para recuperar histórico (YYYY-MM-DD); vacío = actualización incremental"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: edge-main-history-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-main-history:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependency
+        run: python -m pip install --upgrade pip requests
+      - name: Synchronize and validate main historical results
+        env:
+          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          FOOTBALL_DATA_TOKEN: \${{ secrets.FOOTBALL_DATA_TOKEN }}
+          SYNC_FROM_DATE: \${{ inputs.from_date }}
+          SYNC_LOOKBACK_DAYS: "3"
+        run: python scripts/update_main_history.py
