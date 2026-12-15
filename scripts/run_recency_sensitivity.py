@@ -146,7 +146,7 @@ def main():
         "",
         f"- Partidos evaluados por escenario: **{n_matches}**",
         f"- Periodo: **{first_kickoff}** a **{last_kickoff}**",
-        "- Configuración de producción conservada: últimos 10 partidos, todos con el mismo peso.",
+        "- Configuración live actual conservada: últimos 5 partidos específicos de local/visitante, todos con el mismo peso.",
         "",
         "| Escenario | Log loss 1X2 | Brier 1X2 | Acierto 1X2 | MAE goles local | MAE goles visita | Top-5 marcador |",
         "|---|---:|---:|---:|---:|---:|---:|",
