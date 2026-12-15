@@ -49,6 +49,40 @@ jobs:
         run: python -m compileall -q app.py match_export.py live_sync.py live_data.py historical_analysis.py poisson_engine.py featured_recommendations.py all_market_ledger.py model_validation.py competition_market_audit.py odds_analysis.py prediction_ledger.py pages tests scripts
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+      - name: Load canonical main history for experiments (read-only)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import base64, csv, io, os, requests
+          from pathlib import Path
+
+          url = "https://api.github.com/repos/enriqueCOTE95/EDGE-predictor/contents/data/football_history.csv"
+          headers = {
+              "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+          response = requests.get(url, headers=headers, params={"ref": "main"}, timeout=60)
+          if response.status_code != 200:
+              raise RuntimeError(f"No se pudo leer el histórico de main: HTTP {response.status_code} {response.text[:300]}")
+          payload = response.json()
+          encoded = payload.get("content") or ""
+          if encoded.strip() and payload.get("encoding") != "none":
+              raw = base64.b64decode(encoded)
+          else:
+              raw_headers = dict(headers)
+              raw_headers["Accept"] = "application/vnd.github.raw+json"
+              raw_response = requests.get(url, headers=raw_headers, params={"ref": "main"}, timeout=90)
+              raw_response.raise_for_status()
+              raw = raw_response.content
+          raw.decode("utf-8-sig")
+          Path("data/football_history.csv").write_bytes(raw)
+          rows = list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))))
+          if not rows:
+              raise RuntimeError("El histórico de main llegó vacío; se cancela la auditoría.")
+          print(f"Fuente canónica: main | Partidos: {len(rows)} | Última fecha UTC: {max(row['Fecha UTC'] for row in rows)}")
+          PY
       - name: Evaluate historical football dataset and build calibration report
         run: python scripts/run_historical_backtest.py
       - name: Compare score-matrix limits 10 vs 15 on the same historical backtest
