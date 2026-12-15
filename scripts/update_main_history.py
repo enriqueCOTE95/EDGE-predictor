@@ -338,18 +338,28 @@ def main() -> None:
         "note": "No se modificaron el algoritmo, la interfaz ni football_progress.json.",
     }
     try:
-        _, status_sha = github_get(STATUS_PATH, github_token)
+        previous_status_content, status_sha = github_get(STATUS_PATH, github_token)
+        previous_status = json.loads(previous_status_content)
     except RuntimeError as exc:
         if "HTTP 404" not in str(exc):
             raise
+        previous_status = {}
         status_sha = None
-    github_put(
-        STATUS_PATH,
-        json.dumps(status, ensure_ascii=False, indent=2) + "\n",
-        status_sha,
-        f"EDGE main: registrar sincronización {now.isoformat()}",
-        github_token,
-    )
+    except json.JSONDecodeError:
+        raise RuntimeError("El estado previo de sincronización no contiene JSON válido.")
+
+    # Avoid creating a Git commit every 30 minutes when nothing changed.
+    # Persist status when the CSV changes or at least once per UTC day.
+    previous_success = str(previous_status.get("last_success_utc", ""))
+    should_write_status = csv_written or previous_success[:10] != now.date().isoformat()
+    if should_write_status:
+        github_put(
+            STATUS_PATH,
+            json.dumps(status, ensure_ascii=False, indent=2) + "\n",
+            status_sha,
+            f"EDGE main: registrar sincronización {now.isoformat()}",
+            github_token,
+        )
 
     print(json.dumps(status, ensure_ascii=False, indent=2))
 
