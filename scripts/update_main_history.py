@@ -67,7 +67,23 @@ def github_get(path: str, token: str) -> tuple[str, str]:
             f"HTTP {response.status_code} {response.text[:400]}"
         )
     payload = response.json()
-    raw = base64.b64decode(payload["content"])
+    content = payload.get("content") or ""
+    if not content.strip() or payload.get("encoding") == "none":
+        raw_headers = github_headers(token).copy()
+        raw_headers["Accept"] = "application/vnd.github.raw+json"
+        raw_response = requests.get(
+            f"{GITHUB_API}/{path}",
+            headers=raw_headers,
+            params={"ref": BRANCH},
+            timeout=TIMEOUT,
+        )
+        if raw_response.status_code != 200:
+            raise RuntimeError(
+                f"No se pudo descargar {path} en formato raw: "
+                f"HTTP {raw_response.status_code} {raw_response.text[:300]}"
+            )
+        return raw_response.content.decode("utf-8-sig"), payload["sha"]
+    raw = base64.b64decode(content)
     return raw.decode("utf-8-sig"), payload["sha"]
 
 
