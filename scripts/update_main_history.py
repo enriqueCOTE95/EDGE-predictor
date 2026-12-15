@@ -13,6 +13,7 @@ import io
 import json
 import os
 import sys
+import unicodedata
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
@@ -212,11 +213,18 @@ def main() -> None:
 
     raw_csv, history_sha = github_get(HISTORY_PATH, github_token)
     reader = csv.DictReader(io.StringIO(raw_csv))
-    if reader.fieldnames != FIELDS:
+    actual_fields = [
+        unicodedata.normalize("NFC", (field or "").strip().lstrip("\\ufeff"))
+        for field in (reader.fieldnames or [])
+    ]
+    expected_fields = [unicodedata.normalize("NFC", field) for field in FIELDS]
+    if actual_fields != expected_fields:
         raise RuntimeError(
             "La estructura de football_history.csv no coincide con el esquema esperado. "
-            "No se modificará el archivo."
+            f"Columnas recibidas: {actual_fields!r}. No se modificará el archivo."
         )
+    # Normalize the header labels used as DictReader keys without changing data.
+    reader.fieldnames = FIELDS
     existing_rows = list(reader)
     by_id: dict[str, dict[str, str]] = {}
     for row in existing_rows:
