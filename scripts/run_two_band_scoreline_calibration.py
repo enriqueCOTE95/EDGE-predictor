@@ -23,7 +23,7 @@ OUT_MD = Path("reports/two_band_scoreline_calibration.md")
 MAX_GOALS = 10
 WARMUP = 300
 BLOCK = 50
-TEMPERATURE_CANDIDATES = [round(0.90 + i * 0.10, 2) for i in range(10)]  # 0.90–1.80 por banda
+TEMPERATURE_LOW_CANDIDATES = [round(1.40 + i * 0.10, 2) for i in range(17)]  # 1.40–3.00; revisar saturación del límite\nTEMPERATURE_HIGH_CANDIDATES = [round(0.90 + i * 0.10, 2) for i in range(10)]  # 0.90–1.80
 FIT_WINDOW = 1000
 
 
@@ -90,7 +90,7 @@ def main():
     for start in range(WARMUP, len(predictions), BLOCK):
         history = predictions[max(0, start-FIT_WINDOW):start]
         fit_result = fit_two_band_temperature(
-            history, candidates=TEMPERATURE_CANDIDATES, max_goals=MAX_GOALS)
+            history, low_candidates=TEMPERATURE_LOW_CANDIDATES,\n            high_candidates=TEMPERATURE_HIGH_CANDIDATES, max_goals=MAX_GOALS)
         temperature_low = fit_result["temperature_low"]
         temperature_high = fit_result["temperature_high"]
         temperatures_low.append(temperature_low)
@@ -223,7 +223,7 @@ def main():
         "matches_calibration_warmup": WARMUP,
         "matches_evaluated": len(scored),
         "block_size": BLOCK, "fit_window_max": FIT_WINDOW,
-        "temperature_search_grid_per_band": {"min": min(TEMPERATURE_CANDIDATES), "max": max(TEMPERATURE_CANDIDATES), "step": 0.10, "candidates_per_band": len(TEMPERATURE_CANDIDATES), "pairs_per_block": len(TEMPERATURE_CANDIDATES) ** 2},
+        "temperature_search_grid_per_band": {"low": {"min": min(TEMPERATURE_LOW_CANDIDATES), "max": max(TEMPERATURE_LOW_CANDIDATES), "step": 0.10, "candidates": len(TEMPERATURE_LOW_CANDIDATES)}, "high": {"min": min(TEMPERATURE_HIGH_CANDIDATES), "max": max(TEMPERATURE_HIGH_CANDIDATES), "step": 0.10, "candidates": len(TEMPERATURE_HIGH_CANDIDATES)}, "pairs_per_block": len(TEMPERATURE_LOW_CANDIDATES) * len(TEMPERATURE_HIGH_CANDIDATES)},
         "first_test_kickoff": str(scored[0]["item"]["kickoff"]),
         "last_test_kickoff": str(scored[-1]["item"]["kickoff"]),
         "temperature_low": {"min": min(temperatures_low), "max": max(temperatures_low), "median": float(np.median(temperatures_low)), "mean": float(np.mean(temperatures_low)), "values": temperatures_low},
