@@ -87,7 +87,8 @@ def main():
     temperatures = []
     for start in range(WARMUP, len(predictions), BLOCK):
         history = predictions[max(0, start-FIT_WINDOW):start]
-        fit_result = fit_multiobjective_temperature(history, max_goals=MAX_GOALS)\n        temperature = fit_result["temperature"]
+        fit_result = fit_multiobjective_temperature(history, max_goals=MAX_GOALS)
+        temperature = fit_result["temperature"]
         temperatures.append(temperature)
         for item in predictions[start:start+BLOCK]:
             raw_matrix = scoreline_distribution(
