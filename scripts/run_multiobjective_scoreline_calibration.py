@@ -14,7 +14,8 @@ from historical_analysis import parse_history_csv
 from joint_scoreline_calibration import (
     derive_markets, exact_score_nll, scoreline_distribution,
 )
-from model_validation import walk_forward_backtest\nfrom multiobjective_scoreline_calibration import fit_multiobjective_temperature
+from model_validation import walk_forward_backtest
+from multiobjective_scoreline_calibration import fit_multiobjective_temperature
 
 DATA = Path("data/football_history.csv")
 OUT_JSON = Path("reports/multiobjective_scoreline_calibration.json")
