@@ -22,7 +22,8 @@ OUT_JSON = Path("reports/multiobjective_scoreline_calibration.json")
 OUT_MD = Path("reports/multiobjective_scoreline_calibration.md")
 MAX_GOALS = 10
 WARMUP = 300
-BLOCK = 50\nTEMPERATURE_CANDIDATES = [round(0.70 + i * 0.05, 2) for i in range(31)]  # 0.70–2.20
+BLOCK = 50
+TEMPERATURE_CANDIDATES = [round(0.70 + i * 0.05, 2) for i in range(31)]  # 0.70–2.20
 FIT_WINDOW = 1000
 
 
@@ -87,7 +88,8 @@ def main():
     temperatures = []
     for start in range(WARMUP, len(predictions), BLOCK):
         history = predictions[max(0, start-FIT_WINDOW):start]
-        fit_result = fit_multiobjective_temperature(\n            history, candidates=TEMPERATURE_CANDIDATES, max_goals=MAX_GOALS)
+        fit_result = fit_multiobjective_temperature(
+            history, candidates=TEMPERATURE_CANDIDATES, max_goals=MAX_GOALS)
         temperature = fit_result["temperature"]
         temperatures.append(temperature)
         for item in predictions[start:start+BLOCK]:
@@ -216,7 +218,13 @@ def main():
         "matches_total_walk_forward": len(predictions),
         "matches_calibration_warmup": WARMUP,
         "matches_evaluated": len(scored),
-        "block_size": BLOCK, "fit_window_max": FIT_WINDOW,\n        "temperature_search_grid": {\n            "min": min(TEMPERATURE_CANDIDATES),\n            "max": max(TEMPERATURE_CANDIDATES),\n            "step": 0.05,\n            "candidates": len(TEMPERATURE_CANDIDATES),\n        },
+        "block_size": BLOCK, "fit_window_max": FIT_WINDOW,
+        "temperature_search_grid": {
+            "min": min(TEMPERATURE_CANDIDATES),
+            "max": max(TEMPERATURE_CANDIDATES),
+            "step": 0.05,
+            "candidates": len(TEMPERATURE_CANDIDATES),
+        },
         "first_test_kickoff": str(scored[0]["item"]["kickoff"]),
         "last_test_kickoff": str(scored[-1]["item"]["kickoff"]),
         "temperature": {
