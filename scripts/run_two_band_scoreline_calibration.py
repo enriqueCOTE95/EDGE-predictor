@@ -218,7 +218,7 @@ def main():
     raw_nll = float(np.mean([x["raw_exact_nll"] for x in scored]))
     cal_nll = float(np.mean([x["cal_exact_nll"] for x in scored]))
     report = {
-        "method": "prequential_macro_multi_market_scoreline_temperature_scaling",
+        "method": "prequential_two_band_macro_multi_market_scoreline_temperature_scaling",
         "matches_total_walk_forward": len(predictions),
         "matches_calibration_warmup": WARMUP,
         "matches_evaluated": len(scored),
@@ -264,7 +264,7 @@ def main():
                   "- Calibración experimental; no se activa en producción.", ""])
     OUT_MD.write_text("\n".join(lines), encoding="utf-8")
     print("JOINT_SCORELINE_AUDIT=" + json.dumps({
-        "matches": len(scored), "temperature_median": report["temperature"]["median"],
+        "matches": len(scored), "temperature_low_median": report["temperature_low"]["median"], "temperature_high_median": report["temperature_high"]["median"],
         "raw_exact_nll": raw_nll, "cal_exact_nll": cal_nll,
         "markets_improving_both": report["markets_improving_both"],
         "markets_compared": len(comparisons),
