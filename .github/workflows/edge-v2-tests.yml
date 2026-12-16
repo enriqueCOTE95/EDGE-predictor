@@ -15,7 +15,8 @@ on:
       - "historical_analysis.py"
       - "poisson_engine.py"
       - "model_validation.py"
-      - "joint_scoreline_calibration.py"\n      - "multiobjective_scoreline_calibration.py"
+      - "joint_scoreline_calibration.py"
+      - "multiobjective_scoreline_calibration.py"
       - "competition_market_audit.py"
       - "temporal_audit.py"
       - "odds_analysis.py"
@@ -96,7 +97,9 @@ jobs:
         run: python scripts/run_market_coherence_audit.py
       - name: Audit prequential joint scoreline calibration and coherent derived markets
         run: python scripts/run_joint_scoreline_calibration.py
-      - name: Audit prequential macro multi-market scoreline calibration\n        run: python scripts/run_multiobjective_scoreline_calibration.py\n      - name: Audit rest days and fixture congestion without changing production
+      - name: Audit prequential macro multi-market scoreline calibration
+        run: python scripts/run_multiobjective_scoreline_calibration.py
+      - name: Audit rest days and fixture congestion without changing production
         run: python scripts/run_rest_days_audit.py
       - name: Inventory historical competitions for lineup data coverage
         run: python scripts/run_lineup_data_inventory.py
@@ -118,7 +121,9 @@ jobs:
             reports/market_coherence_audit.json
             reports/market_coherence_audit.md
             reports/joint_scoreline_calibration.json
-            reports/joint_scoreline_calibration.md\n            reports/multiobjective_scoreline_calibration.json\n            reports/multiobjective_scoreline_calibration.md
+            reports/joint_scoreline_calibration.md
+            reports/multiobjective_scoreline_calibration.json
+            reports/multiobjective_scoreline_calibration.md
             reports/rest_days_audit.json
             reports/rest_days_audit.md
             reports/lineup_data_inventory.json
