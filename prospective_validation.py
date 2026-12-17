@@ -121,3 +121,5 @@ def build_prospective_ledger(baseline_csv, existing_csv="", now=None):
                     row["snapshot_status"]="VOID"
                     row["evaluated_at_utc"]=base.get("evaluated_at_utc") or now_text
     return _write(list(by_key.values()))
+
+# Sync trigger: keep the development-only live ledger refreshed after rollout.
