@@ -1,6 +1,17 @@
 name: EDGE V2 - Live data sync
 
 on:
+  push:
+    branches:
+      - edge-v2-development
+    paths:
+      - "live_sync.py"
+      - "prediction_ledger.py"
+      - "prospective_validation.py"
+      - "joint_scoreline_calibration.py"
+      - "multiobjective_scoreline_calibration.py"
+      - "two_band_scoreline_calibration.py"
+      - ".github/workflows/edge-live-sync.yml"
   schedule:
     - cron: '0 */3 * * *'
   workflow_dispatch:
