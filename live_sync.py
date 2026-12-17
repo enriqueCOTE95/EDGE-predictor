@@ -13,6 +13,7 @@ import requests
 from prediction_ledger import build_prediction_ledger
 from featured_recommendations import build_featured_recommendations
 from all_market_ledger import build_all_market_ledger
+from prospective_validation import build_prospective_ledger
 
 OWNER, REPO = "enriqueCOTE95", "EDGE-predictor"
 BRANCH = os.getenv("EDGE_GITHUB_BRANCH", "edge-v2-development")
@@ -20,6 +21,7 @@ LIVE_PATH, STATE_PATH = "data/football_live_matches.csv", "data/football_sync_st
 PREDICTIONS_PATH = "data/football_predictions.csv"
 FEATURED_PATH = "data/football_featured_recommendations.csv"
 ALL_MARKETS_PATH = "data/football_all_market_predictions.csv"
+PROSPECTIVE_PATH = "data/football_prospective_validation.csv"
 HISTORY_PATH = "data/football_history.csv"
 TIMEOUT = 30
 MEXICO = ZoneInfo("America/Mexico_City")
@@ -294,6 +296,7 @@ def run_sync():
     predictions_data,_=github_read(PREDICTIONS_PATH,gh)
     featured_data,_=github_read(FEATURED_PATH,gh)
     all_markets_data,_=github_read(ALL_MARKETS_PATH,gh)
+    prospective_data,_=github_read(PROSPECTIVE_PATH,gh)
     existing=read_csv_rows(csv_data)
     state=json.loads(state_data) if state_data else {"schema_version":1,"sources":{}}
     providers=configured_providers(start=start, end=end)
@@ -333,6 +336,10 @@ def run_sync():
             prediction_ledger, merged, featured_data or ""
         )
         files_to_publish[FEATURED_PATH] = featured_ledger
+        prospective_ledger = build_prospective_ledger(
+            prediction_ledger, prospective_data or ""
+        )
+        files_to_publish[PROSPECTIVE_PATH] = prospective_ledger
     commit_sha=github_write_many(
         files_to_publish,gh,
         "EDGE: sincronizar partidos, pronósticos y estado en un solo commit"
