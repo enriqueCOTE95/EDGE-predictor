@@ -86,10 +86,9 @@ def market_rows(p):
     totals=p.get("total_goals",{})
     lines=set(totals.keys())
     for key in p:
-        if key.startswith(("over_","under_")):
-            parts=key.split("_",2)
-            if len(parts)==3:
-                lines.add(parts[2].replace("_","."))
+        for prefix in ("over_","under_"):
+            if key.startswith(prefix):
+                lines.add(key[len(prefix):].replace("_","."))
     for line in sorted(lines,key=lambda z:float(z)):
         nested=totals.get(line,{})
         over=p.get(f"over_{line.replace('.','_')}",nested.get("over"))
