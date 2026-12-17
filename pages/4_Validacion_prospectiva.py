@@ -1,22 +1,23 @@
-"""Comparación prospectiva de matrices de marcadores EDGE V2."""
-import os, json
+"""Comparador de pronósticos y evaluación prospectiva de EDGE V2."""
+import os, csv, io, json, math
+from datetime import datetime
 import pandas as pd
 import streamlit as st
 from live_data import _read_file
 
-st.set_page_config(page_title="EDGE V2 | Validación prospectiva", page_icon="🧪", layout="wide")
+st.set_page_config(page_title="EDGE V2 | Comparador prospectivo", page_icon="🧪", layout="wide")
 st.markdown("""
 <style>
-.block-container{padding-top:1rem!important;padding-bottom:1rem!important;max-width:1450px}
+.block-container{padding-top:.8rem!important;padding-bottom:1rem!important;max-width:1500px}
 html,body,[class*="css"]{font-size:13px!important}
-h1{font-size:1.35rem!important} h2{font-size:1.08rem!important}
+h1{font-size:1.35rem!important} h2{font-size:1.08rem!important} h3{font-size:.96rem!important}
 p,label,[data-testid="stCaptionContainer"]{font-size:.82rem!important}
 [data-testid="stMetricValue"]{font-size:1.05rem!important}
-@media(max-width:700px){.block-container{padding-left:.6rem!important;padding-right:.6rem!important}}
+@media(max-width:700px){.block-container{padding-left:.55rem!important;padding-right:.55rem!important}}
 </style>
 """,unsafe_allow_html=True)
-st.title("🧪 Validación prospectiva")
-st.caption("Pronósticos guardados antes del inicio. Las probabilidades se conservan; el resultado se incorpora después del final confirmado.")
+st.title("🧪 Comparador de pronósticos")
+st.caption("Tres modelos calculados sobre los mismos partidos. Las probabilidades quedan congeladas antes del kickoff y se evalúan al confirmarse el resultado.")
 
 def setting(name):
     value=os.getenv(name)
@@ -24,62 +25,134 @@ def setting(name):
     try:return st.secrets.get(name)
     except Exception:return None
 
-branch=setting("GITHUB_BRANCH") or "edge-v2-development"
+branch=setting("EDGE_GITHUB_BRANCH") or setting("GITHUB_BRANCH") or "edge-v2-development"
 if branch!="edge-v2-development":
     st.error("Protección activa: esta sección solo consulta edge-v2-development.")
     st.stop()
 token=setting("GITHUB_TOKEN")
+if not token:
+    st.error("Falta GITHUB_TOKEN en la configuración de la aplicación.")
+    st.stop()
 try:
     content=_read_file("data/football_prospective_validation.csv",token,branch)
 except Exception as exc:
-    st.error(f"No se pudo recuperar el registro: {exc}")
+    st.error(f"No se pudo recuperar el registro prospectivo: {exc}")
     st.stop()
 if not content:
-    st.info("El registro prospectivo aún no contiene snapshots. Se poblará con la siguiente sincronización de EDGE V2.")
+    st.info("Todavía no hay snapshots. La siguiente sincronización de partidos elegibles los generará.")
     st.stop()
-rows=[r for r in __import__("csv").DictReader(__import__("io").StringIO(content)) if r.get("record_key")]
-df=pd.DataFrame(rows)
+
+df=pd.DataFrame([r for r in csv.DictReader(io.StringIO(content)) if r.get("record_key")])
 if df.empty:
-    st.info("Todavía no hay snapshots registrados.")
+    st.info("Todavía no hay pronósticos prospectivos.")
     st.stop()
-df["kickoff_utc"]=pd.to_datetime(df["kickoff_utc"],utc=True,errors="coerce")
-df["generated_at_utc"]=pd.to_datetime(df["generated_at_utc"],utc=True,errors="coerce")
-evaluated=df[df["snapshot_status"]=="EVALUATED"].copy()
-pending=df[df["snapshot_status"]=="PENDING"].copy()
-a,b,c=st.columns(3)
-a.metric("Snapshots registrados",f"{len(df):,}")
-b.metric("Partidos evaluados",f"{evaluated['fixture_record_key'].nunique():,}")
-c.metric("Pendientes",f"{pending['fixture_record_key'].nunique():,}")
-st.caption("Cada partido genera tres candidatos: Poisson original, dos bandas y temperatura multiobjetivo. Todos los mercados de cada candidato proceden de una misma matriz conjunta. El selector estable por familias queda fuera porque no garantiza coherencia cruzada.")
-labels={"poisson_raw":"Poisson original","two_band":"Dos bandas (2.60 / 1.60)","multiobjective":"Multiobjetivo (1.45)"}
+for col in ("kickoff_utc","generated_at_utc"):
+    df[col]=pd.to_datetime(df[col],utc=True,errors="coerce")
+df["probabilities"] = df["probabilities_json"].apply(lambda x: json.loads(x) if x else {})
+df["fixture_label"]=df["home_team"].astype(str)+" vs "+df["away_team"].astype(str)
+labels={"poisson_raw":"Poisson original","two_band":"Dos bandas (T baja 2.60 / T alta 1.60)","multiobjective":"Multiobjetivo (T 1.45)"}
+df["model_label"]=df["model_id"].map(labels).fillna(df["model_id"])
+fixtures=df.sort_values("kickoff_utc").drop_duplicates("fixture_record_key")
+pending=df[df["snapshot_status"]=="PENDING"]
+evaluated=df[df["snapshot_status"]=="EVALUATED"]
+m1,m2,m3,m4=st.columns(4)
+m1.metric("Partidos registrados",f"{fixtures['fixture_record_key'].nunique():,}")
+m2.metric("Snapshots",f"{len(df):,}")
+m3.metric("Pendientes",f"{pending['fixture_record_key'].nunique():,}")
+m4.metric("Evaluados",f"{evaluated['fixture_record_key'].nunique():,}")
+st.caption("Los tres candidatos son: Poisson original, Dos bandas y Multiobjetivo. Cada candidato deriva todos sus mercados de una sola matriz conjunta; no se mezclan probabilidades de calibradores distintos.")
+
+def pct(x):
+    try:return f"{100*float(x):.1f}%"
+    except (TypeError,ValueError):return "—"
+def market_rows(p):
+    rows=[]
+    x=p.get("1x2",[])
+    if len(x)==3:
+        rows += [("1X2","Local",x[0]),("1X2","Empate",x[1]),("1X2","Visitante",x[2])]
+    for key,val in p.get("double_chance",{}).items(): rows.append(("Doble oportunidad",key,val))
+    if "dnb_home_decisive" in p:
+        rows += [("DNB (si hay ganador)","Local",p["dnb_home_decisive"]),("DNB (si hay ganador)","Visitante",p.get("dnb_away_decisive"))]
+    totals=p.get("total_goals",{})
+    for line in ("1.5","2.5","3.5","4.5","5.5"):
+        if line in totals:
+            rows += [(f"Total goles {line}","Over",totals[line].get("over")),(f"Total goles {line}","Under",totals[line].get("under"))]
+    rows += [("Ambos anotan","Sí",p.get("btts_yes")),("Ambos anotan","No",1-float(p["btts_yes"]) if p.get("btts_yes") is not None else None)]
+    for side,name in (("home","Local"),("away","Visitante")):
+        for line in ("0.5","1.5","2.5","3.5"):
+            val=p.get("team_goals",{}).get(side,{}).get(line,{})
+            if val: rows.append((f"Goles {name} {line}","Over",val.get("over")))
+    for key,val in p.get("winning_margin",{}).items():
+        rows.append(("Margen de victoria",key,val))
+    return rows
+
+st.subheader("Pronósticos por partido")
+available=fixtures[fixtures["kickoff_utc"].notna()].copy()
+if available.empty:
+    st.info("No hay partidos con fecha válida en el registro.")
+else:
+    available["date_label"]=available["kickoff_utc"].dt.tz_convert("America/Mexico_City").dt.strftime("%d/%m/%Y")
+    date_options=sorted(available["date_label"].unique())
+    selected_date=st.selectbox("Fecha del partido (hora de México)",date_options,index=0)
+    day=available[available["date_label"]==selected_date]
+    choices={f"{r.fixture_label} · {r.kickoff_utc.tz_convert('America/Mexico_City').strftime('%H:%M')}":r.fixture_record_key for r in day.itertuples()}
+    selected_label=st.selectbox("Partido",list(choices.keys()))
+    fixture_key=choices[selected_label]
+    match=df[df["fixture_record_key"]==fixture_key].sort_values("model_id")
+    if not match.empty:
+        first=match.iloc[0]
+        kickoff=first["kickoff_utc"].tz_convert("America/Mexico_City").strftime("%d/%m/%Y %H:%M")
+        st.markdown(f"**{first['competition']}** · {first['home_team']} vs {first['away_team']}  ")
+        st.caption(f"Inicio programado: {kickoff} · Snapshot generado: {first['generated_at_utc'].tz_convert('America/Mexico_City').strftime('%d/%m/%Y %H:%M')} · Estado: {first['snapshot_status']}")
+        model_cols=st.columns(3)
+        for col,model_id in zip(model_cols,("poisson_raw","two_band","multiobjective")):
+            subset=match[match["model_id"]==model_id]
+            with col:
+                st.markdown("#### "+labels[model_id])
+                if subset.empty:
+                    st.warning("Sin snapshot para este modelo.")
+                    continue
+                p=subset.iloc[0]["probabilities"]
+                st.markdown("**Probabilidades por mercado**")
+                table=pd.DataFrame([{"Mercado":a,"Selección":b,"Prob.":pct(c)} for a,b,c in market_rows(p)])
+                st.dataframe(table,use_container_width=True,hide_index=True,height=490)
+                st.caption(f"λ local {float(subset.iloc[0]['home_lambda']):.2f} · λ visitante {float(subset.iloc[0]['away_lambda']):.2f}")
+        if first["snapshot_status"]=="EVALUATED":
+            st.success(f"Resultado confirmado: {first['actual_home_score']}–{first['actual_away_score']}")
+        elif first["snapshot_status"]=="VOID":
+            st.warning("Partido anulado o reprogramado; no se puntúa.")
+        else:
+            st.info("Pronóstico pendiente. Las probabilidades ya están congeladas y no cambiarán al llegar el resultado.")
+
+st.divider()
+st.subheader("Medición de resultados")
 if evaluated.empty:
-    st.info("Los primeros resultados se mostrarán cuando terminen partidos con snapshots prepartido.")
+    st.info("Aún no hay partidos terminados con snapshots prospectivos. La comparación estadística aparecerá conforme se confirmen resultados.")
 else:
     metric_rows=[]
     for model,group in evaluated.groupby("model_id"):
         ll=[]; brier=[]; btts_ll=[]; over_ll=[]
         for _,r in group.iterrows():
             try:
-                p=json.loads(r["probabilities_json"]); hg=int(r["actual_home_score"]); ag=int(r["actual_away_score"])
+                p=r["probabilities"]; hg=int(r["actual_home_score"]); ag=int(r["actual_away_score"])
                 y=0 if hg>ag else 1 if hg==ag else 2
                 vec=[max(1e-15,float(x)) for x in p["1x2"]]
-                ll.append(-__import__("math").log(vec[y]))
-                target=[1.0,0.0,0.0] if y==0 else [0.0,1.0,0.0] if y==1 else [0.0,0.0,1.0]
+                ll.append(-math.log(vec[y]))
+                target=[1.,0.,0.] if y==0 else [0.,1.,0.] if y==1 else [0.,0.,1.]
                 brier.append(sum((vec[i]-target[i])**2 for i in range(3)))
                 yes=hg>0 and ag>0; pb=min(1-1e-15,max(1e-15,float(p["btts_yes"])))
-                btts_ll.append(-__import__("math").log(pb if yes else 1-pb))
+                btts_ll.append(-math.log(pb if yes else 1-pb))
                 over=hg+ag>=3; po=min(1-1e-15,max(1e-15,float(p["over_2_5"])))
-                over_ll.append(-__import__("math").log(po if over else 1-po))
+                over_ll.append(-math.log(po if over else 1-po))
             except Exception:continue
         n=len(ll)
-        if n:metric_rows.append({"Modelo":labels.get(model,model),"N":n,"Log loss 1X2":sum(ll)/n,"Brier 1X2":sum(brier)/n,"Log loss BTTS":sum(btts_ll)/n,"Log loss Over 2.5":sum(over_ll)/n})
+        if n:metric_rows.append({"Modelo":labels.get(model,model),"Partidos":n,"Log Loss 1X2":sum(ll)/n,"Brier 1X2":sum(brier)/n,"Log Loss ambos anotan":sum(btts_ll)/n,"Log Loss Over 2.5":sum(over_ll)/n})
     if metric_rows:
-        st.subheader("Comparación sobre partidos emparejados")
-        st.dataframe(pd.DataFrame(metric_rows).sort_values("Log loss 1X2"),use_container_width=True,hide_index=True)
-        st.caption("Menor Log loss y Brier es mejor. Las cifras son descriptivas; no implican superioridad estadística ni rentabilidad.")
-st.subheader("Últimos snapshots")
-view=df.sort_values("kickoff_utc",ascending=False).copy()
-view["Partido"]=view["home_team"]+" vs "+view["away_team"]
-view["Modelo"]=view["model_id"].map(labels)
-st.dataframe(view[["kickoff_utc","Partido","Modelo","snapshot_status","generated_at_utc"]].head(100),use_container_width=True,hide_index=True)
-st.warning("Solo se incluyen snapshots con hora de generación anterior al kickoff. Las variantes son experimentales y no sustituyen los pronósticos visibles en la app.")
+        st.dataframe(pd.DataFrame(metric_rows).sort_values("Log Loss 1X2"),use_container_width=True,hide_index=True)
+        st.caption("Menor Log Loss y Brier es mejor. Los modelos se comparan con la misma muestra de partidos; no se interpreta una muestra pequeña como evidencia concluyente.")
+
+with st.expander("Ver registro de partidos y estado de snapshots"):
+    view=df.sort_values("kickoff_utc").copy()
+    view["Partido"]=view["home_team"]+" vs "+view["away_team"]
+    st.dataframe(view[["kickoff_utc","Partido","model_label","snapshot_status","generated_at_utc"]],use_container_width=True,hide_index=True)
+st.warning("Esta pantalla es experimental y no reemplaza ni modifica los pronósticos principales de EDGE. Solo se evalúan snapshots generados antes del kickoff.")
