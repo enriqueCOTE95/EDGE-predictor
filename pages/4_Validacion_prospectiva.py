@@ -67,22 +67,49 @@ def pct(x):
     try:return f"{100*float(x):.1f}%"
     except (TypeError,ValueError):return "—"
 def market_rows(p):
+    """Devuelve todas las selecciones disponibles, tolerando el esquema actual y el futuro."""
     rows=[]
     x=p.get("1x2",[])
     if len(x)==3:
         rows += [("1X2","Local",x[0]),("1X2","Empate",x[1]),("1X2","Visitante",x[2])]
-    for key,val in p.get("double_chance",{}).items(): rows.append(("Doble oportunidad",key,val))
-    if "dnb_home_decisive" in p:
-        rows += [("DNB (si hay ganador)","Local",p["dnb_home_decisive"]),("DNB (si hay ganador)","Visitante",p.get("dnb_away_decisive"))]
+    for key,val in p.get("double_chance",{}).items():
+        rows.append(("Doble oportunidad",key,val))
+
+    # DNB se expresa condicionado a que el partido no termine empatado.
+    if p.get("dnb_home_decisive") is not None:
+        home_dnb=float(p["dnb_home_decisive"])
+        rows += [("Empate no acción","Local",home_dnb),
+                 ("Empate no acción","Visitante",1.0-home_dnb)]
+
+    # El ledger actual guarda Over/Under 2.5 como claves planas; también
+    # aceptamos el diccionario total_goals para futuras líneas.
     totals=p.get("total_goals",{})
-    for line in ("1.5","2.5","3.5","4.5","5.5"):
-        if line in totals:
-            rows += [(f"Total goles {line}","Over",totals[line].get("over")),(f"Total goles {line}","Under",totals[line].get("under"))]
-    rows += [("Ambos anotan","Sí",p.get("btts_yes")),("Ambos anotan","No",1-float(p["btts_yes"]) if p.get("btts_yes") is not None else None)]
+    lines=set(totals.keys())
+    for key in p:
+        if key.startswith(("over_","under_")):
+            parts=key.split("_",2)
+            if len(parts)==3:
+                lines.add(parts[2].replace("_","."))
+    for line in sorted(lines,key=lambda z:float(z)):
+        nested=totals.get(line,{})
+        over=p.get(f"over_{line.replace('.','_')}",nested.get("over"))
+        under=p.get(f"under_{line.replace('.','_')}",nested.get("under"))
+        if over is not None: rows.append((f"Total goles {line}","Over",over))
+        if under is not None: rows.append((f"Total goles {line}","Under",under))
+
+    if p.get("btts_yes") is not None:
+        yes=float(p["btts_yes"])
+        rows += [("Ambos anotan","Sí",yes),("Ambos anotan","No",1.0-yes)]
+
     for side,name in (("home","Local"),("away","Visitante")):
-        for line in ("0.5","1.5","2.5","3.5"):
-            val=p.get("team_goals",{}).get(side,{}).get(line,{})
-            if val: rows.append((f"Goles {name} {line}","Over",val.get("over")))
+        team_lines=p.get("team_goals",{}).get(side,{})
+        for line in sorted(team_lines,key=lambda z:float(z)):
+            val=team_lines[line]
+            if val.get("over") is not None:
+                rows.append((f"Goles {name} {line}","Over",val["over"]))
+            if val.get("under") is not None:
+                rows.append((f"Goles {name} {line}","Under",val["under"]))
+
     for key,val in p.get("winning_margin",{}).items():
         rows.append(("Margen de victoria",key,val))
     return rows
