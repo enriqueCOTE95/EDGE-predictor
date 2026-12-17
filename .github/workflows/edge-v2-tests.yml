@@ -18,6 +18,8 @@ on:
       - "joint_scoreline_calibration.py"
       - "multiobjective_scoreline_calibration.py"
       - "two_band_scoreline_calibration.py"
+      - "scripts/run_two_band_scoreline_calibration.py"
+      - ".github/workflows/edge-v2-tests.yml"
       - "competition_market_audit.py"
       - "temporal_audit.py"
       - "odds_analysis.py"
