@@ -108,19 +108,34 @@ else:
         kickoff=first["kickoff_utc"].tz_convert("America/Mexico_City").strftime("%d/%m/%Y %H:%M")
         st.markdown(f"**{first['competition']}** · {first['home_team']} vs {first['away_team']}  ")
         st.caption(f"Inicio programado: {kickoff} · Snapshot generado: {first['generated_at_utc'].tz_convert('America/Mexico_City').strftime('%d/%m/%Y %H:%M')} · Estado: {first['snapshot_status']}")
-        model_cols=st.columns(3)
-        for col,model_id in zip(model_cols,("poisson_raw","two_band","multiobjective")):
+        model_order=("poisson_raw","two_band","multiobjective")
+        model_prob_columns={
+            "poisson_raw":"Poisson original",
+            "two_band":"Dos bandas",
+            "multiobjective":"Multiobjetivo",
+        }
+        # Unificar mercados/selecciones y alinear las probabilidades de los tres modelos.
+        wide={}
+        for model_id in model_order:
             subset=match[match["model_id"]==model_id]
-            with col:
-                st.markdown("#### "+labels[model_id])
-                if subset.empty:
-                    st.warning("Sin snapshot para este modelo.")
-                    continue
-                p=subset.iloc[0]["probabilities"]
-                st.markdown("**Probabilidades por mercado**")
-                table=pd.DataFrame([{"Mercado":a,"Selección":b,"Prob.":pct(c)} for a,b,c in market_rows(p)])
-                st.dataframe(table,use_container_width=True,hide_index=True,height=490)
-                st.caption(f"λ local {float(subset.iloc[0]['home_lambda']):.2f} · λ visitante {float(subset.iloc[0]['away_lambda']):.2f}")
+            if subset.empty:
+                continue
+            p=subset.iloc[0]["probabilities"]
+            for market,selection,probability in market_rows(p):
+                key=(market,selection)
+                wide.setdefault(key,{"Mercado":market,"Selección":selection})
+                wide[key][model_prob_columns[model_id]]=pct(probability)
+        columns=["Mercado","Selección"]+[model_prob_columns[m] for m in model_order]
+        comparison=pd.DataFrame(list(wide.values())).reindex(columns=columns)
+        st.markdown("**Comparación directa de probabilidades**")
+        st.dataframe(comparison,use_container_width=True,hide_index=True,height=520)
+        lambdas=[]
+        for model_id in model_order:
+            subset=match[match["model_id"]==model_id]
+            if not subset.empty:
+                r=subset.iloc[0]
+                lambdas.append(f"{labels[model_id]}: λ local {float(r['home_lambda']):.2f} · λ visitante {float(r['away_lambda']):.2f}")
+        st.caption(" | ".join(lambdas))
         if first["snapshot_status"]=="EVALUATED":
             st.success(f"Resultado confirmado: {first['actual_home_score']}–{first['actual_away_score']}")
         elif first["snapshot_status"]=="VOID":
