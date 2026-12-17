@@ -1,4 +1,4 @@
-import csv, io, json
+import csv, io, json, unittest
 from prospective_validation import build_prospective_ledger, _read
 
 def _csv(rows):
@@ -22,30 +22,31 @@ def _base(status="PENDING"):
         "evaluated_at_utc":"2026-12-20T20:00:00+00:00" if status=="EVALUATED" else "",
     }
 
-def test_creates_three_coherent_prospective_variants():
-    ledger=build_prospective_ledger(_csv([_base()]), now=__import__("datetime").datetime.fromisoformat("2026-12-17T12:00:00+00:00"))
-    rows=_read(ledger)
-    assert len(rows)==3
-    assert {r["model_id"] for r in rows}=={"poisson_raw","two_band","multiobjective"}
-    for row in rows:
-        p=json.loads(row["probabilities_json"])
-        assert abs(sum(p["1x2"])-1)<1e-10
-        assert abs(p["double_chance"]["1X"]-(p["1x2"][0]+p["1x2"][1]))<1e-10
-        assert abs(p["double_chance"]["X2"]-(p["1x2"][1]+p["1x2"][2]))<1e-10
-        assert abs(p["over_2_5"]+p["under_2_5"]-1)<1e-10
-        assert row["snapshot_status"]=="PENDING"
+class ProspectiveValidationTests(unittest.TestCase):
+    def test_creates_three_coherent_prospective_variants(self):
+        ledger=build_prospective_ledger(_csv([_base()]), now=__import__("datetime").datetime.fromisoformat("2026-12-17T12:00:00+00:00"))
+        rows=_read(ledger)
+        assert len(rows)==3
+        assert {r["model_id"] for r in rows}=={"poisson_raw","two_band","multiobjective"}
+        for row in rows:
+            p=json.loads(row["probabilities_json"])
+            assert abs(sum(p["1x2"])-1)<1e-10
+            assert abs(p["double_chance"]["1X"]-(p["1x2"][0]+p["1x2"][1]))<1e-10
+            assert abs(p["double_chance"]["X2"]-(p["1x2"][1]+p["1x2"][2]))<1e-10
+            assert abs(p["over_2_5"]+p["under_2_5"]-1)<1e-10
+            assert row["snapshot_status"]=="PENDING"
 
-def test_snapshot_probabilities_are_immutable_when_result_arrives():
-    first=build_prospective_ledger(_csv([_base()]))
-    before={r["record_key"]:r["probabilities_json"] for r in _read(first)}
-    second=build_prospective_ledger(_csv([_base("EVALUATED")]),first)
-    after=_read(second)
-    assert len(after)==3
-    assert all(r["snapshot_status"]=="EVALUATED" for r in after)
-    assert {r["record_key"]:r["probabilities_json"] for r in after}==before
-    assert all(r["actual_home_score"]=="2" and r["actual_away_score"]=="1" for r in after)
+    def test_snapshot_probabilities_are_immutable_when_result_arrives(self):
+        first=build_prospective_ledger(_csv([_base()]))
+        before={r["record_key"]:r["probabilities_json"] for r in _read(first)}
+        second=build_prospective_ledger(_csv([_base("EVALUATED")]),first)
+        after=_read(second)
+        assert len(after)==3
+        assert all(r["snapshot_status"]=="EVALUATED" for r in after)
+        assert {r["record_key"]:r["probabilities_json"] for r in after}==before
+        assert all(r["actual_home_score"]=="2" and r["actual_away_score"]=="1" for r in after)
 
-def test_does_not_create_snapshot_after_kickoff():
-    row=_base()
-    row["generated_at_utc"]="2026-12-20T18:00:00+00:00"
-    assert _read(build_prospective_ledger(_csv([row])))==[]
+    def test_does_not_create_snapshot_after_kickoff(self):
+        row=_base()
+        row["generated_at_utc"]="2026-12-20T18:00:00+00:00"
+        assert _read(build_prospective_ledger(_csv([row])))==[]
