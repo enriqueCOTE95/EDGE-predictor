@@ -104,6 +104,8 @@ jobs:
         run: python scripts/run_multiobjective_scoreline_calibration.py
       - name: Audit two-band prequential calibration across seven market families
         run: python scripts/run_two_band_scoreline_calibration.py
+      - name: Audit nested chronological selection of calibrators by market family
+        run: python scripts/run_nested_calibration_selection.py
       - name: Audit rest days and fixture congestion without changing production
         run: python scripts/run_rest_days_audit.py
       - name: Inventory historical competitions for lineup data coverage
@@ -131,6 +133,8 @@ jobs:
             reports/multiobjective_scoreline_calibration.md
             reports/two_band_scoreline_calibration.json
             reports/two_band_scoreline_calibration.md
+            reports/nested_calibration_selection.json
+            reports/nested_calibration_selection.md
             reports/rest_days_audit.json
             reports/rest_days_audit.md
             reports/lineup_data_inventory.json
