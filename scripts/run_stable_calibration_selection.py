@@ -85,6 +85,7 @@ def main():
         counters = {}
         accum = {}
         blocks = []
+        fixed_accum = {family: {method: [] for method in METHODS} for family in FAMILIES}
         for penalty in PENALTIES:
             for threshold in SWITCH_THRESHOLDS:
                 key = f"w{window}_p{penalty:.2f}_t{threshold:.3f}"
@@ -114,6 +115,9 @@ def main():
                     val_std[(method, family)] = float(np.std(vals))
 
             outer_losses = family_losses(test, outer_fit)
+            for family in FAMILIES:
+                for method in METHODS:
+                    fixed_accum[family][method].append((float(outer_losses[method][family]), len(test)))
             for penalty in PENALTIES:
                 for threshold in SWITCH_THRESHOLDS:
                     key = f"w{window}_p{penalty:.2f}_t{threshold:.3f}"
@@ -156,6 +160,10 @@ def main():
                     "minimum_switch_improvement": threshold,
                     "outer_blocks": len(accum[key][FAMILIES[0]]),
                     "families": family_result,
+                    "fixed_method_log_loss": {
+                        family: {method: sum(v*n for v, n in fixed_accum[family][method]) / sum(n for _, n in fixed_accum[family][method])
+                                 for method in METHODS} for family in FAMILIES
+                    },
                 }
 
     if not results:
