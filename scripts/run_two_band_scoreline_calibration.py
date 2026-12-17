@@ -23,7 +23,8 @@ OUT_MD = Path("reports/two_band_scoreline_calibration.md")
 MAX_GOALS = 10
 WARMUP = 300
 BLOCK = 50
-TEMPERATURE_LOW_CANDIDATES = [round(1.40 + i * 0.10, 2) for i in range(17)]  # 1.40–3.00; revisar saturación del límite\nTEMPERATURE_HIGH_CANDIDATES = [round(0.90 + i * 0.10, 2) for i in range(10)]  # 0.90–1.80
+TEMPERATURE_LOW_CANDIDATES = [round(1.40 + i * 0.10, 2) for i in range(17)]  # 1.40–3.00; revisar saturación del límite
+TEMPERATURE_HIGH_CANDIDATES = [round(0.90 + i * 0.10, 2) for i in range(10)]  # 0.90–1.80
 FIT_WINDOW = 1000
 
 
@@ -90,7 +91,8 @@ def main():
     for start in range(WARMUP, len(predictions), BLOCK):
         history = predictions[max(0, start-FIT_WINDOW):start]
         fit_result = fit_two_band_temperature(
-            history, low_candidates=TEMPERATURE_LOW_CANDIDATES,\n            high_candidates=TEMPERATURE_HIGH_CANDIDATES, max_goals=MAX_GOALS)
+            history, low_candidates=TEMPERATURE_LOW_CANDIDATES,
+            high_candidates=TEMPERATURE_HIGH_CANDIDATES, max_goals=MAX_GOALS)
         temperature_low = fit_result["temperature_low"]
         temperature_high = fit_result["temperature_high"]
         temperatures_low.append(temperature_low)
