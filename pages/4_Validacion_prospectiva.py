@@ -1,6 +1,7 @@
 """Comparador de pronósticos y evaluación prospectiva de EDGE V2."""
 import os, csv, io, json, math
 from datetime import datetime
+from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 from live_data import _read_file
@@ -93,7 +94,10 @@ if available.empty:
 else:
     available["date_label"]=available["kickoff_utc"].dt.tz_convert("America/Mexico_City").dt.strftime("%d/%m/%Y")
     date_options=sorted(available["date_label"].unique())
-    selected_date=st.selectbox("Fecha del partido (hora de México)",date_options,index=0)
+    today_mx=datetime.now(ZoneInfo("America/Mexico_City")).strftime("%d/%m/%Y")
+    future_dates=[d for d in date_options if datetime.strptime(d,"%d/%m/%Y") >= datetime.strptime(today_mx,"%d/%m/%Y")]
+    default_date=future_dates[0] if future_dates else date_options[0]
+    selected_date=st.selectbox("Fecha del partido (hora de México)",date_options,index=date_options.index(default_date))
     day=available[available["date_label"]==selected_date]
     choices={f"{r.fixture_label} · {r.kickoff_utc.tz_convert('America/Mexico_City').strftime('%H:%M')}":r.fixture_record_key for r in day.itertuples()}
     selected_label=st.selectbox("Partido",list(choices.keys()))
