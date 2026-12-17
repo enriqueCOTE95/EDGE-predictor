@@ -24,7 +24,7 @@ MAX_GOALS = 10
 WARMUP = 300
 BLOCK = 50
 TEMPERATURE_LOW_CANDIDATES = [round(1.40 + i * 0.10, 2) for i in range(37)]  # 1.40–5.00; comprobar si persiste la saturación
-TEMPERATURE_HIGH_CANDIDATES = [round(0.90 + i * 0.10, 2) for i in range(10)]  # 0.90–1.80
+TEMPERATURE_HIGH_CANDIDATES = [round(0.90 + i * 0.10, 2) for i in range(17)]  # 0.90–2.50; comprobar saturación superior
 FIT_WINDOW = 1000
 
 
