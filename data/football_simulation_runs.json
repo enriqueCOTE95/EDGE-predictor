@@ -5441,6 +5441,608 @@
           "average_total_goals": 3.7622,
           "cycle": 1,
           "run_number": 3
+        },
+        {
+          "created_at_utc": "2026-12-18T15:17:03.638311+00:00",
+          "simulations": 10000,
+          "seed": 4011362052,
+          "exact_summary": {
+            "home_win": 0.48468422642786096,
+            "draw": 0.1960426848071498,
+            "away_win": 0.3192730887649891,
+            "btts_yes": 0.6404779710982782,
+            "btts_no": 0.3595220289017218,
+            "over_2_5": 0.6897754428343417,
+            "under_2_5": 0.31022455716565833,
+            "expected_home_goals": 2.1109181040356217,
+            "expected_away_goals": 1.6399358651331026,
+            "expected_total_goals": 3.750853969168724,
+            "total_goals": {
+              "0.5": {
+                "over": 0.9618225300026831,
+                "under": 0.03817746999731711
+              },
+              "1.5": {
+                "over": 0.8555662069344298,
+                "under": 0.14443379306557064
+              },
+              "2.5": {
+                "over": 0.6897754428343417,
+                "under": 0.31022455716565844
+              },
+              "3.5": {
+                "over": 0.5018679257110523,
+                "under": 0.4981320742889478
+              },
+              "4.5": {
+                "over": 0.3307872077835461,
+                "under": 0.6692127922164538
+              },
+              "5.5": {
+                "over": 0.19885758411223253,
+                "under": 0.8011424158877672
+              }
+            },
+            "top_scorelines": [
+              {
+                "home": 1,
+                "away": 1,
+                "probability": 0.07318795737490459
+              },
+              {
+                "home": 2,
+                "away": 1,
+                "probability": 0.0694886136063469
+              },
+              {
+                "home": 1,
+                "away": 0,
+                "probability": 0.058463937124509424
+              },
+              {
+                "home": 1,
+                "away": 2,
+                "probability": 0.05680470395104449
+              },
+              {
+                "home": 2,
+                "away": 0,
+                "probability": 0.0555088307211565
+              },
+              {
+                "home": 2,
+                "away": 2,
+                "probability": 0.05393346481385121
+              },
+              {
+                "home": 3,
+                "away": 1,
+                "probability": 0.049882179391817376
+              },
+              {
+                "home": 0,
+                "away": 1,
+                "probability": 0.0477923859437441
+              },
+              {
+                "home": 3,
+                "away": 0,
+                "probability": 0.039846836886811156
+              },
+              {
+                "home": 3,
+                "away": 2,
+                "probability": 0.03871596550058482
+              }
+            ]
+          },
+          "monte_carlo_markets": {
+            "1x2": [
+              0.48469999999999985,
+              0.19280000000000003,
+              0.3224999999999999
+            ],
+            "double_chance": {
+              "1X": 0.6774999999999999,
+              "X2": 0.5152999999999999,
+              "12": 0.8071999999999997
+            },
+            "dnb_home_decisive": 0.6004707631318137,
+            "dnb_away_decisive": 0.39952923686818637,
+            "total_goals": {
+              "0.5": {
+                "over": 0.9621999999999999,
+                "under": 0.0378
+              },
+              "1.5": {
+                "over": 0.8612,
+                "under": 0.1388
+              },
+              "2.5": {
+                "over": 0.6972,
+                "under": 0.3028
+              },
+              "3.5": {
+                "over": 0.5029,
+                "under": 0.4971
+              },
+              "4.5": {
+                "over": 0.33299999999999996,
+                "under": 0.667
+              },
+              "5.5": {
+                "over": 0.19740000000000002,
+                "under": 0.8026
+              },
+              "6.5": {
+                "over": 0.11070000000000002,
+                "under": 0.8893
+              }
+            },
+            "team_goals": {
+              "home": {
+                "0.5": {
+                  "over": 0.8385,
+                  "under": 0.1615
+                },
+                "1.5": {
+                  "over": 0.5931,
+                  "under": 0.40690000000000004
+                },
+                "2.5": {
+                  "over": 0.3514999999999999,
+                  "under": 0.6485000000000001
+                },
+                "3.5": {
+                  "over": 0.1875,
+                  "under": 0.8125
+                },
+                "4.5": {
+                  "over": 0.0887,
+                  "under": 0.9113
+                },
+                "5.5": {
+                  "over": 0.03799999999999992,
+                  "under": 0.9620000000000001
+                },
+                "6.5": {
+                  "over": 0.01539999999999997,
+                  "under": 0.9846
+                }
+              },
+              "away": {
+                "0.5": {
+                  "over": 0.7693,
+                  "under": 0.2307
+                },
+                "1.5": {
+                  "over": 0.47319999999999995,
+                  "under": 0.5268
+                },
+                "2.5": {
+                  "over": 0.2429,
+                  "under": 0.7571
+                },
+                "3.5": {
+                  "over": 0.10709999999999997,
+                  "under": 0.8929
+                },
+                "4.5": {
+                  "over": 0.04079999999999995,
+                  "under": 0.9592
+                },
+                "5.5": {
+                  "over": 0.013900000000000023,
+                  "under": 0.9861
+                },
+                "6.5": {
+                  "over": 0.0048000000000000265,
+                  "under": 0.9952
+                }
+              }
+            },
+            "btts_yes": 0.6456,
+            "winning_margin": {
+              "home_1": 0.1834,
+              "home_2": 0.13779999999999998,
+              "home_3": 0.0826,
+              "home_4+": 0.08090000000000006,
+              "draw": 0.19280000000000003,
+              "away_1": 0.15350000000000003,
+              "away_2": 0.08879999999999999,
+              "away_3": 0.0471,
+              "away_4+": 0.033100000000000004
+            }
+          },
+          "scoreline_frequencies": {
+            "0-0": {
+              "count": 378,
+              "frequency": 0.0378
+            },
+            "0-1": {
+              "count": 460,
+              "frequency": 0.046
+            },
+            "0-2": {
+              "count": 358,
+              "frequency": 0.0358
+            },
+            "0-3": {
+              "count": 221,
+              "frequency": 0.0221
+            },
+            "0-4": {
+              "count": 122,
+              "frequency": 0.0122
+            },
+            "0-5": {
+              "count": 51,
+              "frequency": 0.0051
+            },
+            "0-6": {
+              "count": 13,
+              "frequency": 0.0013
+            },
+            "0-7": {
+              "count": 9,
+              "frequency": 0.0009
+            },
+            "0-8": {
+              "count": 2,
+              "frequency": 0.0002
+            },
+            "0-9": {
+              "count": 1,
+              "frequency": 0.0001
+            },
+            "1-0": {
+              "count": 550,
+              "frequency": 0.055
+            },
+            "1-1": {
+              "count": 733,
+              "frequency": 0.0733
+            },
+            "1-2": {
+              "count": 598,
+              "frequency": 0.0598
+            },
+            "1-3": {
+              "count": 326,
+              "frequency": 0.0326
+            },
+            "1-4": {
+              "count": 159,
+              "frequency": 0.0159
+            },
+            "1-5": {
+              "count": 57,
+              "frequency": 0.0057
+            },
+            "1-6": {
+              "count": 21,
+              "frequency": 0.0021
+            },
+            "1-7": {
+              "count": 8,
+              "frequency": 0.0008
+            },
+            "1-8": {
+              "count": 1,
+              "frequency": 0.0001
+            },
+            "1-9": {
+              "count": 1,
+              "frequency": 0.0001
+            },
+            "2-0": {
+              "count": 549,
+              "frequency": 0.0549
+            },
+            "2-1": {
+              "count": 742,
+              "frequency": 0.0742
+            },
+            "2-2": {
+              "count": 534,
+              "frequency": 0.0534
+            },
+            "2-3": {
+              "count": 340,
+              "frequency": 0.034
+            },
+            "2-4": {
+              "count": 151,
+              "frequency": 0.0151
+            },
+            "2-5": {
+              "count": 66,
+              "frequency": 0.0066
+            },
+            "2-6": {
+              "count": 24,
+              "frequency": 0.0024
+            },
+            "2-7": {
+              "count": 4,
+              "frequency": 0.0004
+            },
+            "2-8": {
+              "count": 5,
+              "frequency": 0.0005
+            },
+            "2-10": {
+              "count": 1,
+              "frequency": 0.0001
+            },
+            "3-0": {
+              "count": 382,
+              "frequency": 0.0382
+            },
+            "3-1": {
+              "count": 483,
+              "frequency": 0.0483
+            },
+            "3-2": {
+              "count": 381,
+              "frequency": 0.0381
+            },
+            "3-3": {
+              "count": 208,
+              "frequency": 0.0208
+            },
+            "3-4": {
+              "count": 110,
+              "frequency": 0.011
+            },
+            "3-5": {
+              "count": 46,
+              "frequency": 0.0046
+            },
+            "3-6": {
+              "count": 21,
+              "frequency": 0.0021
+            },
+            "3-7": {
+              "count": 8,
+              "frequency": 0.0008
+            },
+            "3-8": {
+              "count": 1,
+              "frequency": 0.0001
+            },
+            "4-0": {
+              "count": 234,
+              "frequency": 0.0234
+            },
+            "4-1": {
+              "count": 300,
+              "frequency": 0.03
+            },
+            "4-2": {
+              "count": 238,
+              "frequency": 0.0238
+            },
+            "4-3": {
+              "count": 119,
+              "frequency": 0.0119
+            },
+            "4-4": {
+              "count": 60,
+              "frequency": 0.006
+            },
+            "4-5": {
+              "count": 24,
+              "frequency": 0.0024
+            },
+            "4-6": {
+              "count": 7,
+              "frequency": 0.0007
+            },
+            "4-7": {
+              "count": 4,
+              "frequency": 0.0004
+            },
+            "4-9": {
+              "count": 2,
+              "frequency": 0.0002
+            },
+            "5-0": {
+              "count": 125,
+              "frequency": 0.0125
+            },
+            "5-1": {
+              "count": 141,
+              "frequency": 0.0141
+            },
+            "5-2": {
+              "count": 108,
+              "frequency": 0.0108
+            },
+            "5-3": {
+              "count": 89,
+              "frequency": 0.0089
+            },
+            "5-4": {
+              "count": 30,
+              "frequency": 0.003
+            },
+            "5-5": {
+              "count": 12,
+              "frequency": 0.0012
+            },
+            "5-6": {
+              "count": 2,
+              "frequency": 0.0002
+            },
+            "6-0": {
+              "count": 59,
+              "frequency": 0.0059
+            },
+            "6-1": {
+              "count": 60,
+              "frequency": 0.006
+            },
+            "6-2": {
+              "count": 44,
+              "frequency": 0.0044
+            },
+            "6-3": {
+              "count": 29,
+              "frequency": 0.0029
+            },
+            "6-4": {
+              "count": 18,
+              "frequency": 0.0018
+            },
+            "6-5": {
+              "count": 12,
+              "frequency": 0.0012
+            },
+            "6-6": {
+              "count": 3,
+              "frequency": 0.0003
+            },
+            "6-7": {
+              "count": 1,
+              "frequency": 0.0001
+            },
+            "7-0": {
+              "count": 21,
+              "frequency": 0.0021
+            },
+            "7-1": {
+              "count": 26,
+              "frequency": 0.0026
+            },
+            "7-2": {
+              "count": 31,
+              "frequency": 0.0031
+            },
+            "7-3": {
+              "count": 19,
+              "frequency": 0.0019
+            },
+            "7-4": {
+              "count": 7,
+              "frequency": 0.0007
+            },
+            "7-5": {
+              "count": 1,
+              "frequency": 0.0001
+            },
+            "8-0": {
+              "count": 6,
+              "frequency": 0.0006
+            },
+            "8-1": {
+              "count": 11,
+              "frequency": 0.0011
+            },
+            "8-2": {
+              "count": 7,
+              "frequency": 0.0007
+            },
+            "8-3": {
+              "count": 5,
+              "frequency": 0.0005
+            },
+            "8-4": {
+              "count": 6,
+              "frequency": 0.0006
+            },
+            "9-0": {
+              "count": 2,
+              "frequency": 0.0002
+            },
+            "9-1": {
+              "count": 5,
+              "frequency": 0.0005
+            },
+            "9-2": {
+              "count": 2,
+              "frequency": 0.0002
+            },
+            "9-3": {
+              "count": 2,
+              "frequency": 0.0002
+            },
+            "10-0": {
+              "count": 1,
+              "frequency": 0.0001
+            },
+            "10-2": {
+              "count": 2,
+              "frequency": 0.0002
+            }
+          },
+          "top_scorelines": [
+            {
+              "home": 2,
+              "away": 1,
+              "count": 742,
+              "frequency": 0.0742
+            },
+            {
+              "home": 1,
+              "away": 1,
+              "count": 733,
+              "frequency": 0.0733
+            },
+            {
+              "home": 1,
+              "away": 2,
+              "count": 598,
+              "frequency": 0.0598
+            },
+            {
+              "home": 1,
+              "away": 0,
+              "count": 550,
+              "frequency": 0.055
+            },
+            {
+              "home": 2,
+              "away": 0,
+              "count": 549,
+              "frequency": 0.0549
+            },
+            {
+              "home": 2,
+              "away": 2,
+              "count": 534,
+              "frequency": 0.0534
+            },
+            {
+              "home": 3,
+              "away": 1,
+              "count": 483,
+              "frequency": 0.0483
+            },
+            {
+              "home": 0,
+              "away": 1,
+              "count": 460,
+              "frequency": 0.046
+            },
+            {
+              "home": 3,
+              "away": 0,
+              "count": 382,
+              "frequency": 0.0382
+            },
+            {
+              "home": 3,
+              "away": 2,
+              "count": 381,
+              "frequency": 0.0381
+            }
+          ],
+          "average_home_goals": 2.1193,
+          "average_away_goals": 1.654,
+          "average_total_goals": 3.7733,
+          "cycle": 1,
+          "run_number": 4
         }
       ],
       "archives": []
