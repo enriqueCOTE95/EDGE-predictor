@@ -242,8 +242,9 @@ else:
                         "average_away_goals": result["monte_carlo"]["average_away_goals"],
                         "average_total_goals": result["monte_carlo"]["average_total_goals"],
                     }
-                    runs_document = append_simulation_run(runs_document, session_key, run_record)
-                    save_simulation_runs(runs_document, token, runs_sha, branch)
+                    updated_document = append_simulation_run(runs_document, session_key, run_record)
+                    save_simulation_runs(updated_document, token, runs_sha, branch)
+                    runs_document = updated_document
                     st.success(f"Simulacro {run_number} de 5 guardado · ciclo {cycle}.")
                 except Exception as exc:
                     st.error(f"No se pudo ejecutar y guardar el simulacro: {exc}")
