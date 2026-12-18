@@ -123,7 +123,7 @@ def simulate_scoreline_matrix(scoreline_matrix, simulations=100_000, seed=202612
     total_home = total_away = 0
 
     for _ in range(simulations):
-        index = bisect.bisect_left(thresholds, rng.random())
+        index = bisect.bisect_right(thresholds, rng.random())
         _, home, away = cumulative[index]
         score_counts[(home, away)] += 1
         total_home += home
@@ -165,6 +165,10 @@ def simulate_scoreline_matrix(scoreline_matrix, simulations=100_000, seed=202612
             "average_away_goals": total_away / simulations,
             "average_total_goals": (total_home + total_away) / simulations,
             "top_scorelines": top_scores,
+            "scoreline_frequencies": {
+                f"{home}-{away}": {"count": count, "frequency": count / simulations}
+                for (home, away), count in sorted(score_counts.items())
+            },
         },
         "warning": (
             "El intervalo del 95% refleja únicamente el error de muestreo Monte Carlo; "
