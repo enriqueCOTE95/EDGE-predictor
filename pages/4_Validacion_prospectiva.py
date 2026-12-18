@@ -282,7 +282,6 @@ else:
             st.markdown("**Comparación de todos los mercados: modelo exacto vs. cinco simulacros**")
             st.dataframe(comparison_runs, use_container_width=True, hide_index=True, height=560)
 
-            exact_summary = result["exact"] if "result" in locals() else None
             score_rows = []
             exact_scores = sorted(
                 [(float(frozen_matrix[h, a]), h, a) for h in range(frozen_matrix.shape[0]) for a in range(frozen_matrix.shape[1])],
@@ -302,16 +301,19 @@ else:
             st.markdown("**Diez marcadores más probables y frecuencia observada en cada simulacro**")
             st.dataframe(pd.DataFrame(score_rows), use_container_width=True, hide_index=True)
 
+            expected_home = sum(h * float(frozen_matrix[h, :].sum()) for h in range(frozen_matrix.shape[0]))
+            expected_away = sum(a * float(frozen_matrix[:, a].sum()) for a in range(frozen_matrix.shape[1]))
             summary_rows = [{
-                "Medida": "Goles esperados local",
-                "Exacto": f"{float(frozen_matrix.sum(axis=1) @ __import__('numpy').arange(frozen_matrix.shape[0])):.3f}",
+                "Medida": "Goles esperados local", "Exacto": f"{expected_home:.3f}",
             }, {
-                "Medida": "Goles esperados visitante",
-                "Exacto": f"{float(frozen_matrix.sum(axis=0) @ __import__('numpy').arange(frozen_matrix.shape[1])):.3f}",
+                "Medida": "Goles esperados visitante", "Exacto": f"{expected_away:.3f}",
+            }, {
+                "Medida": "Goles esperados totales", "Exacto": f"{expected_home + expected_away:.3f}",
             }]
             for run in saved_runs:
                 summary_rows[0][f"Simulacro {run['run_number']}"] = f"{float(run['average_home_goals']):.3f}"
                 summary_rows[1][f"Simulacro {run['run_number']}"] = f"{float(run['average_away_goals']):.3f}"
+                summary_rows[2][f"Simulacro {run['run_number']}"] = f"{float(run['average_total_goals']):.3f}"
             st.markdown("**Goles esperados: comparación de las cinco ejecuciones**")
             st.dataframe(pd.DataFrame(summary_rows), use_container_width=True, hide_index=True)
 
@@ -328,14 +330,41 @@ else:
             st.info("Todavía no hay simulacros guardados para este partido, modelo y tamaño de muestra.")
 
         if session.get("archives"):
-            with st.expander("Ciclos anteriores archivados"):
-                archive_rows = [{
-                    "Ciclo": archive.get("cycle"),
-                    "Ejecuciones conservadas": len(archive.get("runs", [])),
-                    "Archivado UTC": archive.get("archived_at_utc", ""),
-                } for archive in reversed(session["archives"])]
-                st.dataframe(pd.DataFrame(archive_rows), use_container_width=True, hide_index=True)
-                st.caption("Los ciclos anteriores se conservan; el sexto simulacro inicia una tabla nueva sin borrar el historial.")
+            st.markdown("**Historial de ciclos anteriores**")
+            for archive in reversed(session["archives"]):
+                archived_runs = archive.get("runs", [])
+                with st.expander(f"Ciclo {archive.get('cycle')} · {len(archived_runs)} simulacros · archivado {archive.get('archived_at_utc', '')[:10]}"):
+                    archived_rows = {}
+                    for market, selection, probability in exact_rows:
+                        archived_rows[(market, selection)] = {
+                            "Mercado": market, "Selección": selection,
+                            "Probabilidad exacta": pct(probability),
+                        }
+                    for run in archived_runs:
+                        run_label = f"Simulacro {run['run_number']}"
+                        for market, selection, probability in market_rows(run.get("monte_carlo_markets", {})):
+                            key = (market, selection)
+                            archived_rows.setdefault(key, {"Mercado": market, "Selección": selection, "Probabilidad exacta": "—"})
+                            archived_rows[key][run_label] = pct(probability)
+                    archived_columns = ["Mercado", "Selección", "Probabilidad exacta"] + [
+                        f"Simulacro {number}" for number in range(1, 6)
+                    ]
+                    st.dataframe(
+                        pd.DataFrame(list(archived_rows.values())).reindex(columns=archived_columns),
+                        use_container_width=True, hide_index=True, height=500,
+                    )
+                    archived_scores = []
+                    for probability, home_goals, away_goals in exact_scores:
+                        score_key = f"{home_goals}-{away_goals}"
+                        row = {"Marcador": f"{home_goals}–{away_goals}", "Probabilidad exacta": pct(probability)}
+                        for run in archived_runs:
+                            run_label = f"Simulacro {run['run_number']}"
+                            sample = run.get("scoreline_frequencies", {}).get(score_key, {})
+                            row[run_label] = f"{pct(sample.get('frequency', 0.0))} ({sample.get('count', 0):,})"
+                        archived_scores.append(row)
+                    st.markdown("Marcadores exactos frente a frecuencias de ese ciclo")
+                    st.dataframe(pd.DataFrame(archived_scores), use_container_width=True, hide_index=True)
+            st.caption("Los ciclos anteriores se conservan íntegros. El sexto simulacro inicia una tabla nueva sin borrar resultados previos.")
         if first["snapshot_status"]=="EVALUATED":
             st.success(f"Resultado confirmado: {first['actual_home_score']}–{first['actual_away_score']}")
         elif first["snapshot_status"]=="VOID":
