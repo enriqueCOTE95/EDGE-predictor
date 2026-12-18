@@ -6,12 +6,12 @@
       "received": 92
     }
   },
-  "last_attempt": "2026-12-18T19:27:43.165739+00:00",
+  "last_attempt": "2026-12-18T20:05:13.698849+00:00",
   "last_window": {
     "from": "2026-12-15",
     "to": "2026-12-28"
   },
-  "last_successful_sync": "2026-12-18T19:27:43.165739+00:00",
+  "last_successful_sync": "2026-12-18T20:05:13.698849+00:00",
   "records_total": 229,
   "records_received_this_run": 92,
   "records_added": 0,
