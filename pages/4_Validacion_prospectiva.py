@@ -163,12 +163,19 @@ else:
                 lambdas.append(f"{labels[model_id]}: λ local {float(r['home_lambda']):.2f} · λ visitante {float(r['away_lambda']):.2f}")
         st.caption(" | ".join(lambdas))
 
-        # Simulación experimental sobre la matriz reconstruida desde el snapshot congelado.
+        # Simulacros persistentes: cinco columnas por ciclo y archivo histórico.
         st.divider()
         st.markdown("**Simulación de posibles futuros**")
-        st.caption("La simulación muestrea la matriz del modelo seleccionado. Las probabilidades exactas se calculan directamente de esa misma matriz; las frecuencias Monte Carlo son una aproximación reproducible.")
+        st.caption("Cada ejecución usa una semilla distinta. Se guardan hasta cinco simulacros comparables; al sexto, el ciclo anterior se archiva y comienza uno nuevo.")
         from prospective_validation import _matrix as build_model_matrix
         from football_simulation import simulate_scoreline_matrix
+        from joint_scoreline_calibration import derive_markets
+        from simulation_runs import (
+            append_simulation_run, load_simulation_runs, next_run_position,
+            save_simulation_runs,
+        )
+        import hashlib
+        from datetime import timezone
 
         simulation_model = st.selectbox(
             "Modelo para simular",
@@ -177,19 +184,30 @@ else:
             key="prospective_simulation_model",
         )
         simulation_count = st.select_slider(
-            "Número de partidos hipotéticos",
+            "Número de partidos hipotéticos por ejecución",
             options=[10000, 25000, 50000, 100000, 250000],
             value=100000,
             format_func=lambda value: f"{value:,}",
             key="prospective_simulation_count",
         )
+        selected_snapshot = match[match["model_id"] == simulation_model]
+        session_key = f"{fixture_key}|{simulation_model}|{int(simulation_count)}"
+        runs_document = {"schema_version": 1, "sessions": {}}
+        runs_sha = None
+        try:
+            runs_document, runs_sha = load_simulation_runs(token, branch)
+        except Exception as exc:
+            st.error(f"No se pudo consultar el historial persistente de simulacros: {exc}")
+
         if st.button("Ejecutar simulación", key="run_prospective_simulation", use_container_width=True):
-            selected_snapshot = match[match["model_id"] == simulation_model]
             if selected_snapshot.empty:
                 st.error("No existe snapshot para el modelo seleccionado.")
             else:
-                snapshot = selected_snapshot.iloc[0]
                 try:
+                    # Volver a leer justo antes de guardar para evitar trabajar con una tabla obsoleta.
+                    runs_document, runs_sha = load_simulation_runs(token, branch)
+                    cycle, run_number = next_run_position(runs_document, session_key)
+                    snapshot = selected_snapshot.iloc[0]
                     model_matrix = build_model_matrix(
                         float(snapshot["home_lambda"]),
                         float(snapshot["away_lambda"]),
@@ -200,47 +218,124 @@ else:
                         for home_goals in range(model_matrix.shape[0])
                         for away_goals in range(model_matrix.shape[1])
                     ]
-                    seed = sum(ord(char) for char in f"{fixture_key}|{simulation_model}|EDGE-MC-v1")
+                    seed_text = f"{session_key}|cycle={cycle}|run={run_number}|EDGE-MC-v2"
+                    seed = int(hashlib.sha256(seed_text.encode("utf-8")).hexdigest()[:8], 16)
                     result = simulate_scoreline_matrix(
                         matrix_rows,
                         simulations=int(simulation_count),
                         seed=seed,
                     )
-                    exact = result["exact"]
-                    monte_carlo = result["monte_carlo"]
-                    st.caption(f"Modelo: {labels[simulation_model]} · Semilla reproducible: {seed} · {simulation_count:,} partidos hipotéticos")
-                    c1, c2, c3 = st.columns(3)
-                    c1.metric("Gana local", pct(exact["home_win"]), f"MC {pct(monte_carlo['home_win']['probability'])}")
-                    c2.metric("Empate", pct(exact["draw"]), f"MC {pct(monte_carlo['draw']['probability'])}")
-                    c3.metric("Gana visitante", pct(exact["away_win"]), f"MC {pct(monte_carlo['away_win']['probability'])}")
-                    c4, c5, c6 = st.columns(3)
-                    c4.metric("Ambos anotan", pct(exact["btts_yes"]), f"MC {pct(monte_carlo['btts_yes']['probability'])}")
-                    c5.metric("Over 2.5", pct(exact["over_2_5"]), f"MC {pct(monte_carlo['over_2_5']['probability'])}")
-                    c6.metric("Goles esperados", f"{exact['expected_total_goals']:.2f}", f"MC {monte_carlo['average_total_goals']:.2f}")
-                    simulated_by_score = monte_carlo["scoreline_frequencies"]
-                    scenario_rows = []
-                    for item in exact["top_scorelines"][:5]:
-                        simulated = simulated_by_score.get(f"{item['home']}-{item['away']}", {})
-                        scenario_rows.append({
-                            "Marcador": f"{item['home']}–{item['away']}",
-                            "Probabilidad exacta": pct(item["probability"]),
-                            "Frecuencia simulada": pct(simulated.get("frequency", 0.0)),
-                            "Veces observado": simulated.get("count", 0),
-                        })
-                    st.markdown("**Cinco marcadores con mayor probabilidad matemática**")
-                    st.dataframe(pd.DataFrame(scenario_rows), use_container_width=True, hide_index=True)
-                    intervals = pd.DataFrame([
-                        {"Mercado": name, "Frecuencia MC": pct(monte_carlo[key]["probability"]),
-                         "Intervalo MC 95%": f"{pct(monte_carlo[key]['interval_95'][0])} – {pct(monte_carlo[key]['interval_95'][1])}"}
-                        for name, key in (("Local", "home_win"), ("Empate", "draw"), ("Visitante", "away_win"),
-                                          ("Ambos anotan", "btts_yes"), ("Over 2.5", "over_2_5"))
-                    ])
-                    with st.expander("Precisión de la simulación (intervalos Monte Carlo)"):
-                        st.dataframe(intervals, use_container_width=True, hide_index=True)
-                    st.info(result["warning"])
+                    counts_matrix = [[0.0 for _ in range(model_matrix.shape[1])] for _ in range(model_matrix.shape[0])]
+                    for score, frequency in result["monte_carlo"]["scoreline_frequencies"].items():
+                        home_goals, away_goals = (int(value) for value in score.split("-"))
+                        counts_matrix[home_goals][away_goals] = float(frequency["count"]) / int(simulation_count)
+                    sampled_markets = derive_markets(counts_matrix)
+                    run_record = {
+                        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+                        "simulations": int(simulation_count),
+                        "seed": seed,
+                        "exact_summary": result["exact"],
+                        "monte_carlo_markets": sampled_markets,
+                        "scoreline_frequencies": result["monte_carlo"]["scoreline_frequencies"],
+                        "top_scorelines": result["monte_carlo"]["top_scorelines"],
+                        "average_home_goals": result["monte_carlo"]["average_home_goals"],
+                        "average_away_goals": result["monte_carlo"]["average_away_goals"],
+                        "average_total_goals": result["monte_carlo"]["average_total_goals"],
+                    }
+                    runs_document = append_simulation_run(runs_document, session_key, run_record)
+                    save_simulation_runs(runs_document, token, runs_sha, branch)
+                    st.success(f"Simulacro {run_number} de 5 guardado · ciclo {cycle}.")
                 except Exception as exc:
-                    st.error(f"No se pudo ejecutar la simulación: {exc}")
+                    st.error(f"No se pudo ejecutar y guardar el simulacro: {exc}")
 
+        session = runs_document.get("sessions", {}).get(session_key, {})
+        saved_runs = session.get("runs", [])
+        current_cycle = int(session.get("cycle", 1))
+        st.caption(f"Ciclo actual: {current_cycle} · Ejecuciones guardadas: {len(saved_runs)} de 5")
+        if selected_snapshot.empty:
+            st.warning("No hay snapshot para el modelo seleccionado.")
+        elif saved_runs:
+            snapshot = selected_snapshot.iloc[0]
+            frozen_matrix = build_model_matrix(
+                float(snapshot["home_lambda"]),
+                float(snapshot["away_lambda"]),
+                simulation_model,
+            )
+            exact_markets = derive_markets(frozen_matrix.tolist())
+            exact_rows = market_rows(exact_markets)
+            comparison_rows = {}
+            for market, selection, probability in exact_rows:
+                comparison_rows[(market, selection)] = {
+                    "Mercado": market, "Selección": selection,
+                    "Probabilidad exacta": pct(probability),
+                }
+            for run in saved_runs:
+                run_label = f"Simulacro {run['run_number']}"
+                for market, selection, probability in market_rows(run.get("monte_carlo_markets", {})):
+                    key = (market, selection)
+                    comparison_rows.setdefault(key, {"Mercado": market, "Selección": selection, "Probabilidad exacta": "—"})
+                    comparison_rows[key][run_label] = pct(probability)
+            ordered_columns = ["Mercado", "Selección", "Probabilidad exacta"] + [
+                f"Simulacro {number}" for number in range(1, 6)
+            ]
+            comparison_runs = pd.DataFrame(list(comparison_rows.values())).reindex(columns=ordered_columns)
+            st.markdown("**Comparación de todos los mercados: modelo exacto vs. cinco simulacros**")
+            st.dataframe(comparison_runs, use_container_width=True, hide_index=True, height=560)
+
+            exact_summary = result["exact"] if "result" in locals() else None
+            score_rows = []
+            exact_scores = sorted(
+                [(float(frozen_matrix[h, a]), h, a) for h in range(frozen_matrix.shape[0]) for a in range(frozen_matrix.shape[1])],
+                reverse=True,
+            )[:10]
+            for probability, home_goals, away_goals in exact_scores:
+                row = {
+                    "Marcador": f"{home_goals}–{away_goals}",
+                    "Probabilidad exacta": pct(probability),
+                }
+                score_key = f"{home_goals}-{away_goals}"
+                for run in saved_runs:
+                    run_label = f"Simulacro {run['run_number']}"
+                    sample = run.get("scoreline_frequencies", {}).get(score_key, {})
+                    row[run_label] = f"{pct(sample.get('frequency', 0.0))} ({sample.get('count', 0):,})"
+                score_rows.append(row)
+            st.markdown("**Diez marcadores más probables y frecuencia observada en cada simulacro**")
+            st.dataframe(pd.DataFrame(score_rows), use_container_width=True, hide_index=True)
+
+            summary_rows = [{
+                "Medida": "Goles esperados local",
+                "Exacto": f"{float(frozen_matrix.sum(axis=1) @ __import__('numpy').arange(frozen_matrix.shape[0])):.3f}",
+            }, {
+                "Medida": "Goles esperados visitante",
+                "Exacto": f"{float(frozen_matrix.sum(axis=0) @ __import__('numpy').arange(frozen_matrix.shape[1])):.3f}",
+            }]
+            for run in saved_runs:
+                summary_rows[0][f"Simulacro {run['run_number']}"] = f"{float(run['average_home_goals']):.3f}"
+                summary_rows[1][f"Simulacro {run['run_number']}"] = f"{float(run['average_away_goals']):.3f}"
+            st.markdown("**Goles esperados: comparación de las cinco ejecuciones**")
+            st.dataframe(pd.DataFrame(summary_rows), use_container_width=True, hide_index=True)
+
+            run_meta = pd.DataFrame([{
+                "Ejecución": f"Simulacro {run['run_number']}",
+                "Simulaciones": f"{int(run['simulations']):,}",
+                "Semilla": run["seed"],
+                "Fecha UTC": run["created_at_utc"],
+            } for run in saved_runs])
+            with st.expander("Detalles y trazabilidad de cada simulacro"):
+                st.dataframe(run_meta, use_container_width=True, hide_index=True)
+                st.caption("Las probabilidades exactas son deterministas. Las columnas de simulacro son frecuencias muestrales; sus diferencias reflejan variación Monte Carlo, no cambios del modelo.")
+        else:
+            st.info("Todavía no hay simulacros guardados para este partido, modelo y tamaño de muestra.")
+
+        if session.get("archives"):
+            with st.expander("Ciclos anteriores archivados"):
+                archive_rows = [{
+                    "Ciclo": archive.get("cycle"),
+                    "Ejecuciones conservadas": len(archive.get("runs", [])),
+                    "Archivado UTC": archive.get("archived_at_utc", ""),
+                } for archive in reversed(session["archives"])]
+                st.dataframe(pd.DataFrame(archive_rows), use_container_width=True, hide_index=True)
+                st.caption("Los ciclos anteriores se conservan; el sexto simulacro inicia una tabla nueva sin borrar el historial.")
         if first["snapshot_status"]=="EVALUATED":
             st.success(f"Resultado confirmado: {first['actual_home_score']}–{first['actual_away_score']}")
         elif first["snapshot_status"]=="VOID":
