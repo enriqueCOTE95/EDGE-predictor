@@ -217,13 +217,10 @@ else:
                     c4.metric("Ambos anotan", pct(exact["btts_yes"]), f"MC {pct(monte_carlo['btts_yes']['probability'])}")
                     c5.metric("Over 2.5", pct(exact["over_2_5"]), f"MC {pct(monte_carlo['over_2_5']['probability'])}")
                     c6.metric("Goles esperados", f"{exact['expected_total_goals']:.2f}", f"MC {monte_carlo['average_total_goals']:.2f}")
-                    simulated_by_score = {
-                        (item["home"], item["away"]): item
-                        for item in monte_carlo["top_scorelines"]
-                    }
+                    simulated_by_score = monte_carlo["scoreline_frequencies"]
                     scenario_rows = []
                     for item in exact["top_scorelines"][:5]:
-                        simulated = simulated_by_score.get((item["home"], item["away"]), {})
+                        simulated = simulated_by_score.get(f"{item['home']}-{item['away']}", {})
                         scenario_rows.append({
                             "Marcador": f"{item['home']}–{item['away']}",
                             "Probabilidad exacta": pct(item["probability"]),
