@@ -38,6 +38,9 @@ class FootballSimulationTests(unittest.TestCase):
         self.assertLess(abs(mc["draw"]["probability"] - exact["draw"]), 0.01)
         self.assertLess(abs(mc["away_win"]["probability"] - exact["away_win"]), 0.01)
         self.assertLess(abs(mc["btts_yes"]["probability"] - exact["btts_yes"]), 0.01)
+        frequencies = mc["scoreline_frequencies"]
+        self.assertEqual(sum(item["count"] for item in frequencies.values()), 100_000)
+        self.assertAlmostEqual(sum(item["frequency"] for item in frequencies.values()), 1.0)
 
     def test_rejects_invalid_distribution(self):
         with self.assertRaises(ValueError):
