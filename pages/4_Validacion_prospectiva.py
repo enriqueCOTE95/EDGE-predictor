@@ -162,6 +162,88 @@ else:
                 r=subset.iloc[0]
                 lambdas.append(f"{labels[model_id]}: λ local {float(r['home_lambda']):.2f} · λ visitante {float(r['away_lambda']):.2f}")
         st.caption(" | ".join(lambdas))
+
+        # Simulación experimental sobre la matriz reconstruida desde el snapshot congelado.
+        st.divider()
+        st.markdown("**Simulación de posibles futuros**")
+        st.caption("La simulación muestrea la matriz del modelo seleccionado. Las probabilidades exactas se calculan directamente de esa misma matriz; las frecuencias Monte Carlo son una aproximación reproducible.")
+        from prospective_validation import _matrix as build_model_matrix
+        from football_simulation import simulate_scoreline_matrix
+
+        simulation_model = st.selectbox(
+            "Modelo para simular",
+            model_order,
+            format_func=lambda value: labels[value],
+            key="prospective_simulation_model",
+        )
+        simulation_count = st.select_slider(
+            "Número de partidos hipotéticos",
+            options=[10000, 25000, 50000, 100000, 250000],
+            value=100000,
+            format_func=lambda value: f"{value:,}",
+            key="prospective_simulation_count",
+        )
+        if st.button("Ejecutar simulación", key="run_prospective_simulation", use_container_width=True):
+            selected_snapshot = match[match["model_id"] == simulation_model]
+            if selected_snapshot.empty:
+                st.error("No existe snapshot para el modelo seleccionado.")
+            else:
+                snapshot = selected_snapshot.iloc[0]
+                try:
+                    model_matrix = build_model_matrix(
+                        float(snapshot["home_lambda"]),
+                        float(snapshot["away_lambda"]),
+                        simulation_model,
+                    )
+                    matrix_rows = [
+                        {"home": home_goals, "away": away_goals, "probability": float(model_matrix[home_goals, away_goals])}
+                        for home_goals in range(model_matrix.shape[0])
+                        for away_goals in range(model_matrix.shape[1])
+                    ]
+                    seed = sum(ord(char) for char in f"{fixture_key}|{simulation_model}|EDGE-MC-v1")
+                    result = simulate_scoreline_matrix(
+                        matrix_rows,
+                        simulations=int(simulation_count),
+                        seed=seed,
+                    )
+                    exact = result["exact"]
+                    monte_carlo = result["monte_carlo"]
+                    st.caption(f"Modelo: {labels[simulation_model]} · Semilla reproducible: {seed} · {simulation_count:,} partidos hipotéticos")
+                    c1, c2, c3 = st.columns(3)
+                    c1.metric("Gana local", pct(exact["home_win"]), f"MC {pct(monte_carlo['home_win']['probability'])}")
+                    c2.metric("Empate", pct(exact["draw"]), f"MC {pct(monte_carlo['draw']['probability'])}")
+                    c3.metric("Gana visitante", pct(exact["away_win"]), f"MC {pct(monte_carlo['away_win']['probability'])}")
+                    c4, c5, c6 = st.columns(3)
+                    c4.metric("Ambos anotan", pct(exact["btts_yes"]), f"MC {pct(monte_carlo['btts_yes']['probability'])}")
+                    c5.metric("Over 2.5", pct(exact["over_2_5"]), f"MC {pct(monte_carlo['over_2_5']['probability'])}")
+                    c6.metric("Goles esperados", f"{exact['expected_total_goals']:.2f}", f"MC {monte_carlo['average_total_goals']:.2f}")
+                    simulated_by_score = {
+                        (item["home"], item["away"]): item
+                        for item in monte_carlo["top_scorelines"]
+                    }
+                    scenario_rows = []
+                    for item in exact["top_scorelines"][:5]:
+                        simulated = simulated_by_score.get((item["home"], item["away"]), {})
+                        scenario_rows.append({
+                            "Marcador": f"{item['home']}–{item['away']}",
+                            "Probabilidad exacta": pct(item["probability"]),
+                            "Frecuencia simulada": pct(simulated.get("frequency", 0.0)),
+                            "Veces observado": simulated.get("count", 0),
+                        })
+                    st.markdown("**Cinco marcadores con mayor probabilidad matemática**")
+                    st.dataframe(pd.DataFrame(scenario_rows), use_container_width=True, hide_index=True)
+                    intervals = pd.DataFrame([
+                        {"Mercado": name, "Frecuencia MC": pct(monte_carlo[key]["probability"]),
+                         "Intervalo MC 95%": f"{pct(monte_carlo[key]['interval_95'][0])} – {pct(monte_carlo[key]['interval_95'][1])}"}
+                        for name, key in (("Local", "home_win"), ("Empate", "draw"), ("Visitante", "away_win"),
+                                          ("Ambos anotan", "btts_yes"), ("Over 2.5", "over_2_5"))
+                    ])
+                    with st.expander("Precisión de la simulación (intervalos Monte Carlo)"):
+                        st.dataframe(intervals, use_container_width=True, hide_index=True)
+                    st.info(result["warning"])
+                except Exception as exc:
+                    st.error(f"No se pudo ejecutar la simulación: {exc}")
+
         if first["snapshot_status"]=="EVALUATED":
             st.success(f"Resultado confirmado: {first['actual_home_score']}–{first['actual_away_score']}")
         elif first["snapshot_status"]=="VOID":
