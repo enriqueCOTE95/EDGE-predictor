@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import json
 from datetime import datetime, timezone
 
@@ -117,24 +118,47 @@ def _evaluate(snapshot, fixture, evaluated_at):
         }
         total = hg + ag
         for line, probs in markets.items():
-            threshold = int(float(line) - 0.5)
-            actual_over = total > threshold
-            predicted_over = float(probs["over"]) >= 0.5
+            value = float(line)
+            if value.is_integer() and total == int(value):
+                actual_outcome = "push"
+            elif total > math.floor(value):
+                actual_outcome = "over"
+            else:
+                actual_outcome = "under"
+            probability_fields = {
+                "over": float(probs.get("over", 0.0)),
+                "under": float(probs.get("under", 0.0)),
+                "push": float(probs.get("push", 0.0)),
+            }
+            predicted_outcome = max(probability_fields, key=probability_fields.get)
             outcomes["totals"][line] = {
-                "over_hit": actual_over == predicted_over,
-                "actual_over": actual_over,
-                "predicted_side": "over" if predicted_over else "under",
+                "actual_outcome": actual_outcome,
+                "predicted_outcome": predicted_outcome,
+                "hit": actual_outcome == predicted_outcome,
+                "probabilities": probability_fields,
             }
         for side, goals in (("home", hg), ("away", ag)):
             side_markets = team_markets.get(side, {})
             outcomes["team_totals"][side] = {}
             for line, probs in side_markets.items():
-                actual_over = goals > int(float(line) - 0.5)
-                predicted_over = float(probs["over"]) >= 0.5
+                value = float(line)
+                if value.is_integer() and goals == int(value):
+                    actual_outcome = "push"
+                elif goals > math.floor(value):
+                    actual_outcome = "over"
+                else:
+                    actual_outcome = "under"
+                probability_fields = {
+                    "over": float(probs.get("over", 0.0)),
+                    "under": float(probs.get("under", 0.0)),
+                    "push": float(probs.get("push", 0.0)),
+                }
+                predicted_outcome = max(probability_fields, key=probability_fields.get)
                 outcomes["team_totals"][side][line] = {
-                    "actual_over": actual_over,
-                    "predicted_side": "over" if predicted_over else "under",
-                    "hit": actual_over == predicted_over,
+                    "actual_outcome": actual_outcome,
+                    "predicted_outcome": predicted_outcome,
+                    "hit": actual_outcome == predicted_outcome,
+                    "probabilities": probability_fields,
                 }
         if margin_markets:
             difference = hg - ag
