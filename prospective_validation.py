@@ -57,6 +57,7 @@ def _metrics(matrix):
         "btts_yes": markets["btts_yes"],
         "over_2_5": markets["total_goals"]["2.5"]["over"],
         "under_2_5": markets["total_goals"]["2.5"]["under"],
+        "total_goals": markets["total_goals"],
         "double_chance": markets["double_chance"],
         "dnb_home_decisive": markets["dnb_home_decisive"],
         "team_goals": markets["team_goals"],
