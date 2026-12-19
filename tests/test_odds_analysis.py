@@ -1,6 +1,6 @@
 import unittest
 
-from odds_analysis import analyze_two_way_market
+from odds_analysis import analyze_1x2_market, analyze_two_way_market
 
 
 class OddsAnalysisTests(unittest.TestCase):
@@ -18,6 +18,25 @@ class OddsAnalysisTests(unittest.TestCase):
         self.assertAlmostEqual(result["over"]["fair_odds"], 1 / 0.60)
         self.assertAlmostEqual(result["over"]["expected_value_per_unit"], 0.08)
         self.assertGreater(result["over"]["edge_percentage_points"], 0)
+
+    def test_1x2_removes_margin_per_bookmaker_and_normalizes_median(self):
+        result = analyze_1x2_market([
+            {"name": "A", "home": 2.90, "draw": 4.00, "away": 2.20},
+            {"name": "B", "home": 3.00, "draw": 3.90, "away": 2.15},
+            {"name": "C", "home": 2.85, "draw": 4.10, "away": 2.25},
+        ])
+        self.assertEqual(result["bookmaker_count"], 3)
+        self.assertAlmostEqual(sum(result["consensus_median_no_vig"].values()), 1.0)
+        self.assertEqual(result["favorite"], "away")
+        self.assertTrue(all(row["overround"] > 0 for row in result["bookmakers"]))
+
+    def test_1x2_requires_complete_valid_prices(self):
+        with self.assertRaises(ValueError):
+            analyze_1x2_market([])
+        with self.assertRaises(ValueError):
+            analyze_1x2_market([{"name": "A", "home": 2.0, "draw": 3.0}])
+        with self.assertRaises(ValueError):
+            analyze_1x2_market([{"name": "A", "home": 2.0, "draw": 3.0, "away": 1.0}])
 
     def test_probability_and_odds_validation(self):
         for p in (-0.1, 1.1):
