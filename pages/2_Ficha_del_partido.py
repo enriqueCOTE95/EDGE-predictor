@@ -475,13 +475,16 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                     "del total de goles. Over y Under son complementarios."
                 )
                 goal_markets = prediction["total_goals_markets"]
-                goal_lines = [line for line in ("0.5", "1.5", "2.5", "3.5", "4.5", "5.5", "6.5") if line in goal_markets]
-                goal_cols = st.columns(4, gap="small")
+                goal_lines = sorted(goal_markets, key=lambda line: float(line))
+                goal_cols = st.columns(3, gap="small")
                 for idx, line in enumerate(goal_lines):
                     values = goal_markets[line]
-                    goal_cols[idx % 4].markdown(
-                        f"**{line} goles**  \\n"
-                        f"Over {values['over']:.0%} · Under {values['under']:.0%}",
+                    goal_cols[idx % 3].markdown(
+                        f"**Línea {line}**  \\
+"
+                        f"Over {values['over']:.1%} · Under {values['under']:.1%}  \\
+"
+                        f"Push {values.get('push', 0.0):.1%}",
                     )
                 st.markdown("##### Goles por equipo")
                 team_markets = prediction.get("team_goals_markets", {})
@@ -490,8 +493,13 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                     if values:
                         with st.expander(label + " · goles del equipo", expanded=False):
                             rows = [
-                                {"Línea": line, "Over": f"{market['over']:.1%}", "Under": f"{market['under']:.1%}"}
-                                for line, market in values.items()
+                                {
+                                    "Línea": line,
+                                    "Over gana": f"{market['over']:.1%}",
+                                    "Under gana": f"{market['under']:.1%}",
+                                    "Push": f"{market.get('push', 0.0):.1%}",
+                                }
+                                for line, market in sorted(values.items(), key=lambda item: float(item[0]))
                             ]
                             st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
