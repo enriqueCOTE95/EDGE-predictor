@@ -56,16 +56,14 @@ class WalkForwardTests(unittest.TestCase):
             list(result["markets"]["total_goals"]),
             ["0.5", "1.0", "1.5", "2.0", "2.5", "3.0", "3.5", "4.0", "4.5", "5.0", "5.5", "6.0", "6.5", "7.0", "7.5"],
         )
-        for line in result["markets"]["total_goals"].values():
+        for line_key, line in result["markets"]["total_goals"].items():
             self.assertIsNotNone(line["over"]["log_loss"])
             self.assertIsNotNone(line["under"]["brier"])
             self.assertIsNotNone(line["push"]["log_loss"])
             self.assertEqual(
                 sum(bucket["matches"] for bucket in line["over"]["calibration"]),
                 sum(
-                    not item["total_goal_markets"][list(result["markets"]["total_goals"])[
-                        list(result["markets"]["total_goals"].values()).index(line)
-                    ]]["actual_push"]
+                    not item["total_goal_markets"][line_key]["actual_push"]
                     for item in result["predictions"]
                 ),
             )
