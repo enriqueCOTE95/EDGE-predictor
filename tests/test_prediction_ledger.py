@@ -50,7 +50,7 @@ class PredictionLedgerTests(unittest.TestCase):
         self.assertEqual(rows[0]["snapshot_status"], "PENDING")
         self.assertEqual(rows[0]["generated_at_utc"], now.isoformat())
         self.assertEqual(rows[0]["data_cutoff_utc"], "2026-12-12T18:00:00+00:00")
-        self.assertEqual(len(json.loads(rows[0]["total_goals_markets_json"])), 7)
+        self.assertEqual(len(json.loads(rows[0]["total_goals_markets_json"])), 13)
         self.assertEqual(len(json.loads(rows[0]["team_goals_markets_json"])), 2)
         self.assertEqual(len(json.loads(rows[0]["win_margin_markets_json"])), 3)
         self.assertEqual(len(json.loads(rows[0]["exact_scorelines_json"])), 49)
@@ -146,10 +146,11 @@ class PredictionLedgerTests(unittest.TestCase):
         self.assertIsInstance(result["1X2"]["hit"], bool)
         self.assertIsInstance(result["top5_scoreline_hit"], bool)
         self.assertTrue(result["totals"])
+        self.assertEqual(result["totals"]["3.0"]["actual_outcome"], "push")
         for market_result in result["totals"].values():
-            self.assertIn(market_result["predicted_side"], {"over", "under"})
-            self.assertIsInstance(market_result["over_hit"], bool)
-            self.assertIsInstance(market_result["actual_over"], bool)
+            self.assertIn(market_result["predicted_outcome"], {"over", "under", "push"})
+            self.assertIsInstance(market_result["hit"], bool)
+            self.assertIn(market_result["actual_outcome"], {"over", "under", "push"})
 
         pending = build_prediction_ledger([fixture()], history_csv(), now=now)
         postponed = fixture(status="POSTPONED")
