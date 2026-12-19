@@ -34,6 +34,14 @@ class ProspectiveValidationTests(unittest.TestCase):
             assert abs(p["double_chance"]["1X"]-(p["1x2"][0]+p["1x2"][1]))<1e-10
             assert abs(p["double_chance"]["X2"]-(p["1x2"][1]+p["1x2"][2]))<1e-10
             assert abs(p["over_2_5"]+p["under_2_5"]-1)<1e-10
+            expected_lines = [
+                "0.5", "1.0", "1.5", "2.0", "2.5", "3.0", "3.5",
+                "4.0", "4.5", "5.0", "5.5", "6.0", "6.5", "7.0", "7.5",
+            ]
+            assert list(p["total_goals"]) == expected_lines
+            assert p["total_goals"]["2.0"]["push"] > 0
+            assert p["total_goals"]["2.5"]["push"] == 0
+            assert p["team_goals"]["home"]["2.0"]["push"] > 0
             assert row["snapshot_status"]=="PENDING"
 
     def test_snapshot_probabilities_are_immutable_when_result_arrives(self):
