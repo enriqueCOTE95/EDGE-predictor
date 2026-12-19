@@ -415,15 +415,23 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                     # Compatibilidad con un motor Poisson antiguo aún cargado en caché.
                     total_lambda = float(prediction["home_lambda"]) + float(prediction["away_lambda"])
                     legacy_markets = {}
-                    for goal_line in (0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5):
+                    for goal_line in (
+                        0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5,
+                        4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5
+                    ):
                         cutoff = math.floor(goal_line)
                         under_probability = math.exp(-total_lambda) * sum(
                             total_lambda ** goals / math.factorial(goals)
-                            for goals in range(cutoff + 1)
+                            for goals in range(cutoff if float(goal_line).is_integer() else cutoff + 1)
+                        )
+                        push_probability = (
+                            math.exp(-total_lambda) * total_lambda ** cutoff / math.factorial(cutoff)
+                            if float(goal_line).is_integer() else 0.0
                         )
                         legacy_markets[f"{goal_line:.1f}"] = {
-                            "over": 1.0 - under_probability,
+                            "over": max(0.0, 1.0 - under_probability - push_probability),
                             "under": under_probability,
+                            "push": push_probability,
                         }
                     prediction["total_goals_markets"] = legacy_markets
                 st.success("Muestra mínima alcanzada: estimación Poisson experimental disponible.")
