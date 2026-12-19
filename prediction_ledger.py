@@ -12,7 +12,7 @@ import pandas as pd
 from historical_analysis import (
     parse_history_csv, team_history, summarize_team, competition_goal_averages,
 )
-from poisson_engine import predict_match
+from poisson_engine import predict_match, predict_from_rates
 
 PATH = "data/football_predictions.csv"
 MODEL_VERSION = "poisson_baseline_v1"
@@ -62,6 +62,20 @@ def _evaluate(snapshot, fixture, evaluated_at):
         markets = json.loads(snapshot["total_goals_markets_json"])
         top_scores = json.loads(snapshot["top_scorelines_json"])
         team_markets = json.loads(snapshot.get("team_goals_markets_json") or "{}")
+        # Añade líneas asiáticas nuevas a la evaluación de fotos antiguas
+        # usando exclusivamente las lambdas congeladas de esa misma foto.
+        try:
+            frozen = predict_from_rates(
+                float(snapshot["home_lambda"]), float(snapshot["away_lambda"])
+            )
+            for line, values in frozen.get("total_goals_markets", {}).items():
+                markets.setdefault(line, values)
+            for side, values_by_line in frozen.get("team_goals_markets", {}).items():
+                team_markets.setdefault(side, {})
+                for line, values in values_by_line.items():
+                    team_markets[side].setdefault(line, values)
+        except (TypeError, ValueError, KeyError):
+            pass
         margin_markets = json.loads(snapshot.get("win_margin_markets_json") or "{}")
         exact_scores = json.loads(snapshot.get("exact_scorelines_json") or "[]")
         p = {key: float(snapshot[key]) for key in ("home_win", "draw", "away_win")}
