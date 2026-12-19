@@ -99,11 +99,15 @@ def main():
     for name, report in rolling.get("draw_no_bet_decisive", {}).items():
         add(f"DNB decisivo {name}", report)
     for line, report in rolling.get("total_goals", {}).items():
-        add(f"Over total {line}", report)
+        add(f"Over total {line} (sin push)", report)
+        if report.get("push"):
+            add(f"Push total {line}", report["push"])
     add("BTTS Sí", rolling["btts_yes"])
     for side, markets in rolling.get("team_goals", {}).items():
         for line, report in markets.items():
-            add(f"Over goles {side} {line}", report)
+            add(f"Over goles {side} {line} (sin push)", report)
+            if report.get("push"):
+                add(f"Push goles {side} {line}", report["push"])
     for name, report in rolling.get("winning_margin", {}).items():
         add(f"Margen {name}", report)
 
