@@ -22,10 +22,27 @@ class JointScorelineCalibrationTests(unittest.TestCase):
         for group in (markets["total_goals"], markets["team_goals"]["home"], markets["team_goals"]["away"]):
             values = [group[k] for k in sorted(group, key=float)]
             for value in values:
-                self.assertAlmostEqual(value["over"]+value["under"], 1.0, places=12)
+                self.assertAlmostEqual(
+                    value["over"]+value["under"]+value.get("push", 0.0),
+                    1.0, places=12,
+                )
             for left, right in zip(values, values[1:]):
                 self.assertLessEqual(right["over"], left["over"]+1e-12)
                 self.assertGreaterEqual(right["under"], left["under"]-1e-12)
+
+    def test_goal_markets_include_half_and_whole_lines_with_push(self):
+        markets = derive_markets(scoreline_distribution(1.8, 1.2, temperature=1.15))
+        expected = [
+            "0.5", "1.0", "1.5", "2.0", "2.5", "3.0", "3.5",
+            "4.0", "4.5", "5.0", "5.5", "6.0", "6.5", "7.0", "7.5",
+        ]
+        self.assertEqual(list(markets["total_goals"]), expected)
+        for line in ("1.0", "2.0", "3.0", "4.0"):
+            self.assertGreater(markets["total_goals"][line]["push"], 0.0)
+            self.assertGreater(markets["team_goals"]["home"][line]["push"], 0.0)
+            self.assertGreater(markets["team_goals"]["away"][line]["push"], 0.0)
+        for line in ("0.5", "1.5", "2.5", "3.5"):
+            self.assertEqual(markets["total_goals"][line]["push"], 0.0)
 
     def test_fit_temperature_uses_prior_rows(self):
         rows = []
