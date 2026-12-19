@@ -15,7 +15,7 @@ from calendar_ui import render_date_picker
 from historical_analysis import (
     parse_history_csv, team_history, summarize_team, competition_goal_averages
 )
-from poisson_engine import predict_match
+from poisson_engine import predict_match, predict_from_rates
 from odds_analysis import analyze_two_way_market
 from match_export import build_match_excel, build_match_pdf
 
@@ -538,9 +538,19 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                         "Este cálculo usa la probabilidad Poisson sin calibrar y no consulta "
                         "casas de apuestas ni representa una recomendación."
                     )
-                    available_lines = list(prediction["total_goals_markets"].keys())
+                    # El simulador de dos cuotas solo es válido en líneas de medio gol.
+                    # Las líneas enteras incluyen devolución y requieren liquidación asiática.
+                    available_lines = [
+                        line for line in prediction["total_goals_markets"]
+                        if not float(line).is_integer()
+                    ]
+                    st.caption(
+                        "Las líneas enteras se muestran en el pronóstico con probabilidad de push. "
+                        "El simulador de cuota de dos vías queda limitado a líneas .5 para no "
+                        "tratar erróneamente una devolución como victoria Under."
+                    )
                     chosen_line = st.selectbox(
-                        "Línea de goles", available_lines, key=f"odds_line_{selected_key}"
+                        "Línea de goles (medio gol)", available_lines, key=f"odds_line_{selected_key}"
                     )
                     odds_col1, odds_col2 = st.columns(2)
                     over_price = odds_col1.number_input(
@@ -693,6 +703,19 @@ def preview_future_prediction(fixture):
     if saved:
         item = max(saved, key=lambda row: row.get("generated_at_utc", ""))
         try:
+            saved_total_markets = json.loads(item["total_goals_markets_json"])
+            saved_team_markets = json.loads(item.get("team_goals_markets_json") or "{}")
+            # Completa mercados nuevos sin alterar la fotografía original:
+            # se reconstruyen únicamente desde sus lambdas congeladas.
+            frozen_prediction = predict_from_rates(
+                float(item["home_lambda"]), float(item["away_lambda"])
+            )
+            for line, values in frozen_prediction.get("total_goals_markets", {}).items():
+                saved_total_markets.setdefault(line, values)
+            for side, values_by_line in frozen_prediction.get("team_goals_markets", {}).items():
+                saved_team_markets.setdefault(side, {})
+                for line, values in values_by_line.items():
+                    saved_team_markets[side].setdefault(line, values)
             return {
                 "home_win": float(item["home_win"]),
                 "draw": float(item["draw"]),
@@ -705,8 +728,8 @@ def preview_future_prediction(fixture):
                 "expected_total": float(item["expected_total"]),
                 "btts_yes": float(item["btts_yes"]),
                 "btts_no": float(item["btts_no"]),
-                "total_goals_markets": json.loads(item["total_goals_markets_json"]),
-                "team_goals_markets": json.loads(item.get("team_goals_markets_json") or "{}"),
+                "total_goals_markets": saved_total_markets,
+                "team_goals_markets": saved_team_markets,
                 "win_margin_markets": json.loads(item.get("win_margin_markets_json") or "{}"),
                 "top_scorelines": json.loads(item["top_scorelines_json"]),
                 "scoreline_matrix": json.loads(item.get("exact_scorelines_json") or "[]"),
