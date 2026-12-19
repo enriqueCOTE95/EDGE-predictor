@@ -11,6 +11,8 @@ import io
 import json
 from datetime import datetime, timezone
 
+from poisson_engine import predict_from_rates
+
 PATH = "data/football_all_market_predictions.csv"
 FIELDS = [
     "selection_id", "snapshot_record_key", "fixture_record_key", "source",
@@ -111,11 +113,23 @@ def _candidates(snapshot):
                                    f"{side.title()} {line}", probability)
 
     try:
-        add_sides("Total de goles", "Total goles", json.loads(snapshot.get("total_goals_markets_json") or "{}"))
-    except (TypeError, ValueError):
-        pass
-    try:
+        total_markets = json.loads(snapshot.get("total_goals_markets_json") or "{}")
         team = json.loads(snapshot.get("team_goals_markets_json") or "{}")
+        # Backfill de líneas asiáticas nuevas desde lambdas ya congeladas en la foto.
+        # No modifica el pronóstico original ni recalcula 1X2/BTTS.
+        try:
+            frozen = predict_from_rates(
+                float(snapshot.get("home_lambda")), float(snapshot.get("away_lambda"))
+            )
+            for line, values in frozen.get("total_goals_markets", {}).items():
+                total_markets.setdefault(line, values)
+            for side, values_by_line in frozen.get("team_goals_markets", {}).items():
+                team.setdefault(side, {})
+                for line, values in values_by_line.items():
+                    team[side].setdefault(line, values)
+        except (TypeError, ValueError):
+            pass
+        add_sides("Total de goles", "Total goles", total_markets)
         for side, data in team.items():
             add_sides("Goles por equipo", f"Goles {('local' if side == 'home' else 'visitante')}", data)
     except (TypeError, ValueError):
