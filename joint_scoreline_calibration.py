@@ -71,24 +71,39 @@ def derive_markets(matrix: list[list[float]]) -> dict:
             if h > 0 and a > 0:
                 btts += p
 
+    # Media línea y línea entera de 0.5 a 7.5. En líneas enteras
+    # Over/Under son probabilidades de victoria; Push se informa aparte.
+    goal_lines = tuple(value / 2 for value in range(1, 16))
     totals = {}
-    for line in (0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5):
-        cutoff = math.floor(line)
+    for line in goal_lines:
+        over = sum(matrix[h][a] for h in range(n + 1)
+                   for a in range(n + 1) if h + a > line)
         under = sum(matrix[h][a] for h in range(n + 1)
-                    for a in range(n + 1) if h + a <= cutoff)
-        totals[f"{line:.1f}"] = {"over": 1.0 - under, "under": under}
+                    for a in range(n + 1) if h + a < line)
+        push = (sum(matrix[h][a] for h in range(n + 1)
+                    for a in range(n + 1) if h + a == int(line))
+                if float(line).is_integer() else 0.0)
+        totals[f"{line:.1f}"] = {
+            "over": over, "under": under, "push": push,
+        }
 
     teams = {}
     for side in ("home", "away"):
         markets = {}
-        for line in (0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5):
-            cutoff = math.floor(line)
-            under = (sum(sum(matrix[h][a] for a in range(n + 1))
-                         for h in range(cutoff + 1))
-                     if side == "home" else
-                     sum(sum(matrix[h][a] for h in range(n + 1))
-                         for a in range(cutoff + 1)))
-            markets[f"{line:.1f}"] = {"over": 1.0 - under, "under": under}
+        for line in goal_lines:
+            over = under = push = 0.0
+            for h in range(n + 1):
+                for a in range(n + 1):
+                    goals = h if side == "home" else a
+                    if goals > line:
+                        over += matrix[h][a]
+                    elif goals < line:
+                        under += matrix[h][a]
+                    elif float(line).is_integer():
+                        push += matrix[h][a]
+            markets[f"{line:.1f}"] = {
+                "over": over, "under": under, "push": push,
+            }
         teams[side] = markets
 
     decisive = home + away
