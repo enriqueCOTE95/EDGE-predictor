@@ -9,6 +9,7 @@ import streamlit as st
 
 from live_data import has_confirmed_final_score, load_live_matches, load_sync_state, load_prediction_ledger, load_featured_recommendations, load_all_market_predictions
 from calendar_ui import render_date_picker
+from poisson_engine import predict_from_rates
 
 st.set_page_config(page_title="EDGE V2 | Centro de partidos", page_icon="⚽", layout="wide")
 
@@ -278,6 +279,15 @@ else:
                     markets = json.loads(game.get("total_goals_markets_json") or "{}")
                 except (TypeError, ValueError):
                     markets = {}
+                # Completa líneas nuevas a partir de las lambdas congeladas del pronóstico.
+                try:
+                    frozen_home = float(game.get("home_lambda"))
+                    frozen_away = float(game.get("away_lambda"))
+                    derived = predict_from_rates(frozen_home, frozen_away)
+                    for line, values in derived.get("total_goals_markets", {}).items():
+                        markets.setdefault(line, values)
+                except (TypeError, ValueError):
+                    pass
                 btts_yes = float(game.get("btts_yes", 0))
                 expected_total = float(game.get("expected_total", 0))
                 st.dataframe(
@@ -291,13 +301,14 @@ else:
                     height=78,
                 )
                 st.markdown("**Goles · comparativa Over / Under**")
-                market_lines = [line for line in ("0.5", "1.5", "2.5", "3.5", "4.5", "5.5", "6.5") if line in markets]
+                market_lines = sorted(markets, key=lambda line: float(line))
                 if market_lines:
                     goals_table = pd.DataFrame([
                         {
                             "Línea": f"{line}",
-                            "Over": f"{float(markets[line].get('over', 0)):.0%}",
-                            "Under": f"{float(markets[line].get('under', 0)):.0%}",
+                            "Over gana": f"{float(markets[line].get('over', 0)):.1%}",
+                            "Under gana": f"{float(markets[line].get('under', 0)):.1%}",
+                            "Push": f"{float(markets[line].get('push', 0)):.1%}",
                         }
                         for line in market_lines
                     ])
