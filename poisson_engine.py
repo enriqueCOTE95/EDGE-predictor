@@ -24,7 +24,7 @@ def _poisson_pmf(lam, max_goals):
 
 def _total_goals_markets(
     total_lambda,
-    lines=(0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5),
+    lines=(0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5),
 ):
     """Probabilidades de victoria Over/Under y devolución para líneas asiáticas."""
     if not math.isfinite(float(total_lambda)) or float(total_lambda) < 0:
