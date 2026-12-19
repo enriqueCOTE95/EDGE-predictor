@@ -71,6 +71,28 @@ class AllMarketLedgerTests(unittest.TestCase):
         second = build_all_market_ledger(snapshot(), [fixture()], first, now=now)
         self.assertEqual(len(_read(second)), len(rows))
 
+    def test_backfills_asian_lines_from_frozen_prediction_lambdas(self):
+        rows = list(csv.DictReader(io.StringIO(snapshot())))
+        rows[0]["home_lambda"] = "1.4"
+        rows[0]["away_lambda"] = "1.1"
+        out = io.StringIO()
+        writer = csv.DictWriter(out, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
+        result = build_all_market_ledger(
+            out.getvalue(), [fixture()],
+            now=datetime(2026, 12, 19, 11, tzinfo=timezone.utc),
+        )
+        records = _read(result)
+        push = next(
+            row for row in records
+            if row["market_group"] == "Total de goles"
+            and row["market"] == "Total goles 2.0"
+            and row["selection"] == "Push 2.0"
+        )
+        self.assertGreater(float(push["probability"]), 0.0)
+        self.assertEqual(push["status"], "PENDING")
+
     def test_settles_all_selections_and_voids_dnb_draw(self):
         now = datetime(2026, 12, 19, 11, tzinfo=timezone.utc)
         pending = build_all_market_ledger(snapshot(), [fixture()], now=now)
