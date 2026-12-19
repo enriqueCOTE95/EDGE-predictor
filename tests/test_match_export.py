@@ -22,7 +22,10 @@ class MatchExportTests(unittest.TestCase):
             "dnb_away_win_if_decisive": 0.43, "dnb_draw_refund": 0.3,
             "btts_yes": 0.55, "btts_no": 0.45,
             "home_lambda": 1.4, "away_lambda": 1.1, "expected_total": 2.5,
-            "total_goals_markets": {"2.5": {"over": 0.45, "under": 0.55}},
+            "total_goals_markets": {
+                "2.0": {"over": 0.40, "under": 0.30, "push": 0.30},
+                "2.5": {"over": 0.45, "under": 0.55, "push": 0.0},
+            },
             "team_goals_markets": {
                 "home": {"0.5": {"over": 0.75, "under": 0.25}},
                 "away": {"0.5": {"over": 0.65, "under": 0.35}},
@@ -45,6 +48,7 @@ class MatchExportTests(unittest.TestCase):
         self.assertEqual(workbook.sheetnames, ["Resumen", "Mercados", "Marcadores", "Matriz 0-6"])
         markets = list(workbook["Mercados"].values)
         self.assertTrue(any(row[0] == "Goles totales" for row in markets))
+        self.assertTrue(any(row[1] == "Push / devolución 2.0" for row in markets))
         self.assertTrue(any(row[0] == "Margen" for row in markets))
         self.assertFalse(workbook["Mercados"].sheet_view.showGridLines)
         self.assertLessEqual(workbook["Mercados"].row_dimensions[2].height, 16)
