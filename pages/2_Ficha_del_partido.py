@@ -480,10 +480,9 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
                 for idx, line in enumerate(goal_lines):
                     values = goal_markets[line]
                     goal_cols[idx % 3].markdown(
-                        f"**Línea {line}**  \\
-"
-                        f"Over {values['over']:.1%} · Under {values['under']:.1%}  \\
-"
+                        f"**Línea {line}**\\n"
+                        f"Over {values['over']:.1%}\\n"
+                        f"Under {values['under']:.1%}\\n"
                         f"Push {values.get('push', 0.0):.1%}",
                     )
                 st.markdown("##### Goles por equipo")
