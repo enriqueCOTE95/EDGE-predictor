@@ -515,7 +515,8 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
             "total_goals": {
                 line: _rolling_calibration_comparison(
                     [{"p": item["total_goal_markets"][line]["over_probability"],
-                      "y": item["total_goal_markets"][line]["actual_over"]} for item in evaluated]
+                      "y": item["total_goal_markets"][line]["actual_over"]} for item in evaluated
+                 if not item["total_goal_markets"][line]["actual_push"]]
                 ) for line in evaluated[0]["total_goal_markets"]
             },
             "btts_yes": _rolling_calibration_comparison(
@@ -542,18 +543,26 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                 line: {
                     "over": _binary_metrics(
                         [{"p": x["total_goal_markets"][line]["over_probability"],
-                          "y": x["total_goal_markets"][line]["actual_over"]} for x in evaluated],
+                          "y": x["total_goal_markets"][line]["actual_over"]} for x in evaluated
+                         if not x["total_goal_markets"][line]["actual_push"]],
                         "p", "y",
                     ),
                     "under": _binary_metrics(
                         [{"p": x["total_goal_markets"][line]["under_probability"],
-                          "y": x["total_goal_markets"][line]["actual_under"]} for x in evaluated],
+                          "y": x["total_goal_markets"][line]["actual_under"]} for x in evaluated
+                         if not x["total_goal_markets"][line]["actual_push"]],
+                        "p", "y",
+                    ),
+                    "push": _binary_metrics(
+                        [{"p": x["total_goal_markets"][line]["push_probability"],
+                          "y": x["total_goal_markets"][line]["actual_push"]} for x in evaluated],
                         "p", "y",
                     ),
                     "over_rolling_calibrated": _binary_metrics(
                         _rolling_calibrated_items(
                             [{"p": x["total_goal_markets"][line]["over_probability"],
-                              "y": x["total_goal_markets"][line]["actual_over"]} for x in evaluated],
+                              "y": x["total_goal_markets"][line]["actual_over"]} for x in evaluated
+                             if not x["total_goal_markets"][line]["actual_push"]],
                             "p", "y",
                         ),
                         "p", "y",
@@ -562,7 +571,8 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                         [{"p": 1.0 - item["p"], "y": 1 - item["y"]}
                          for item in _rolling_calibrated_items(
                              [{"p": x["total_goal_markets"][line]["over_probability"],
-                               "y": x["total_goal_markets"][line]["actual_over"]} for x in evaluated],
+                               "y": x["total_goal_markets"][line]["actual_over"]} for x in evaluated
+                              if not x["total_goal_markets"][line]["actual_push"]],
                              "p", "y",
                          )],
                         "p", "y",
@@ -580,12 +590,19 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                     line: {
                         "over": _binary_metrics(
                             [{"p": item["team_goal_markets"][side][line]["over_probability"],
-                              "y": item["team_goal_markets"][side][line]["actual_over"]} for item in evaluated],
+                              "y": item["team_goal_markets"][side][line]["actual_over"]} for item in evaluated
+                             if not item["team_goal_markets"][side][line]["actual_push"]],
                             "p", "y",
                         ),
                         "under": _binary_metrics(
                             [{"p": item["team_goal_markets"][side][line]["under_probability"],
-                              "y": item["team_goal_markets"][side][line]["actual_under"]} for item in evaluated],
+                              "y": item["team_goal_markets"][side][line]["actual_under"]} for item in evaluated
+                             if not item["team_goal_markets"][side][line]["actual_push"]],
+                            "p", "y",
+                        ),
+                        "push": _binary_metrics(
+                            [{"p": item["team_goal_markets"][side][line]["push_probability"],
+                              "y": item["team_goal_markets"][side][line]["actual_push"]} for item in evaluated],
                             "p", "y",
                         ),
                     }
