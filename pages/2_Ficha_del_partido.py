@@ -471,8 +471,8 @@ def render_match_detail(match, historical_csv, selected_key, prediction_ledger=N
     
                 st.markdown("##### Escalera de goles totales")
                 st.caption(
-                    "Probabilidades experimentales calculadas con la distribución Poisson "
-                    "del total de goles. Over y Under son complementarios."
+                    "Probabilidades calculadas desde la misma matriz de marcadores. "
+                    "En líneas enteras, Over + Under + Push suman 100%; Push significa devolución."
                 )
                 goal_markets = prediction["total_goals_markets"]
                 goal_lines = sorted(goal_markets, key=lambda line: float(line))
@@ -815,11 +815,15 @@ for day, day_frame in calendar_days.groupby("fecha_local", sort=False):
                                     preview.get('dnb_away_win_if_decisive', 0)
                                 )
                             )
-                            market_rows = ["| Línea | Over | Under |", "|:--:|--:|--:|"]
-                            for line, values in preview.get('total_goals_markets', {}).items():
+                            market_rows = ["| Línea | Over gana | Under gana | Push |", "|:--:|--:|--:|--:|"]
+                            for line, values in sorted(
+                                preview.get('total_goals_markets', {}).items(),
+                                key=lambda item: float(item[0])
+                            ):
                                 market_rows.append(
-                                    "| {} | {:.1%} | {:.1%} |".format(
-                                        line, values.get('over', 0), values.get('under', 0)
+                                    "| {} | {:.1%} | {:.1%} | {:.1%} |".format(
+                                        line, values.get('over', 0), values.get('under', 0),
+                                        values.get('push', 0)
                                     )
                                 )
                             st.markdown("\\n".join(market_rows))
