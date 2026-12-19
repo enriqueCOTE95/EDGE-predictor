@@ -80,7 +80,7 @@ def derive_result_markets(home_win, draw, away_win):
 
 def _markets_from_score_matrix(
     scorelines, home_p, away_p,
-    lines=(0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5),
+    lines=(0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5),
 ):
     """Deriva líneas asiáticas del mismo espacio de marcadores, incluido el push."""
     total_markets = {}
