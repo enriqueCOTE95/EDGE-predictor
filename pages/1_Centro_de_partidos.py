@@ -201,6 +201,14 @@ else:
                 goal_markets = json.loads(game.get("total_goals_markets_json") or "{}")
             except (TypeError, ValueError):
                 goal_markets = {}
+            try:
+                derived = predict_from_rates(
+                    float(game.get("home_lambda")), float(game.get("away_lambda"))
+                )
+                for line, values in derived.get("total_goals_markets", {}).items():
+                    goal_markets.setdefault(line, values)
+            except (TypeError, ValueError):
+                pass
             for line, values in goal_markets.items():
                 for side, key in (("Over", "over"), ("Under", "under")):
                     try:
