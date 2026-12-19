@@ -68,17 +68,23 @@ class WalkForwardTests(unittest.TestCase):
                 ),
             )
         self.assertEqual(set(result["markets"]["team_goals"]), {"home", "away"})
-        for side in result["markets"]["team_goals"].values():
+        for side_name, side in result["markets"]["team_goals"].items():
             self.assertEqual(set(side), {
                 "0.5", "1.0", "1.5", "2.0", "2.5", "3.0", "3.5",
                 "4.0", "4.5", "5.0", "5.5", "6.0", "6.5", "7.0", "7.5"
             })
-            for line in side.values():
+            for line_key, line in side.items():
                 self.assertIsNotNone(line["push"]["brier"])
-            for line in side.values():
                 self.assertIsNotNone(line["over"]["brier"])
                 self.assertIsNotNone(line["under"]["log_loss"])
-                self.assertEqual(sum(bucket["matches"] for bucket in line["over"]["calibration"]), result["matches_evaluated"])
+                decisive_matches = sum(
+                    not item["team_goal_markets"][side_name][line_key]["actual_push"]
+                    for item in result["predictions"]
+                )
+                self.assertEqual(
+                    sum(bucket["matches"] for bucket in line["over"]["calibration"]),
+                    decisive_matches,
+                )
         self.assertEqual(
             set(result["markets"]["winning_margin"]),
             {"home_1", "home_2", "home_3", "home_4+", "draw", "away_1", "away_2", "away_3", "away_4+"},
