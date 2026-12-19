@@ -514,7 +514,7 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
             },
             "total_goals": {
                 line: {
-                    "over_under_decisive": _rolling_calibration_comparison(
+                    **_rolling_calibration_comparison(
                         [{"p": item["total_goal_markets"][line]["over_probability"],
                           "y": item["total_goal_markets"][line]["actual_over"]} for item in evaluated
                          if not item["total_goal_markets"][line]["actual_push"]]
@@ -532,7 +532,7 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
             "team_goals": {
                 side: {
                     line: {
-                        "over_under_decisive": _rolling_calibration_comparison([
+                        **_rolling_calibration_comparison([
                             {"p": item["team_goal_markets"][side][line]["over_probability"],
                              "y": item["team_goal_markets"][side][line]["actual_over"]}
                             for item in evaluated
