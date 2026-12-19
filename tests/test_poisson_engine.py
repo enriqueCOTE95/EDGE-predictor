@@ -27,7 +27,7 @@ class PoissonEngineTests(unittest.TestCase):
         self.assertAlmostEqual(result["over_2_5"] + result["under_2_5"], 1.0)
         self.assertEqual(
             list(result["total_goals_markets"]),
-            ["0.5", "1.0", "1.5", "2.0", "2.5", "3.0", "3.5", "4.0", "4.5", "5.0", "5.5", "6.0", "6.5"],
+            ["0.5", "1.0", "1.5", "2.0", "2.5", "3.0", "3.5", "4.0", "4.5", "5.0", "5.5", "6.0", "6.5", "7.0", "7.5"],
         )
         for line, market in result["total_goals_markets"].items():
             self.assertAlmostEqual(market["over"] + market["under"] + market["push"], 1.0)
