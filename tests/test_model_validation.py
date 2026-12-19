@@ -62,7 +62,12 @@ class WalkForwardTests(unittest.TestCase):
             self.assertIsNotNone(line["push"]["log_loss"])
             self.assertEqual(
                 sum(bucket["matches"] for bucket in line["over"]["calibration"]),
-                line["over"]["matches"],
+                sum(
+                    not item["total_goal_markets"][list(result["markets"]["total_goals"])[
+                        list(result["markets"]["total_goals"].values()).index(line)
+                    ]]["actual_push"]
+                    for item in result["predictions"]
+                ),
             )
         self.assertEqual(set(result["markets"]["team_goals"]), {"home", "away"})
         for side in result["markets"]["team_goals"].values():
