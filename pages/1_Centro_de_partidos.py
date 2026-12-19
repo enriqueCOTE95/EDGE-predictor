@@ -324,7 +324,7 @@ else:
                         goals_table,
                         use_container_width=True,
                         hide_index=True,
-                        height= min(270, 38 + 35 * len(goals_table)),
+                        height=min(560, 38 + 34 * len(goals_table)),
                     )
                 else:
                     st.caption("El registro no contiene líneas de goles para este partido.")
