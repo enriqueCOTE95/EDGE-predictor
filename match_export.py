@@ -37,15 +37,19 @@ def market_rows(p):
     ]
     for line, vals in (p.get("total_goals_markets") or {}).items():
         rows.extend([
-            ("Goles totales", "Over " + str(line), vals.get("over")),
-            ("Goles totales", "Under " + str(line), vals.get("under")),
+            ("Goles totales", "Over gana " + str(line), vals.get("over")),
+            ("Goles totales", "Under gana " + str(line), vals.get("under")),
         ])
+        if vals.get("push") is not None and float(vals.get("push") or 0) > 0:
+            rows.append(("Goles totales", "Push / devolución " + str(line), vals.get("push")))
     for side, label in (("home", "Goles local"), ("away", "Goles visitante")):
         for line, vals in (p.get("team_goals_markets") or {}).get(side, {}).items():
             rows.extend([
-                (label, "Over " + str(line), vals.get("over")),
-                (label, "Under " + str(line), vals.get("under")),
+                (label, "Over gana " + str(line), vals.get("over")),
+                (label, "Under gana " + str(line), vals.get("under")),
             ])
+            if vals.get("push") is not None and float(vals.get("push") or 0) > 0:
+                rows.append((label, "Push / devolución " + str(line), vals.get("push")))
     for side, label in (("home", "Gana local"), ("draw", "Empate"), ("away", "Gana visitante")):
         vals = (p.get("win_margin_markets") or {}).get(side, {})
         if isinstance(vals, dict):
