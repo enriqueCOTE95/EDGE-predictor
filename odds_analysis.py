@@ -59,3 +59,58 @@ def analyze_two_way_market(model_over_probability, over_odds, under_odds):
         },
         "note": "EV teórico por unidad; depende de que la probabilidad del modelo esté bien calibrada.",
     }
+
+def analyze_1x2_market(bookmakers):
+    """Quita el margen por casa y calcula consenso robusto mediano 1X2.
+
+    bookmakers: iterable de dicts con name, home, draw y away (cuotas decimales).
+    La mediana de probabilidades justas se renormaliza para sumar exactamente 1.
+    No combina casas antes de quitar el margen individual de cada una.
+    """
+    import statistics
+
+    if not isinstance(bookmakers, (list, tuple)) or not bookmakers:
+        raise ValueError("Se requiere al menos una casa con cuotas 1X2 completas.")
+
+    rows = []
+    for index, bookmaker in enumerate(bookmakers, start=1):
+        if not isinstance(bookmaker, dict):
+            raise ValueError("Cada casa debe ser un diccionario de cuotas.")
+        name = str(bookmaker.get("name") or f"Casa {index}").strip()
+        if not name:
+            name = f"Casa {index}"
+        prices = {
+            "home": _decimal_odds(bookmaker.get("home"), f"Cuota local ({name})"),
+            "draw": _decimal_odds(bookmaker.get("draw"), f"Cuota empate ({name})"),
+            "away": _decimal_odds(bookmaker.get("away"), f"Cuota visitante ({name})"),
+        }
+        raw = {key: 1.0 / price for key, price in prices.items()}
+        total = sum(raw.values())
+        fair = {key: value / total for key, value in raw.items()}
+        rows.append({
+            "bookmaker": name,
+            "odds": prices,
+            "raw_implied_probabilities": raw,
+            "overround": total - 1.0,
+            "probabilities_no_vig": fair,
+        })
+
+    medians = {
+        key: statistics.median(row["probabilities_no_vig"][key] for row in rows)
+        for key in ("home", "draw", "away")
+    }
+    median_total = sum(medians.values())
+    consensus = {key: value / median_total for key, value in medians.items()}
+    means = {
+        key: sum(row["probabilities_no_vig"][key] for row in rows) / len(rows)
+        for key in ("home", "draw", "away")
+    }
+    return {
+        "bookmaker_count": len(rows),
+        "bookmakers": rows,
+        "consensus_median_no_vig": consensus,
+        "consensus_mean_no_vig": means,
+        "favorite": max(consensus, key=consensus.get),
+        "method": "Margen proporcional eliminado por casa; mediana entre casas y renormalización final.",
+        "note": "Las cuotas deben corresponder al mismo partido, mercado, periodo y ventana temporal.",
+    }
