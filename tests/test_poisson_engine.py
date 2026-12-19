@@ -89,7 +89,7 @@ class PoissonEngineTests(unittest.TestCase):
         result = predict_from_rates(1.6, 1.1)
         for side in ('home', 'away'):
             for market in result['team_goals_markets'][side].values():
-                self.assertAlmostEqual(market['over'] + market['under'], 1.0)
+                self.assertAlmostEqual(market['over'] + market['under'] + market['push'], 1.0)
         matrix = result['scoreline_matrix']
         self.assertAlmostEqual(sum(item['probability'] for item in matrix), 1.0, places=9)
         matrix_home = sum(item['probability'] for item in matrix if item['home'] > item['away'])
