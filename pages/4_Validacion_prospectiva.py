@@ -5,6 +5,8 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 from live_data import _read_file
+from prospective_validation import _matrix as build_model_matrix
+from joint_scoreline_calibration import derive_markets
 
 st.set_page_config(page_title="EDGE V2 | Comparador prospectivo", page_icon="🧪", layout="wide")
 st.markdown("""
@@ -93,8 +95,11 @@ def market_rows(p):
         nested=totals.get(line,{})
         over=p.get(f"over_{line.replace('.','_')}",nested.get("over"))
         under=p.get(f"under_{line.replace('.','_')}",nested.get("under"))
-        if over is not None: rows.append((f"Total goles {line}","Over",over))
-        if under is not None: rows.append((f"Total goles {line}","Under",under))
+        if over is not None: rows.append((f"Total goles {line}","Over gana",over))
+        if under is not None: rows.append((f"Total goles {line}","Under gana",under))
+        push=nested.get("push")
+        if push is not None and float(line).is_integer():
+            rows.append((f"Total goles {line}","Push / devolución",push))
 
     if p.get("btts_yes") is not None:
         yes=float(p["btts_yes"])
@@ -105,9 +110,11 @@ def market_rows(p):
         for line in sorted(team_lines,key=lambda z:float(z)):
             val=team_lines[line]
             if val.get("over") is not None:
-                rows.append((f"Goles {name} {line}","Over",val["over"]))
+                rows.append((f"Goles {name} {line}","Over gana",val["over"]))
             if val.get("under") is not None:
-                rows.append((f"Goles {name} {line}","Under",val["under"]))
+                rows.append((f"Goles {name} {line}","Under gana",val["under"]))
+            if val.get("push") is not None and float(line).is_integer():
+                rows.append((f"Goles {name} {line}","Push / devolución",val["push"]))
 
     for key,val in p.get("winning_margin",{}).items():
         rows.append(("Margen de victoria",key,val))
@@ -146,7 +153,19 @@ else:
             subset=match[match["model_id"]==model_id]
             if subset.empty:
                 continue
-            p=subset.iloc[0]["probabilities"]
+            snapshot=subset.iloc[0]
+            p=dict(snapshot["probabilities"])
+            # Los snapshots antiguos no almacenaban toda la escalera. La
+            # reconstruimos con la matriz exacta del modelo y sus lambdas
+            # congeladas; no se reescriben las probabilidades originales.
+            frozen_matrix=build_model_matrix(
+                float(snapshot["home_lambda"]),
+                float(snapshot["away_lambda"]),
+                model_id,
+            )
+            expanded=derive_markets(frozen_matrix.tolist())
+            p["total_goals"]=expanded["total_goals"]
+            p["team_goals"]=expanded["team_goals"]
             for market,selection,probability in market_rows(p):
                 key=(market,selection)
                 wide.setdefault(key,{"Mercado":market,"Selección":selection})
@@ -154,7 +173,8 @@ else:
         columns=["Mercado","Selección"]+[model_prob_columns[m] for m in model_order]
         comparison=pd.DataFrame(list(wide.values())).reindex(columns=columns)
         st.markdown("**Comparación directa de probabilidades**")
-        st.dataframe(comparison,use_container_width=True,hide_index=True,height=520)
+        st.caption("Incluye líneas Over/Under de 0.5 a 7.5 y Push en líneas enteras. Las líneas se reconstruyen desde las lambdas congeladas de cada modelo; no se modifican los snapshots originales.")
+        st.dataframe(comparison,use_container_width=True,hide_index=True,height=760)
         lambdas=[]
         for model_id in model_order:
             subset=match[match["model_id"]==model_id]
