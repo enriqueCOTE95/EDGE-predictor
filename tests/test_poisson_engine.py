@@ -27,10 +27,14 @@ class PoissonEngineTests(unittest.TestCase):
         self.assertAlmostEqual(result["over_2_5"] + result["under_2_5"], 1.0)
         self.assertEqual(
             list(result["total_goals_markets"]),
-            ["0.5", "1.5", "2.5", "3.5", "4.5", "5.5", "6.5"],
+            ["0.5", "1.0", "1.5", "2.0", "2.5", "3.0", "3.5", "4.0", "4.5", "5.0", "5.5", "6.0", "6.5"],
         )
-        for market in result["total_goals_markets"].values():
-            self.assertAlmostEqual(market["over"] + market["under"], 1.0)
+        for line, market in result["total_goals_markets"].items():
+            self.assertAlmostEqual(market["over"] + market["under"] + market["push"], 1.0)
+            if float(line).is_integer():
+                self.assertGreater(market["push"], 0)
+            else:
+                self.assertAlmostEqual(market["push"], 0.0)
         self.assertGreater(
             result["total_goals_markets"]["0.5"]["over"],
             result["total_goals_markets"]["3.5"]["over"],
@@ -98,10 +102,13 @@ class PoissonEngineTests(unittest.TestCase):
         margin_total = sum(result['win_margin_markets']['home'].values()) + result['win_margin_markets']['draw'] + sum(result['win_margin_markets']['away'].values())
         self.assertAlmostEqual(margin_total, 1.0, places=9)
 
-    def test_rejects_integer_total_goal_lines(self):
-        from poisson_engine import _total_goals_markets
-        with self.assertRaises(ValueError):
-            _total_goals_markets(2.5, lines=(2.0,))
+    def test_integer_total_lines_separate_over_under_and_push(self):
+        result = predict_from_rates(1.4, 1.1)
+        for line in ("2.0", "3.0"):
+            market = result["total_goals_markets"][line]
+            self.assertGreater(market["push"], 0)
+            self.assertAlmostEqual(market["over"] + market["under"] + market["push"], 1.0)
+        self.assertAlmostEqual(result["total_goals_markets"]["2.5"]["push"], 0.0)
 
     def test_rejects_invalid_or_extreme_rates(self):
         with self.assertRaises(ValueError):
@@ -130,16 +137,31 @@ class PoissonEngineTests(unittest.TestCase):
                 self.assertAlmostEqual(result["btts_yes"] + result["btts_no"], 1.0, places=10)
 
                 for line, market in result["total_goals_markets"].items():
-                    cutoff = int(float(line))
-                    under = sum(x["probability"] for x in matrix if x["home"] + x["away"] <= cutoff)
+                    value = float(line)
+                    cutoff = int(value)
+                    if value.is_integer():
+                        under = sum(x["probability"] for x in matrix if x["home"] + x["away"] < value)
+                        push = sum(x["probability"] for x in matrix if x["home"] + x["away"] == value)
+                    else:
+                        under = sum(x["probability"] for x in matrix if x["home"] + x["away"] <= cutoff)
+                        push = 0.0
                     self.assertAlmostEqual(market["under"], under, places=10)
-                    self.assertAlmostEqual(market["over"] + market["under"], 1.0, places=10)
+                    self.assertAlmostEqual(market["push"], push, places=10)
+                    self.assertAlmostEqual(market["over"] + market["under"] + market["push"], 1.0, places=10)
 
                 for side, field in (("home", "home"), ("away", "away")):
                     for line, market in result["team_goals_markets"][side].items():
-                        cutoff = int(float(line))
-                        under = sum(x["probability"] for x in matrix if x[field] <= cutoff)
+                        value = float(line)
+                        cutoff = int(value)
+                        if value.is_integer():
+                            under = sum(x["probability"] for x in matrix if x[field] < value)
+                            push = sum(x["probability"] for x in matrix if x[field] == value)
+                        else:
+                            under = sum(x["probability"] for x in matrix if x[field] <= cutoff)
+                            push = 0.0
                         self.assertAlmostEqual(market["under"], under, places=10)
+                        self.assertAlmostEqual(market["push"], push, places=10)
+                        self.assertAlmostEqual(market["over"] + market["under"] + market["push"], 1.0, places=10)
 
                 self.assertAlmostEqual(
                     result["double_chance_1x"] + result["double_chance_away_win"],
