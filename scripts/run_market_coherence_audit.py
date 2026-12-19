@@ -54,8 +54,8 @@ def main():
 
         total = item["total_goal_markets"]
         lines = sorted(total, key=float)
-        over_values = [total[line]["over_probability"] for line in lines]
-        under_values = [total[line]["under_probability"] for line in lines]
+        over_values = [total[line].get("over_win_probability", total[line]["over_probability"]) for line in lines]
+        under_values = [total[line].get("under_win_probability", total[line]["under_probability"]) for line in lines]
         for previous, current in zip(over_values, over_values[1:]):
             monotonic_violations["total_goals_over"] += int(current > previous + 1e-9)
         for previous, current in zip(under_values, under_values[1:]):
@@ -64,8 +64,8 @@ def main():
         for side, prefix in (("home", "home_team"), ("away", "away_team")):
             markets = item["team_goal_markets"][side]
             side_lines = sorted(markets, key=float)
-            overs = [markets[line]["over_probability"] for line in side_lines]
-            unders = [markets[line]["under_probability"] for line in side_lines]
+            overs = [markets[line].get("over_win_probability", markets[line]["over_probability"]) for line in side_lines]
+            unders = [markets[line].get("under_win_probability", markets[line]["under_probability"]) for line in side_lines]
             for previous, current in zip(overs, overs[1:]):
                 monotonic_violations[f"{prefix}_over"] += int(current > previous + 1e-9)
             for previous, current in zip(unders, unders[1:]):
