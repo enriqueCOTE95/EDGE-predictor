@@ -513,11 +513,17 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                 ]) for side in ("home", "away")
             },
             "total_goals": {
-                line: _rolling_calibration_comparison(
-                    [{"p": item["total_goal_markets"][line]["over_probability"],
-                      "y": item["total_goal_markets"][line]["actual_over"]} for item in evaluated
-                 if not item["total_goal_markets"][line]["actual_push"]]
-                ) for line in evaluated[0]["total_goal_markets"]
+                line: {
+                    "over_under_decisive": _rolling_calibration_comparison(
+                        [{"p": item["total_goal_markets"][line]["over_probability"],
+                          "y": item["total_goal_markets"][line]["actual_over"]} for item in evaluated
+                         if not item["total_goal_markets"][line]["actual_push"]]
+                    ),
+                    "push": _rolling_calibration_comparison(
+                        [{"p": item["total_goal_markets"][line]["push_probability"],
+                          "y": item["total_goal_markets"][line]["actual_push"]} for item in evaluated]
+                    ),
+                } for line in evaluated[0]["total_goal_markets"]
             },
             "btts_yes": _rolling_calibration_comparison(
                 [{"p": item["predicted_btts_yes"], "y": item["actual_btts_yes"]}
@@ -525,11 +531,19 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
             ),
             "team_goals": {
                 side: {
-                    line: _rolling_calibration_comparison([
-                        {"p": item["team_goal_markets"][side][line]["over_probability"],
-                         "y": item["team_goal_markets"][side][line]["actual_over"]}
-                        for item in evaluated
-                    ]) for line in evaluated[0]["team_goal_markets"][side]
+                    line: {
+                        "over_under_decisive": _rolling_calibration_comparison([
+                            {"p": item["team_goal_markets"][side][line]["over_probability"],
+                             "y": item["team_goal_markets"][side][line]["actual_over"]}
+                            for item in evaluated
+                            if not item["team_goal_markets"][side][line]["actual_push"]
+                        ]),
+                        "push": _rolling_calibration_comparison([
+                            {"p": item["team_goal_markets"][side][line]["push_probability"],
+                             "y": item["team_goal_markets"][side][line]["actual_push"]}
+                            for item in evaluated
+                        ]),
+                    } for line in evaluated[0]["team_goal_markets"][side]
                 } for side in ("home", "away")
             },
             "winning_margin": {
