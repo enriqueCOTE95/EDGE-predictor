@@ -323,6 +323,8 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                         "actual_btts_yes": int(hg > 0 and ag > 0),
                         "total_goal_markets": {
                             line: {
+                                "over_win_probability": values["over"],
+                                "under_win_probability": values["under"],
                                 "over_probability": (
                                     values["over"] / max(1e-15, values["over"] + values["under"])
                                     if float(line).is_integer() else values["over"]
@@ -341,6 +343,8 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                         "team_goal_markets": {
                             side: {
                                 line: {
+                                    "over_win_probability": values["over"],
+                                    "under_win_probability": values["under"],
                                     "over_probability": (
                                         values["over"] / max(1e-15, values["over"] + values["under"])
                                         if float(line).is_integer() else values["over"]
