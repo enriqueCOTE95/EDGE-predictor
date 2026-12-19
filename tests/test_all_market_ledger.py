@@ -28,7 +28,8 @@ def snapshot():
         "btts_yes": "0.55", "btts_no": "0.45",
         "total_goals_markets_json": json.dumps({
             "0.5": {"over": 0.95, "under": 0.05},
-            "1.5": {"over": 0.75, "under": 0.25},
+            "1.5": {"over": 0.75, "under": 0.25, "push": 0.0},
+            "2.0": {"over": 0.40, "under": 0.30, "push": 0.30},
         }),
         "team_goals_markets_json": json.dumps({
             "home": {"0.5": {"over": 0.80, "under": 0.20}},
@@ -63,7 +64,7 @@ class AllMarketLedgerTests(unittest.TestCase):
         now = datetime(2026, 12, 19, 11, tzinfo=timezone.utc)
         first = build_all_market_ledger(snapshot(), [fixture()], now=now)
         rows = _read(first)
-        self.assertEqual(len(rows), 3 + 3 + 2 + 2 + 4 + 4 + 9 + 2)
+        self.assertEqual(len(rows), 3 + 3 + 2 + 2 + 4 + 4 + 12 + 2)
         self.assertIn("50–59.99%", {r["probability_band"] for r in rows})
         self.assertIn("0–49.99%", {r["probability_band"] for r in rows})
         self.assertIn("95–100%", {r["probability_band"] for r in rows})
@@ -84,6 +85,9 @@ class AllMarketLedgerTests(unittest.TestCase):
         self.assertEqual(by_key[("Empate no acción", "DNB local", "Victoria local (empate = devolución)")]["status"], "VOID")
         self.assertEqual(by_key[("Ambos anotan", "Ambos anotan", "Sí")]["status"], "WON")
         self.assertEqual(by_key[("Marcador exacto", "Marcador exacto", "1-1")]["status"], "WON")
+        self.assertEqual(by_key[("Total de goles", "Total goles 2.0", "Push 2.0")]["status"], "WON")
+        self.assertEqual(by_key[("Total de goles", "Total goles 2.0", "Over 2.0")]["status"], "VOID")
+        self.assertEqual(by_key[("Total de goles", "Total goles 2.0", "Under 2.0")]["status"], "VOID")
         self.assertTrue(all(r["status"] != "PENDING" for r in rows))
         settled_at = by_key[("1X2", "Resultado 1X2", "Empate")]["settled_at_utc"]
         repeated = build_all_market_ledger(
