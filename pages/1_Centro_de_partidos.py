@@ -308,7 +308,8 @@ else:
                     hide_index=True,
                     height=78,
                 )
-                st.markdown("**Goles · comparativa Over / Under**")
+                st.markdown("**Goles · líneas Over / Under**")
+                st.caption("En líneas enteras (1.0, 2.0, 3.0…), Push indica la probabilidad de devolución; no cuenta como Over ni Under ganador.")
                 market_lines = sorted(markets, key=lambda line: float(line))
                 if market_lines:
                     goals_table = pd.DataFrame([
