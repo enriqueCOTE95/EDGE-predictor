@@ -22,22 +22,36 @@ def _poisson_pmf(lam, max_goals):
     return [p / total for p in probs]
 
 
-def _total_goals_markets(total_lambda, lines=(0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5)):
-    """Probabilidades Over/Under de goles totales usando Poisson exacta."""
+def _total_goals_markets(
+    total_lambda,
+    lines=(0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5),
+):
+    """Probabilidades de victoria Over/Under y devolución para líneas asiáticas."""
+    if not math.isfinite(float(total_lambda)) or float(total_lambda) < 0:
+        raise ValueError("La expectativa total debe ser finita y no negativa.")
     markets = {}
     for line in lines:
-        if not isinstance(line, (int, float)) or line < 0 or float(line).is_integer():
-            raise ValueError("Las líneas deben ser números no enteros positivos, como 2.5.")
-        cutoff = math.floor(line)
+        if not isinstance(line, (int, float)) or line <= 0:
+            raise ValueError("Las líneas deben ser positivas.")
+        value = float(line)
+        if not (math.isclose(value % 1.0, 0.5, abs_tol=1e-9)
+                or math.isclose(value % 1.0, 0.0, abs_tol=1e-9)):
+            raise ValueError("Solo se admiten líneas de medio gol o gol entero.")
+        cutoff = math.floor(value)
         probability_under = math.exp(-total_lambda) * sum(
             total_lambda ** goals / math.factorial(goals)
-            for goals in range(cutoff + 1)
+            for goals in range(cutoff if value.is_integer() else cutoff + 1)
         )
-        probability_over = 1.0 - probability_under
-        key = f"{line:.1f}"
+        probability_push = (
+            math.exp(-total_lambda) * total_lambda ** cutoff / math.factorial(cutoff)
+            if value.is_integer() else 0.0
+        )
+        probability_over = max(0.0, 1.0 - probability_under - probability_push)
+        key = f"{value:.1f}"
         markets[key] = {
             "over": probability_over,
             "under": probability_under,
+            "push": probability_push,
         }
     return markets
 
@@ -64,19 +78,37 @@ def derive_result_markets(home_win, draw, away_win):
     }
 
 
-def _markets_from_score_matrix(scorelines, home_p, away_p, lines=(0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5)):
-    """Deriva mercados del mismo espacio de marcadores para mantener coherencia."""
+def _markets_from_score_matrix(
+    scorelines, home_p, away_p,
+    lines=(0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5),
+):
+    """Deriva líneas asiáticas del mismo espacio de marcadores, incluido el push."""
     total_markets = {}
     for line in lines:
-        cutoff = math.floor(line)
-        under = sum(item["probability"] for item in scorelines if item["home"] + item["away"] <= cutoff)
-        total_markets[f"{line:.1f}"] = {"over": 1.0 - under, "under": under}
+        value = float(line)
+        cutoff = math.floor(value)
+        if value.is_integer():
+            under = sum(item["probability"] for item in scorelines if item["home"] + item["away"] < value)
+            push = sum(item["probability"] for item in scorelines if item["home"] + item["away"] == value)
+        else:
+            under = sum(item["probability"] for item in scorelines if item["home"] + item["away"] <= cutoff)
+            push = 0.0
+        over = max(0.0, 1.0 - under - push)
+        total_markets[f"{value:.1f}"] = {"over": over, "under": under, "push": push}
 
     def team_markets(pmf):
         result = {}
         for line in lines:
-            under = sum(pmf[:math.floor(line) + 1])
-            result[f"{line:.1f}"] = {"over": 1.0 - under, "under": under}
+            value = float(line)
+            cutoff = math.floor(value)
+            if value.is_integer():
+                under = sum(pmf[:cutoff])
+                push = pmf[cutoff] if cutoff < len(pmf) else 0.0
+            else:
+                under = sum(pmf[:cutoff + 1])
+                push = 0.0
+            over = max(0.0, 1.0 - under - push)
+            result[f"{value:.1f}"] = {"over": over, "under": under, "push": push}
         return result
 
     margins = {
