@@ -103,10 +103,12 @@ def _candidates(snapshot):
         for line, sides in data.items():
             if not isinstance(sides, dict):
                 continue
-            for side in ("over", "under"):
+            for side in ("over", "under", "push"):
                 if side in sides:
-                    _candidate(items, group, f"{market_prefix} {line}",
-                               f"{side.title()} {line}", sides.get(side))
+                    probability = sides.get(side)
+                    if side != "push" or ( _prob(probability) or 0.0) > 0:
+                        _candidate(items, group, f"{market_prefix} {line}",
+                                   f"{side.title()} {line}", probability)
 
     try:
         add_sides("Total de goles", "Total goles", json.loads(snapshot.get("total_goals_markets_json") or "{}"))
@@ -173,6 +175,8 @@ def _settlement(group, market, selection, hg, ag):
         goals = total
         if group == "Goles por equipo":
             goals = hg if market.startswith("Goles local") else ag
+        if side == "Push":
+            return "WON" if line.is_integer() and goals == int(line) else "LOST"
         if goals == line and line.is_integer():
             return "VOID"
         over = goals > line
