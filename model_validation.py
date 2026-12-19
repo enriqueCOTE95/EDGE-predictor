@@ -323,20 +323,39 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                         "actual_btts_yes": int(hg > 0 and ag > 0),
                         "total_goal_markets": {
                             line: {
-                                "over_probability": values["over"],
-                                "under_probability": values["under"],
+                                "over_probability": (
+                                    values["over"] / max(1e-15, values["over"] + values["under"])
+                                    if float(line).is_integer() else values["over"]
+                                ),
+                                "under_probability": (
+                                    values["under"] / max(1e-15, values["over"] + values["under"])
+                                    if float(line).is_integer() else values["under"]
+                                ),
+                                "push_probability": values.get("push", 0.0),
                                 "actual_over": int(hg + ag > float(line)),
                                 "actual_under": int(hg + ag < float(line)),
+                                "actual_push": int(float(line).is_integer() and hg + ag == int(float(line))),
                             }
                             for line, values in prediction["total_goals_markets"].items()
                         },
                         "team_goal_markets": {
                             side: {
                                 line: {
-                                    "over_probability": values["over"],
-                                    "under_probability": values["under"],
+                                    "over_probability": (
+                                        values["over"] / max(1e-15, values["over"] + values["under"])
+                                        if float(line).is_integer() else values["over"]
+                                    ),
+                                    "under_probability": (
+                                        values["under"] / max(1e-15, values["over"] + values["under"])
+                                        if float(line).is_integer() else values["under"]
+                                    ),
+                                    "push_probability": values.get("push", 0.0),
                                     "actual_over": int((hg if side == "home" else ag) > float(line)),
                                     "actual_under": int((hg if side == "home" else ag) < float(line)),
+                                    "actual_push": int(
+                                        float(line).is_integer()
+                                        and (hg if side == "home" else ag) == int(float(line))
+                                    ),
                                 }
                                 for line, values in prediction["team_goals_markets"][side].items()
                             }
