@@ -184,7 +184,7 @@ def _competition_metrics(items):
 def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                           min_competition_matches=5, baseline_alpha=1.0,
                           max_goals=10, team_recency_half_life=None,
-                          evaluation_match_keys=None):
+                          goal_shrinkage_strength=0.0, evaluation_match_keys=None):
     """Predice cada partido solo con partidos anteriores.
 
     Los partidos simultáneos se predicen antes de actualizar el historial.
@@ -266,6 +266,7 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                     league_home, league_away,
                     min_team_matches=min_team_matches,
                     max_goals=max_goals,
+                    goal_shrinkage_strength=goal_shrinkage_strength,
                 )
                 match_key = (str(kickoff), home_id, away_id, comp_code or comp_name)
                 if prediction.get("available") and (
@@ -410,6 +411,7 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
             "reason": "No hubo partidos con muestra histórica mínima suficiente.",
             "method": "strict_chronological_walk_forward",
         "team_recency_half_life": team_recency_half_life,
+        "goal_shrinkage_strength": goal_shrinkage_strength,
         "max_team_matches": max_team_matches,
         }
 
