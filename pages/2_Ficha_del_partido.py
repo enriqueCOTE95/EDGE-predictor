@@ -10,6 +10,7 @@ import pandas as pd
 import streamlit as st
 
 from live_data import has_confirmed_final_score, load_historical_csv, load_live_matches, load_sync_state, load_prediction_ledger
+from live_sync import merge_prediction_history
 from calendar_filters import filter_calendar_matches
 from calendar_ui import render_date_picker
 from historical_analysis import (
@@ -702,9 +703,13 @@ calendar_days = selected_calendar.copy()
 
 # Pronóstico previo para próximos partidos: el corte temporal es el kickoff de cada juego.
 try:
-    history_for_calendar = parse_history_csv(historical_csv) if historical_csv else pd.DataFrame()
-except Exception:
+    # La vista de pronósticos utiliza el mismo histórico enriquecido que el sincronizador:
+    # histórico canónico + resultados recientes confirmados del calendario operativo.
+    prediction_history_csv, _ = merge_prediction_history(historical_csv, records)
+    history_for_calendar = parse_history_csv(prediction_history_csv)
+except Exception as exc:
     history_for_calendar = pd.DataFrame()
+    st.warning(f"No se pudo enriquecer el histórico para los pronósticos previos: {exc}")
 
 def preview_future_prediction(fixture):
     # Si ya existe una fotografía guardada, esa es la predicción oficial que se muestra.
