@@ -203,7 +203,7 @@ class LiveSyncTests(unittest.TestCase):
             "kickoff_utc":"2026-12-18T18:00:00+00:00","home_team":"Alpha","away_team":"Beta",
             "home_score":"1","away_score":"0",
         }
-        merged, added = merge_prediction_history(
+        merged, added, duplicates_removed = merge_prediction_history(
             canonical, [alternate], now=__import__("datetime").datetime(
                 2026,12,20,12,tzinfo=__import__("datetime").timezone.utc
             )
