@@ -26,6 +26,11 @@ SCENARIOS = [
     ("20_equal", 20, None),
     ("25_equal", 25, None),
     ("30_equal", 30, None),
+    ("30_half_life_10", 30, 10.0),
+    ("30_half_life_15", 30, 15.0),
+    ("35_equal", 35, None),
+    ("40_equal", 40, None),
+    ("50_equal", 50, None),
 ]
 
 
