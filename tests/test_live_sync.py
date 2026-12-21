@@ -117,7 +117,7 @@ class LiveSyncTests(unittest.TestCase):
             response({"sha":"new-tree"}), response({"sha":"new-commit"})
         ]) as post, patch.object(live_sync.requests,"patch",return_value=response({"ok":True})) as patch_ref:
             sha=live_sync.github_write_many(
-                {"data/football_live_matches.csv":"a,b\\n1,2\\n",
+                {"data/football_live_matches.csv":"a,b\n1,2\n",
                  "data/football_sync_state.json":"{}"},
                 "test-token","atomic test"
             )
@@ -163,8 +163,8 @@ class LiveSyncTests(unittest.TestCase):
     def test_prediction_history_includes_only_recent_finished_football(self):
         canonical = (
             "ID partido,Fecha UTC,Competición,Código competición,ID equipo local,Local,"
-            "ID equipo visitante,Visitante,Estado,Goles local,Goles visitante\\n"
-            "old,2026-12-01T18:00:00Z,Liga,LG,1,Alpha,2,Beta,FINISHED,1,0\\n"
+            "ID equipo visitante,Visitante,Estado,Goles local,Goles visitante\n"
+            "old,2026-12-01T18:00:00Z,Liga,LG,1,Alpha,2,Beta,FINISHED,1,0\n"
         )
         live = [
             {"record_key":"fd:football:2","sport":"football","status":"FT",
@@ -194,8 +194,8 @@ class LiveSyncTests(unittest.TestCase):
     def test_prediction_history_deduplicates_same_match_from_other_provider(self):
         canonical = (
             "ID partido,Fecha UTC,Competición,Código competición,ID equipo local,Local,"
-            "ID equipo visitante,Visitante,Estado,Goles local,Goles visitante\\n"
-            "canonical,2026-12-18T18:00:00Z,Liga,LG,1,Alpha,2,Beta,FINISHED,1,0\\n"
+            "ID equipo visitante,Visitante,Estado,Goles local,Goles visitante\n"
+            "canonical,2026-12-18T18:00:00Z,Liga,LG,1,Alpha,2,Beta,FINISHED,1,0\n"
         )
         alternate = {
             "record_key":"api:football:999","sport":"football","status":"FINISHED",
