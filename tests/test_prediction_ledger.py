@@ -176,7 +176,7 @@ class PredictionLedgerTests(unittest.TestCase):
         self.assertEqual(len(_csv_rows(unchanged)), 1)
 
         updated_history = history_csv() + (
-            "H5,2026-11-15T18:00:00Z,Liga,LG,10,Club A,35,Rival 5,FINISHED,4,1\\n"
+            "H5,2026-11-15T18:00:00Z,Liga,LG,10,Club A,35,Rival 5,FINISHED,4,1\n"
         )
         refreshed = build_prediction_ledger(
             [fixture()], updated_history, unchanged,
