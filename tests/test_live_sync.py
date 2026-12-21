@@ -185,7 +185,7 @@ class LiveSyncTests(unittest.TestCase):
                 2026,12,20,12,tzinfo=__import__("datetime").timezone.utc
             )
         )
-        rows = read_csv_rows(merged)
+        rows = list(__import__("csv").DictReader(__import__("io").StringIO(merged)))
         self.assertEqual(added, 1)
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[-1]["ID partido"], "fd:football:2")
@@ -208,7 +208,7 @@ class LiveSyncTests(unittest.TestCase):
             )
         )
         self.assertEqual(added, 0)
-        self.assertEqual(len(read_csv_rows(merged)), 1)
+        self.assertEqual(len(list(__import__("csv").DictReader(__import__("io").StringIO(merged)))), 1)
 
 
 if __name__=="__main__": unittest.main()
