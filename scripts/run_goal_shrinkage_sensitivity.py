@@ -95,6 +95,7 @@ def main():
         first_pass[name] = walk_forward_backtest(
             frame, min_team_matches=5, max_team_matches=WINDOW,
             min_competition_matches=5, goal_shrinkage_strength=strength,
+            include_predictions=True,
         )
     common = set.intersection(*(match_keys(x) for x in first_pass.values()))
     if not common:
@@ -106,7 +107,7 @@ def main():
         result = walk_forward_backtest(
             frame, min_team_matches=5, max_team_matches=WINDOW,
             min_competition_matches=5, goal_shrinkage_strength=strength,
-            evaluation_match_keys=common,
+            evaluation_match_keys=common, include_predictions=True,
         )
         predictions = result.get("predictions", [])
         if len(predictions) != len(common):
@@ -116,7 +117,6 @@ def main():
             "metrics": evaluate(predictions),
         }
 
-    baseline = scenarios["prior_0"]["metrics"]
     report = {
         "method": "strict_chronological_walk_forward_same_matches_all_shrinkage_scenarios",
         "dataset_matches": len(frame),
