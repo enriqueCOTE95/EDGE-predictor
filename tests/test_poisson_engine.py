@@ -195,5 +195,34 @@ class PoissonEngineTests(unittest.TestCase):
                 self.assertAlmostEqual(margin_total, 1.0, places=10)
 
 
+    def test_goal_shrinkage_pulls_extreme_rates_toward_league_average(self):
+        home = {"matches": 5, "gf": 2.8, "ga": 2.6}
+        away = {"matches": 5, "gf": 0.7, "ga": 0.8}
+        raw = estimate_expected_goals(home, away, 1.5, 1.1)
+        smoothed = estimate_expected_goals(
+            home, away, 1.5, 1.1, shrinkage_strength=10
+        )
+        self.assertGreater(raw["home_lambda"], smoothed["home_lambda"])
+        self.assertGreater(smoothed["home_lambda"], 1.5)
+        self.assertLess(raw["away_lambda"], smoothed["away_lambda"])
+        self.assertLess(smoothed["away_lambda"], 1.1)
+
+    def test_zero_goal_shrinkage_preserves_existing_estimate(self):
+        home = {"matches": 8, "gf": 2.0, "ga": 1.0}
+        away = {"matches": 8, "gf": 1.0, "ga": 2.0}
+        old = estimate_expected_goals(home, away, 1.5, 1.1)
+        explicit_zero = estimate_expected_goals(
+            home, away, 1.5, 1.1, shrinkage_strength=0
+        )
+        self.assertEqual(old["home_lambda"], explicit_zero["home_lambda"])
+        self.assertEqual(old["away_lambda"], explicit_zero["away_lambda"])
+
+    def test_goal_shrinkage_rejects_negative_strength(self):
+        home = {"matches": 8, "gf": 2.0, "ga": 1.0}
+        away = {"matches": 8, "gf": 1.0, "ga": 2.0}
+        with self.assertRaises(ValueError):
+            estimate_expected_goals(home, away, 1.5, 1.1, shrinkage_strength=-1)
+
+
 if __name__ == "__main__":
     unittest.main()
