@@ -705,7 +705,7 @@ calendar_days = selected_calendar.copy()
 try:
     # La vista de pronósticos utiliza el mismo histórico enriquecido que el sincronizador:
     # histórico canónico + resultados recientes confirmados del calendario operativo.
-    prediction_history_csv, _ = merge_prediction_history(historical_csv, records)
+    prediction_history_csv, _, _ = merge_prediction_history(historical_csv, records)
     history_for_calendar = parse_history_csv(prediction_history_csv)
 except Exception as exc:
     history_for_calendar = pd.DataFrame()
