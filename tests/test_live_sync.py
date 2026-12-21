@@ -180,13 +180,14 @@ class LiveSyncTests(unittest.TestCase):
              "kickoff_utc":"2026-12-18T18:00:00Z","home_team":"Alpha","away_team":"Basket",
              "home_score":"90","away_score":"80"},
         ]
-        merged, added = merge_prediction_history(
+        merged, added, duplicates_removed = merge_prediction_history(
             canonical, live, now=__import__("datetime").datetime(
                 2026,12,20,12,tzinfo=__import__("datetime").timezone.utc
             )
         )
         rows = list(__import__("csv").DictReader(__import__("io").StringIO(merged)))
         self.assertEqual(added, 1)
+        self.assertEqual(duplicates_removed, 0)
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[-1]["ID partido"], "fd:football:2")
         self.assertEqual(rows[-1]["Estado"], "FINISHED")
@@ -208,7 +209,27 @@ class LiveSyncTests(unittest.TestCase):
             )
         )
         self.assertEqual(added, 0)
+        self.assertEqual(duplicates_removed, 0)
         self.assertEqual(len(list(__import__("csv").DictReader(__import__("io").StringIO(merged)))), 1)
 
+
+
+    def test_prediction_history_removes_duplicate_canonical_fixtures(self):
+        canonical = (
+            "ID partido,Fecha UTC,Competición,Código competición,ID equipo local,Local,"
+            "ID equipo visitante,Visitante,Estado,Goles local,Goles visitante\\n"
+            "id-a,2026-12-06T15:30:00Z,Liga,LG,1,Alpha,2,Beta,FINISHED,2,2\\n"
+            "id-b,2026-12-06T15:30:00Z,Liga,LG,1,Alpha,2,Beta,FINISHED,2,2\\n"
+        )
+        merged, added, duplicates_removed = merge_prediction_history(
+            canonical, [], now=__import__("datetime").datetime(
+                2026,12,20,12,tzinfo=__import__("datetime").timezone.utc
+            )
+        )
+        rows = list(__import__("csv").DictReader(__import__("io").StringIO(merged)))
+        self.assertEqual(added, 0)
+        self.assertEqual(duplicates_removed, 1)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["ID partido"], "id-a")
 
 if __name__=="__main__": unittest.main()
