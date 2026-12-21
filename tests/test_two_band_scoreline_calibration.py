@@ -1,6 +1,7 @@
 import unittest
 import numpy as np
 from two_band_scoreline_calibration import fit_two_band_temperature, scoreline_distribution_two_band
+from joint_scoreline_calibration import derive_markets
 
 class TwoBandCalibrationTests(unittest.TestCase):
     def test_matrix_normalized(self):
@@ -25,6 +26,15 @@ class TwoBandCalibrationTests(unittest.TestCase):
         self.assertEqual(len(r["family_log_losses"]), 7)
         self.assertTrue(all(np.isfinite(v) for v in r["family_log_losses"].values()))
 
+    def test_goal_market_probabilities_include_push_on_integer_lines(self):
+        matrix = scoreline_distribution_two_band(1.5, 1.1, 1.2, 1.4)
+        markets = derive_markets(matrix)
+        families = [markets["total_goals"], markets["team_goals"]["home"], markets["team_goals"]["away"]]
+        for family in families:
+            for line, probabilities in family.items():
+                self.assertAlmostEqual(probabilities["over"] + probabilities["under"] + probabilities["push"], 1.0, places=10, msg=f"Identidad incorrecta en línea {line}")
+                if not float(line).is_integer():
+                    self.assertAlmostEqual(probabilities["push"], 0.0, places=12)
     def test_empty_history(self):
         with self.assertRaises(ValueError):
             fit_two_band_temperature([])
