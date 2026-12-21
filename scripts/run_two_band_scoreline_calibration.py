@@ -192,7 +192,7 @@ def main():
     # Comprobación de identidades y monotonicidad DESPUÉS de calibrar.
     max_errors = {"1x2_sum": 0.0, "double_chance_1x": 0.0,
                   "double_chance_x2": 0.0, "double_chance_12": 0.0,
-                  "margin_sum": 0.0, "over_under_sum": 0.0}
+                  "margin_sum": 0.0, "over_under_push_sum": 0.0}
     monotonicity_violations = 0
     for row in scored:
         m = row["cal"]
@@ -212,7 +212,7 @@ def main():
             ordered = [group[k] for k in sorted(group, key=float)]
             for market in ordered:
                 max_errors["over_under_sum"] = max(
-                    max_errors["over_under_sum"], abs(market["over"]+market["under"]-1))
+                    max_errors["over_under_sum"], abs(market["over"]+market["under"]+market["push"]-1))
             for prev, curr in zip(ordered, ordered[1:]):
                 monotonicity_violations += int(curr["over"] > prev["over"] + 1e-10)
                 monotonicity_violations += int(curr["under"] < prev["under"] - 1e-10)
