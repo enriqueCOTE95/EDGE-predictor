@@ -217,9 +217,9 @@ class LiveSyncTests(unittest.TestCase):
     def test_prediction_history_removes_duplicate_canonical_fixtures(self):
         canonical = (
             "ID partido,Fecha UTC,Competición,Código competición,ID equipo local,Local,"
-            "ID equipo visitante,Visitante,Estado,Goles local,Goles visitante\\n"
-            "id-a,2026-12-06T15:30:00Z,Liga,LG,1,Alpha,2,Beta,FINISHED,2,2\\n"
-            "id-b,2026-12-06T15:30:00Z,Liga,LG,1,Alpha,2,Beta,FINISHED,2,2\\n"
+            "ID equipo visitante,Visitante,Estado,Goles local,Goles visitante\n"
+            "id-a,2026-12-06T15:30:00Z,Liga,LG,1,Alpha,2,Beta,FINISHED,2,2\n"
+            "id-b,2026-12-06T15:30:00Z,Liga,LG,1,Alpha,2,Beta,FINISHED,2,2\n"
         )
         merged, added, duplicates_removed = merge_prediction_history(
             canonical, [], now=__import__("datetime").datetime(
