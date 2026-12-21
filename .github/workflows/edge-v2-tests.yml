@@ -96,6 +96,8 @@ jobs:
         run: python scripts/run_goal_limit_sensitivity.py
       - name: Compare team recency weighting and history windows
         run: python scripts/run_recency_sensitivity.py
+      - name: Audit goal-rate shrinkage on a common chronological sample
+        run: python scripts/run_goal_shrinkage_sensitivity.py
       - name: Audit joint 1X2 multinomial temperature calibration (strictly out of sample)
         run: python scripts/run_1x2_calibration_audit.py
       - name: Audit independent market calibration and cross-market coherence
@@ -127,6 +129,8 @@ jobs:
             reports/goal_limit_sensitivity.md
             reports/recency_sensitivity.json
             reports/recency_sensitivity.md
+            reports/goal_shrinkage_sensitivity.json
+            reports/goal_shrinkage_sensitivity.md
             reports/1x2_calibration_audit.json
             reports/1x2_calibration_audit.md
             reports/market_coherence_audit.json
