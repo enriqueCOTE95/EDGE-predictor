@@ -197,7 +197,7 @@ class PoissonEngineTests(unittest.TestCase):
 
     def test_goal_shrinkage_pulls_extreme_rates_toward_league_average(self):
         home = {"matches": 5, "gf": 2.8, "ga": 2.6}
-        away = {"matches": 5, "gf": 0.7, "ga": 0.8}
+        away = {"matches": 5, "gf": 2.7, "ga": 2.6}
         raw = estimate_expected_goals(home, away, 1.5, 1.1)
         smoothed = estimate_expected_goals(
             home, away, 1.5, 1.1, shrinkage_strength=10
