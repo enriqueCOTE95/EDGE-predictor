@@ -3,18 +3,19 @@
   "sources": {
     "football-data": {
       "status": "ok",
-      "received": 93
+      "received": 268
     }
   },
-  "last_attempt": "2026-12-21T00:08:53.569314+00:00",
+  "last_attempt": "2026-12-21T01:32:49.700328+00:00",
   "last_window": {
-    "from": "2026-12-17",
+    "from": "2026-12-04",
     "to": "2026-12-30"
   },
-  "last_successful_sync": "2026-12-21T00:08:53.569314+00:00",
-  "records_total": 249,
-  "records_received_this_run": 93,
-  "records_added": 0,
-  "records_updated": 0,
-  "partial_failure": false
+  "last_successful_sync": "2026-12-21T01:32:49.700328+00:00",
+  "records_total": 298,
+  "records_received_this_run": 268,
+  "records_added": 49,
+  "records_updated": 159,
+  "partial_failure": false,
+  "prediction_history_recent_matches_added": 17
 }
