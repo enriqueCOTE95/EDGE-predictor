@@ -5,6 +5,7 @@ import csv
 import io
 import math
 import json
+import hashlib
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -24,7 +25,7 @@ FIELDS = [
     "dnb_home_win", "dnb_draw_refund", "dnb_away_loss", "dnb_home_win_if_decisive", "dnb_away_win_if_decisive", "btts_yes", "btts_no",
     "total_goals_markets_json", "team_goals_markets_json", "win_margin_markets_json", "top_scorelines_json", "exact_scorelines_json",
     "snapshot_status", "actual_home_score", "actual_away_score",
-    "evaluated_at_utc", "evaluation_json",
+    "evaluated_at_utc", "evaluation_json", "history_fingerprint",
 ]
 UPCOMING = {"SCHEDULED", "TIMED", "NS", "NOT_STARTED"}
 FINISHED = {"FINISHED", "AWARDED", "FT", "AET", "PEN", "AOT", "AWD", "WO"}
@@ -230,6 +231,7 @@ def build_prediction_ledger(live_rows, historical_csv, existing_csv="", now=None
             key=lambda row: row.get("generated_at_utc", ""),
             default=None,
         )
+        same_kickoff_pending = False
 
         if current and current.get("snapshot_status") == "PENDING":
             if status in FINISHED:
@@ -245,15 +247,16 @@ def build_prediction_ledger(live_rows, historical_csv, existing_csv="", now=None
                 )
                 continue
             if current.get("kickoff_utc") == fixture.get("kickoff_utc"):
-                continue
-            # Si el proveedor cambia la fecha, cerramos la versión anterior
-            # y creamos una nueva fotografía para el nuevo kickoff.
-            current["snapshot_status"] = "VOID"
-            current["evaluated_at_utc"] = now_text
-            current["evaluation_json"] = json.dumps(
-                {"reason": "fixture_rescheduled", "replacement_kickoff_utc": fixture.get("kickoff_utc", "")},
-                ensure_ascii=False,
-            )
+                same_kickoff_pending = True
+            else:
+                # Si el proveedor cambia la fecha, cerramos la versión anterior
+                # y creamos una nueva fotografía para el nuevo kickoff.
+                current["snapshot_status"] = "VOID"
+                current["evaluated_at_utc"] = now_text
+                current["evaluation_json"] = json.dumps(
+                    {"reason": "fixture_rescheduled", "replacement_kickoff_utc": fixture.get("kickoff_utc", "")},
+                    ensure_ascii=False,
+                )
 
         if status not in UPCOMING or fixture.get("sport") != "football" or history.empty:
             continue
@@ -278,6 +281,28 @@ def build_prediction_ledger(live_rows, historical_csv, existing_csv="", now=None
             min_team_matches=5,
         )
         if not prediction.get("available"):
+            continue
+
+        def history_rows(matches):
+            fields = (
+                "ID partido", "Fecha UTC", "ID equipo local", "Local",
+                "ID equipo visitante", "Visitante", "Goles local", "Goles visitante",
+            )
+            return [
+                {field: str(row.get(field, "")) for field in fields}
+                for row in matches.to_dict("records")
+            ]
+
+        fingerprint_payload = {
+            "home_venue": history_rows(home),
+            "away_venue": history_rows(away),
+            "league_home_avg": league_home,
+            "league_away_avg": league_away,
+        }
+        history_fingerprint = hashlib.sha256(
+            json.dumps(fingerprint_payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        if same_kickoff_pending and current.get("history_fingerprint") == history_fingerprint:
             continue
 
         snapshot_id = fixture_key + "|" + kickoff.isoformat()
@@ -334,6 +359,7 @@ def build_prediction_ledger(live_rows, historical_csv, existing_csv="", now=None
             "actual_away_score": "",
             "evaluated_at_utc": "",
             "evaluation_json": "",
+            "history_fingerprint": history_fingerprint,
         }
 
     return _csv_text(list(by_key.values()))
