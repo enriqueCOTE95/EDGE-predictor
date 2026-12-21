@@ -184,7 +184,8 @@ def _competition_metrics(items):
 def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                           min_competition_matches=5, baseline_alpha=1.0,
                           max_goals=10, team_recency_half_life=None,
-                          goal_shrinkage_strength=0.0, evaluation_match_keys=None):
+                          goal_shrinkage_strength=0.0, evaluation_match_keys=None,
+                          include_predictions=False):
     """Predice cada partido solo con partidos anteriores.
 
     Los partidos simultáneos se predicen antes de actualizar el historial.
@@ -406,7 +407,7 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
             comp_outcomes[comp_key][outcome] += 1
 
     if not evaluated:
-        return {
+        empty_result = {
             "matches_evaluated": 0,
             "reason": "No hubo partidos con muestra histórica mínima suficiente.",
             "method": "strict_chronological_walk_forward",
@@ -414,6 +415,9 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
         "goal_shrinkage_strength": goal_shrinkage_strength,
         "max_team_matches": max_team_matches,
         }
+        if include_predictions:
+            empty_result["predictions"] = []
+        return empty_result
 
     model_ll, model_brier, model_correct = [], [], 0
     base_ll, base_brier, base_correct = [], [], 0
@@ -434,6 +438,7 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
     n = len(evaluated)
     return {
         "matches_evaluated": n,
+        **({"predictions": evaluated} if include_predictions else {}),
         "max_team_matches": max_team_matches,
         "team_recency_half_life": team_recency_half_life,
         "rows_with_valid_date_and_score": int(len(data)),
