@@ -429,6 +429,7 @@ def run_sync():
             history_data, merged, now=utc_now()
         )
         state["prediction_history_recent_matches_added"] = recent_history_added
+        files_to_publish[STATE_PATH] = json.dumps(state, ensure_ascii=False, indent=2)
         prediction_ledger = build_prediction_ledger(
             merged, prediction_history, predictions_data or ""
         )
