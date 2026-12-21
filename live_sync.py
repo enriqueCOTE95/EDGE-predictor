@@ -195,23 +195,33 @@ def merge_prediction_history(history_csv, live_rows, now=None):
         raise ValueError("now debe incluir zona horaria.")
     now_dt = now_dt.astimezone(timezone.utc)
 
-    existing_rows = list(csv.DictReader(io.StringIO(history_csv or "")))
-    if existing_rows and any(field not in existing_rows[0] for field in HISTORY_FIELDS):
+    raw_existing_rows = list(csv.DictReader(io.StringIO(history_csv or "")))
+    if raw_existing_rows and any(field not in raw_existing_rows[0] for field in HISTORY_FIELDS):
         raise ValueError("El histórico canónico no contiene todas las columnas requeridas.")
+
+    # Deduplica también dentro del histórico canónico: IDs diferentes pueden
+    # representar el mismo encuentro cuando se fusionaron fuentes previamente.
+    existing_rows = []
+    fingerprints = set()
+    duplicates_removed = 0
+    for row in raw_existing_rows:
+        stamp = _history_datetime(row.get("Fecha UTC"))
+        fingerprint = (
+            stamp.isoformat(),
+            _history_team_key(row.get("Local")),
+            _history_team_key(row.get("Visitante")),
+        ) if stamp else None
+        if fingerprint and fingerprint in fingerprints:
+            duplicates_removed += 1
+            continue
+        existing_rows.append(row)
+        if fingerprint:
+            fingerprints.add(fingerprint)
+
     by_id = {
         str(row.get("ID partido", "")).strip(): row
         for row in existing_rows if str(row.get("ID partido", "")).strip()
     }
-    fingerprints = set()
-    for row in existing_rows:
-        stamp = _history_datetime(row.get("Fecha UTC"))
-        if stamp:
-            fingerprints.add((
-                stamp.isoformat(),
-                _history_team_key(row.get("Local")),
-                _history_team_key(row.get("Visitante")),
-            ))
-
     added = 0
     for fixture in live_rows:
         if str(fixture.get("sport", "")).lower() != "football":
@@ -259,7 +269,7 @@ def merge_prediction_history(history_csv, live_rows, now=None):
     writer = csv.DictWriter(output, fieldnames=HISTORY_FIELDS, extrasaction="ignore")
     writer.writeheader()
     writer.writerows(existing_rows)
-    return output.getvalue(), added
+    return output.getvalue(), added, duplicates_removed
 
 
 def _row(source,sport,match_id,comp_id,comp,country,season,kickoff,home_id,home,away_id,away,
@@ -425,10 +435,11 @@ def run_sync():
         # El histórico canónico de main puede llevar retraso respecto al feed operativo.
         # Enriquecemos SOLO la entrada del motor con partidos recientes ya finalizados;
         # el CSV histórico canónico y su progreso permanecen intactos.
-        prediction_history, recent_history_added = merge_prediction_history(
+        prediction_history, recent_history_added, duplicate_history_rows_removed = merge_prediction_history(
             history_data, merged, now=utc_now()
         )
         state["prediction_history_recent_matches_added"] = recent_history_added
+        state["prediction_history_duplicate_rows_removed"] = duplicate_history_rows_removed
         files_to_publish[STATE_PATH] = json.dumps(state, ensure_ascii=False, indent=2)
         prediction_ledger = build_prediction_ledger(
             merged, prediction_history, predictions_data or ""
