@@ -161,5 +161,34 @@ class PredictionLedgerTests(unittest.TestCase):
         self.assertEqual(_csv_rows(voided)[0]["snapshot_status"], "VOID")
 
 
+
+    def test_new_snapshot_is_created_only_when_pre_match_history_changes(self):
+        first_time = datetime(2026, 12, 9, 12, tzinfo=timezone.utc)
+        original = build_prediction_ledger([fixture()], history_csv(), now=first_time)
+        original_rows = _csv_rows(original)
+        self.assertEqual(len(original_rows), 1)
+        original_lambda = original_rows[0]["home_lambda"]
+
+        unchanged = build_prediction_ledger(
+            [fixture()], history_csv(), original,
+            now=datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+        )
+        self.assertEqual(len(_csv_rows(unchanged)), 1)
+
+        updated_history = history_csv() + (
+            "H5,2026-11-15T18:00:00Z,Liga,LG,10,Club A,35,Rival 5,FINISHED,4,1\\n"
+        )
+        refreshed = build_prediction_ledger(
+            [fixture()], updated_history, unchanged,
+            now=datetime(2026, 12, 11, 12, tzinfo=timezone.utc),
+        )
+        rows = _csv_rows(refreshed)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["home_lambda"], original_lambda)
+        self.assertTrue(rows[1]["record_key"].endswith("|v2"))
+        self.assertNotEqual(rows[1]["history_fingerprint"], rows[0]["history_fingerprint"])
+        self.assertEqual(rows[0]["snapshot_status"], "PENDING")
+        self.assertEqual(rows[1]["snapshot_status"], "PENDING")
+
 if __name__ == "__main__":
     unittest.main()
