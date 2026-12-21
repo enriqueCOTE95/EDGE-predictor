@@ -33,7 +33,7 @@ FIELDS = ["record_key","source","source_match_id","sport","competition_id","comp
 def utc_now():
     return datetime.now(timezone.utc)
 
-def date_window(today=None, lookback_days=3, future_days=10):
+def date_window(today=None, lookback_days=30, future_days=10):
     today = today or utc_now().astimezone(MEXICO).date()
     return max(date(2026,12,4), today-timedelta(days=lookback_days)), today+timedelta(days=future_days)
 
@@ -163,6 +163,104 @@ def csv_text(rows):
     for row in sorted(rows,key=lambda x:(str(x.get("kickoff_utc","")),str(x.get("sport","")),str(x.get("competition","")))):
         writer.writerow({f:row.get(f,"") for f in FIELDS})
     return out.getvalue()
+
+
+
+HISTORY_FIELDS = [
+    "ID partido", "Fecha UTC", "Competición", "Código competición",
+    "ID equipo local", "Local", "ID equipo visitante", "Visitante",
+    "Estado", "Goles local", "Goles visitante",
+]
+FINISHED_STATUSES = {"FINISHED", "FT", "AET", "PEN", "AOT", "AWD", "WO", "AWARDED"}
+
+
+def _history_datetime(value):
+    try:
+        stamp = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            return None
+        return stamp.astimezone(timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def _history_team_key(value):
+    return " ".join(str(value or "").casefold().split())
+
+
+def merge_prediction_history(history_csv, live_rows, now=None):
+    """Combina histórico canónico y resultados recientes confirmados, sin escribir el CSV canónico."""
+    now_dt = now or utc_now()
+    if now_dt.tzinfo is None:
+        raise ValueError("now debe incluir zona horaria.")
+    now_dt = now_dt.astimezone(timezone.utc)
+
+    existing_rows = list(csv.DictReader(io.StringIO(history_csv or "")))
+    if existing_rows and any(field not in existing_rows[0] for field in HISTORY_FIELDS):
+        raise ValueError("El histórico canónico no contiene todas las columnas requeridas.")
+    by_id = {
+        str(row.get("ID partido", "")).strip(): row
+        for row in existing_rows if str(row.get("ID partido", "")).strip()
+    }
+    fingerprints = set()
+    for row in existing_rows:
+        stamp = _history_datetime(row.get("Fecha UTC"))
+        if stamp:
+            fingerprints.add((
+                stamp.isoformat(),
+                _history_team_key(row.get("Local")),
+                _history_team_key(row.get("Visitante")),
+            ))
+
+    added = 0
+    for fixture in live_rows:
+        if str(fixture.get("sport", "")).lower() != "football":
+            continue
+        if str(fixture.get("status", "")).upper() not in FINISHED_STATUSES:
+            continue
+        stamp = _history_datetime(fixture.get("kickoff_utc"))
+        if stamp is None or stamp >= now_dt:
+            continue
+        home_score, away_score = fixture.get("home_score"), fixture.get("away_score")
+        try:
+            int(home_score); int(away_score)
+        except (TypeError, ValueError):
+            continue
+        fingerprint = (
+            stamp.isoformat(),
+            _history_team_key(fixture.get("home_team")),
+            _history_team_key(fixture.get("away_team")),
+        )
+        source_id = str(fixture.get("record_key") or "").strip()
+        if (source_id and source_id in by_id) or fingerprint in fingerprints:
+            continue
+        if not fixture.get("home_team") or not fixture.get("away_team"):
+            continue
+        row = {
+            "ID partido": source_id or str(fixture.get("source_match_id") or ""),
+            "Fecha UTC": stamp.isoformat(),
+            "Competición": fixture.get("competition", ""),
+            "Código competición": fixture.get("competition_id", ""),
+            "ID equipo local": fixture.get("home_team_id", ""),
+            "Local": fixture.get("home_team", ""),
+            "ID equipo visitante": fixture.get("away_team_id", ""),
+            "Visitante": fixture.get("away_team", ""),
+            "Estado": "FINISHED",
+            "Goles local": str(int(home_score)),
+            "Goles visitante": str(int(away_score)),
+        }
+        existing_rows.append(row)
+        if row["ID partido"]:
+            by_id[row["ID partido"]] = row
+        fingerprints.add(fingerprint)
+        added += 1
+
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=HISTORY_FIELDS, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerows(existing_rows)
+    return output.getvalue(), added
+
 
 def _row(source,sport,match_id,comp_id,comp,country,season,kickoff,home_id,home,away_id,away,
          status,home_score=None,away_score=None,home_ht=None,away_ht=None,venue=None,updated=None):
@@ -324,8 +422,15 @@ def run_sync():
         STATE_PATH: json.dumps(state,ensure_ascii=False,indent=2),
     }
     if history_data is not None:
+        # El histórico canónico de main puede llevar retraso respecto al feed operativo.
+        # Enriquecemos SOLO la entrada del motor con partidos recientes ya finalizados;
+        # el CSV histórico canónico y su progreso permanecen intactos.
+        prediction_history, recent_history_added = merge_prediction_history(
+            history_data, merged, now=utc_now()
+        )
+        state["prediction_history_recent_matches_added"] = recent_history_added
         prediction_ledger = build_prediction_ledger(
-            merged, history_data, predictions_data or ""
+            merged, prediction_history, predictions_data or ""
         )
         files_to_publish[PREDICTIONS_PATH] = prediction_ledger
         all_markets_ledger = build_all_market_ledger(
