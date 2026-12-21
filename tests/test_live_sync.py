@@ -1,6 +1,6 @@
 import unittest
 from datetime import date
-from live_sync import chunks,date_window,merge_rows,normalize_football_data,read_csv_rows,csv_text
+from live_sync import chunks,date_window,merge_rows,normalize_football_data,read_csv_rows,csv_text,merge_prediction_history
 
 class LiveSyncTests(unittest.TestCase):
     def test_date_window(self):
@@ -158,5 +158,57 @@ class LiveSyncTests(unittest.TestCase):
             [name for name, _ in providers],
             ["football-data", "api-sports-football", "api-sports-basketball"],
         )
+
+
+    def test_prediction_history_includes_only_recent_finished_football(self):
+        canonical = (
+            "ID partido,Fecha UTC,Competición,Código competición,ID equipo local,Local,"
+            "ID equipo visitante,Visitante,Estado,Goles local,Goles visitante\\n"
+            "old,2026-12-01T18:00:00Z,Liga,LG,1,Alpha,2,Beta,FINISHED,1,0\\n"
+        )
+        live = [
+            {"record_key":"fd:football:2","sport":"football","status":"FT",
+             "kickoff_utc":"2026-12-18T18:00:00Z","competition":"Liga","competition_id":"LG",
+             "home_team_id":"1","home_team":"Alpha","away_team_id":"3","away_team":"Gamma",
+             "home_score":"2","away_score":"1"},
+            {"record_key":"fd:football:3","sport":"football","status":"SCHEDULED",
+             "kickoff_utc":"2026-12-21T18:00:00Z","home_team":"Alpha","away_team":"Delta"},
+            {"record_key":"fd:football:4","sport":"football","status":"FINISHED",
+             "kickoff_utc":"2026-12-22T18:00:00Z","home_team":"Alpha","away_team":"Future",
+             "home_score":"4","away_score":"0"},
+            {"record_key":"fd:basketball:5","sport":"basketball","status":"FT",
+             "kickoff_utc":"2026-12-18T18:00:00Z","home_team":"Alpha","away_team":"Basket",
+             "home_score":"90","away_score":"80"},
+        ]
+        merged, added = merge_prediction_history(
+            canonical, live, now=__import__("datetime").datetime(
+                2026,12,20,12,tzinfo=__import__("datetime").timezone.utc
+            )
+        )
+        rows = read_csv_rows(merged)
+        self.assertEqual(added, 1)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[-1]["ID partido"], "fd:football:2")
+        self.assertEqual(rows[-1]["Estado"], "FINISHED")
+
+    def test_prediction_history_deduplicates_same_match_from_other_provider(self):
+        canonical = (
+            "ID partido,Fecha UTC,Competición,Código competición,ID equipo local,Local,"
+            "ID equipo visitante,Visitante,Estado,Goles local,Goles visitante\\n"
+            "canonical,2026-12-18T18:00:00Z,Liga,LG,1,Alpha,2,Beta,FINISHED,1,0\\n"
+        )
+        alternate = {
+            "record_key":"api:football:999","sport":"football","status":"FINISHED",
+            "kickoff_utc":"2026-12-18T18:00:00+00:00","home_team":"Alpha","away_team":"Beta",
+            "home_score":"1","away_score":"0",
+        }
+        merged, added = merge_prediction_history(
+            canonical, [alternate], now=__import__("datetime").datetime(
+                2026,12,20,12,tzinfo=__import__("datetime").timezone.utc
+            )
+        )
+        self.assertEqual(added, 0)
+        self.assertEqual(len(read_csv_rows(merged)), 1)
+
 
 if __name__=="__main__": unittest.main()
