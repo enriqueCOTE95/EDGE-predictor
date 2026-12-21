@@ -217,6 +217,7 @@ def estimate_expected_goals(
     *,
     min_team_matches=5,
     max_lambda=5.0,
+    shrinkage_strength=0.0,
 ):
     """Estima lambdas con ataque/defensa local-visitante y promedios de liga.
 
@@ -227,6 +228,12 @@ def estimate_expected_goals(
     la = _valid_rate(league_away_avg)
     if lh is None or la is None:
         return None
+    try:
+        shrinkage_strength = float(shrinkage_strength)
+    except (TypeError, ValueError):
+        raise ValueError("shrinkage_strength debe ser un número no negativo.")
+    if not math.isfinite(shrinkage_strength) or shrinkage_strength < 0:
+        raise ValueError("shrinkage_strength debe ser un número no negativo.")
     if (home_home_summary.get("matches", 0) < min_team_matches
             or away_away_summary.get("matches", 0) < min_team_matches):
         return None
@@ -248,6 +255,16 @@ def estimate_expected_goals(
     if None in (hgf, hga, agf, aga):
         return None
 
+    # Suavizado empírico hacia el promedio de la competición. La fuerza del
+    # prior se expresa en partidos equivalentes y nunca modifica el histórico.
+    if shrinkage_strength > 0:
+        n_home = float(home_home_summary.get("matches", 0))
+        n_away = float(away_away_summary.get("matches", 0))
+        hgf = (n_home * hgf + shrinkage_strength * lh) / (n_home + shrinkage_strength)
+        hga = (n_home * hga + shrinkage_strength * la) / (n_home + shrinkage_strength)
+        agf = (n_away * agf + shrinkage_strength * la) / (n_away + shrinkage_strength)
+        aga = (n_away * aga + shrinkage_strength * lh) / (n_away + shrinkage_strength)
+
     home_attack = hgf / lh
     away_defence = aga / lh
     away_attack = agf / la
@@ -267,10 +284,11 @@ def estimate_expected_goals(
 
 
 def predict_match(home_home_summary, away_away_summary, league_home_avg, league_away_avg,
-                  *, min_team_matches=5, max_goals=10):
+                  *, min_team_matches=5, max_goals=10, goal_shrinkage_strength=0.0):
     rates = estimate_expected_goals(
         home_home_summary, away_away_summary, league_home_avg, league_away_avg,
         min_team_matches=min_team_matches,
+        shrinkage_strength=goal_shrinkage_strength,
     )
     if rates is None:
         return {"available": False, "reason": "Muestra insuficiente o tasas no válidas."}
