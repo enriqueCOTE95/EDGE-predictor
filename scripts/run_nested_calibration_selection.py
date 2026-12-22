@@ -86,8 +86,8 @@ def family_losses(rows, fitted):
 def main():
     frame = parse_history_csv(DATA.read_text(encoding="utf-8-sig"))
     backtest = walk_forward_backtest(
-        frame, min_team_matches=5, max_team_matches=10,
-        min_competition_matches=5)
+        frame, min_team_matches=5, max_team_matches=50,
+        min_competition_matches=5, goal_shrinkage_strength=5)
     predictions = backtest.get("predictions", [])
     if len(predictions) <= INITIAL_WARMUP + INNER_VALIDATION:
         raise RuntimeError("Muestra insuficiente para selección anidada.")
@@ -165,6 +165,8 @@ def main():
 
     report = {
         "method": "nested_chronological_family_specific_calibrator_selection",
+        "team_history_window": 50,
+        "goal_shrinkage_strength": 5.0,
         "matches_total_walk_forward": len(predictions),
         "initial_warmup_matches": INITIAL_WARMUP,
         "inner_validation_matches_per_block": INNER_VALIDATION,
