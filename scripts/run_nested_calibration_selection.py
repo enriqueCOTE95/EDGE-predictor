@@ -87,7 +87,8 @@ def main():
     frame = parse_history_csv(DATA.read_text(encoding="utf-8-sig"))
     backtest = walk_forward_backtest(
         frame, min_team_matches=5, max_team_matches=50,
-        min_competition_matches=5, goal_shrinkage_strength=5)
+        min_competition_matches=5, goal_shrinkage_strength=5,
+        include_predictions=True)
     predictions = backtest.get("predictions", [])
     if len(predictions) <= INITIAL_WARMUP + INNER_VALIDATION:
         raise RuntimeError("Muestra insuficiente para selección anidada.")
