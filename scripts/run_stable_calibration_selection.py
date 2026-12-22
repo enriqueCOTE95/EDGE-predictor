@@ -72,8 +72,8 @@ def weighted_mean(values):
 def main():
     frame = parse_history_csv(DATA.read_text(encoding="utf-8-sig"))
     predictions = walk_forward_backtest(
-        frame, min_team_matches=5, max_team_matches=10,
-        min_competition_matches=5).get("predictions", [])
+        frame, min_team_matches=5, max_team_matches=50,
+        min_competition_matches=5, goal_shrinkage_strength=5).get("predictions", [])
     if len(predictions) <= WARMUP + max(WINDOWS):
         raise RuntimeError("Muestra insuficiente para selección estable.")
     if max(max(int(x["actual_home_goals"]), int(x["actual_away_goals"])) for x in predictions) > MAX_GOALS:
@@ -170,6 +170,8 @@ def main():
         raise RuntimeError("No se generaron resultados de selección estable.")
     report = {
         "method": "stable_nested_chronological_family_calibrator_selection",
+        "team_history_window": 50,
+        "goal_shrinkage_strength": 5.0,
         "matches_total_walk_forward": len(predictions),
         "initial_warmup_matches": WARMUP,
         "outer_block_size": OUTER_BLOCK,
