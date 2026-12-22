@@ -16,6 +16,7 @@ def test_calibration_audits_share_window_and_shrinkage_configuration():
         source = (ROOT / relative_path).read_text(encoding="utf-8")
         assert "max_team_matches=50" in source, relative_path
         assert "goal_shrinkage_strength=5" in source, relative_path
+        assert "include_predictions=True" in source, relative_path
         assert '"team_history_window": 50' in source, relative_path
         assert '"goal_shrinkage_strength": 5.0' in source, relative_path
         assert "max_team_matches=10" not in source, relative_path
