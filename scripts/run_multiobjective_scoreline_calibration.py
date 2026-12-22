@@ -75,7 +75,8 @@ def main():
     frame = parse_history_csv(DATA.read_text(encoding="utf-8-sig"))
     result = walk_forward_backtest(
         frame, min_team_matches=5, max_team_matches=50,
-        min_competition_matches=5, goal_shrinkage_strength=5)
+        min_competition_matches=5, goal_shrinkage_strength=5,
+        include_predictions=True)
     predictions = result.get("predictions", [])
     if len(predictions) <= WARMUP:
         raise RuntimeError("Muestra insuficiente para calibración conjunta.")
