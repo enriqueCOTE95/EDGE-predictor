@@ -74,8 +74,8 @@ def compare(raw_rows, cal_rows, kind="binary"):
 def main():
     frame = parse_history_csv(DATA.read_text(encoding="utf-8-sig"))
     result = walk_forward_backtest(
-        frame, min_team_matches=5, max_team_matches=10,
-        min_competition_matches=5)
+        frame, min_team_matches=5, max_team_matches=50,
+        min_competition_matches=5, goal_shrinkage_strength=5)
     predictions = result.get("predictions", [])
     if len(predictions) <= WARMUP:
         raise RuntimeError("Muestra insuficiente para calibración conjunta.")
@@ -215,6 +215,8 @@ def main():
     cal_nll = float(np.mean([x["cal_exact_nll"] for x in scored]))
     report = {
         "method": "prequential_macro_multi_market_scoreline_temperature_scaling",
+        "team_history_window": 50,
+        "goal_shrinkage_strength": 5.0,
         "matches_total_walk_forward": len(predictions),
         "matches_calibration_warmup": WARMUP,
         "matches_evaluated": len(scored),
