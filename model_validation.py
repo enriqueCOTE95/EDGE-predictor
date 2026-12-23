@@ -41,7 +41,7 @@ def _scores(probabilities, actual):
 
 def _binary_metrics(items, probability_key, actual_key):
     if not items:
-        return {"log_loss": None, "brier": None, "accuracy": None, "calibration": []}
+        return {"matches": 0, "log_loss": None, "brier": None, "accuracy": None, "calibration": []}
     eps = 1e-15
     losses, briers, correct = [], [], 0
     bins = defaultdict(list)
@@ -71,6 +71,7 @@ def _binary_metrics(items, probability_key, actual_key):
             })
     n = len(items)
     return {
+        "matches": n,
         "log_loss": sum(losses) / n,
         "brier": sum(briers) / n,
         "accuracy": correct / n,
