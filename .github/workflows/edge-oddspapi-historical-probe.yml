@@ -41,3 +41,5 @@ jobs:
           path: oddspapi_historical_probe.json
           if-no-files-found: error
           retention-days: 14
+
+# Re-run after aligning the parser with the documented players-to-history-array schema.
