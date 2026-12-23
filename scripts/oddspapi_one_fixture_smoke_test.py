@@ -145,12 +145,41 @@ def main() -> int:
                 if not isinstance(data, dict):
                     continue
                 active_markets, active_prices = price_count(data)
+                price_samples = []
+                markets = data.get("markets") or {}
+                if isinstance(markets, dict):
+                    for market_id, market in markets.items():
+                        if not isinstance(market, dict):
+                            continue
+                        outcomes = market.get("outcomes") or {}
+                        if not isinstance(outcomes, dict):
+                            continue
+                        for outcome_id, outcome in outcomes.items():
+                            if not isinstance(outcome, dict):
+                                continue
+                            players = outcome.get("players") or {}
+                            if not isinstance(players, dict):
+                                continue
+                            for player_id, player in players.items():
+                                if not isinstance(player, dict) or player.get("active") is not True:
+                                    continue
+                                price = player.get("price")
+                                if isinstance(price, (int, float)) and price > 1:
+                                    price_samples.append({
+                                        "market_id": str(market_id),
+                                        "outcome_id": str(outcome_id),
+                                        "player_id": str(player_id),
+                                        "price": price,
+                                        "main_line": player.get("mainLine"),
+                                        "changed_at": player.get("changedAt"),
+                                    })
                 bookmaker_summary[slug] = {
                     "bookmaker_is_active": data.get("bookmakerIsActive"),
                     "suspended": data.get("suspended"),
                     "active_market_count": active_markets,
                     "active_price_count": active_prices,
                     "market_ids": sorted(str(k) for k in (data.get("markets") or {}).keys()),
+                    "active_price_samples": price_samples[:100],
                 }
 
             report = {
