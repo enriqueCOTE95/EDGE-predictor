@@ -43,3 +43,5 @@ jobs:
           retention-days: 14
 
 # Re-run after aligning the parser with the documented players-to-history-array schema.
+
+# Trigger rerun after correcting list traversal.
