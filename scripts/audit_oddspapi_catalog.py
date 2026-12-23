@@ -146,3 +146,5 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# Catalogue audit scope is intentionally limited to four billable metadata calls.
