@@ -72,12 +72,10 @@ def extract_rows(payload: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[st
                 players = outcome.get("players") or {}
                 if not isinstance(players, dict):
                     continue
-                for player_id, player in players.items():
-                    if not isinstance(player, dict):
-                        continue
+                for player_id, player_history in players.items():
                     # Per official schema, each playerId maps directly to a list
                     # of historical entries (not a nested history property).
-                    history = player if isinstance(player, list) else []
+                    history = player_history if isinstance(player_history, list) else []
                     for item in history:
                         if not isinstance(item, dict):
                             continue
