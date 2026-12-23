@@ -161,3 +161,97 @@ def market_match_key(row: dict[str, Any]) -> tuple[Any, ...]:
         row.get("outcome_id"),
         row.get("player_id"),
     )
+
+
+def normalize_historical_odds_payload(
+    payload: dict[str, Any],
+    provider: str = "oddspapi_v4",
+) -> list[dict[str, Any]]:
+    """Flatten GET /v4/historical-odds player arrays into immutable price events."""
+    if not isinstance(payload, dict):
+        raise ValueError("Historical odds payload must be an object")
+    fixture_id = payload.get("fixtureId")
+    if not isinstance(fixture_id, str) or not fixture_id:
+        raise ValueError("Historical odds payload is missing fixtureId")
+    bookmakers = payload.get("bookmakers")
+    if not isinstance(bookmakers, dict):
+        raise ValueError("Historical odds payload is missing bookmakers")
+    rows: list[dict[str, Any]] = []
+    for bookmaker_slug, bookmaker in bookmakers.items():
+        if not isinstance(bookmaker, dict):
+            continue
+        markets = bookmaker.get("markets")
+        if not isinstance(markets, dict):
+            continue
+        for market_id, market in markets.items():
+            if not isinstance(market, dict):
+                continue
+            outcomes = market.get("outcomes")
+            if not isinstance(outcomes, dict):
+                continue
+            for outcome_id, outcome in outcomes.items():
+                if not isinstance(outcome, dict):
+                    continue
+                players = outcome.get("players")
+                if not isinstance(players, dict):
+                    continue
+                for player_id, history in players.items():
+                    if not isinstance(history, list):
+                        continue
+                    for item in history:
+                        if not isinstance(item, dict):
+                            continue
+                        price = _positive_price(item.get("price"))
+                        created = _optional_utc(item.get("createdAt"))
+                        if price is None or created is None:
+                            continue
+                        rows.append({
+                            "provider": provider,
+                            "fixture_id": fixture_id,
+                            "bookmaker_slug": str(bookmaker_slug),
+                            "market_id": str(market_id),
+                            "outcome_id": str(outcome_id),
+                            "player_id": str(player_id),
+                            "history_entry_id": item.get("id"),
+                            "created_at_utc": created,
+                            "decimal_price": price,
+                            "active": item.get("active"),
+                            "limit": item.get("limit"),
+                            "exchange_meta": item.get("exchangeMeta"),
+                        })
+    rows.sort(key=lambda row: (
+        row["bookmaker_slug"], row["market_id"], row["outcome_id"],
+        row["player_id"], row["created_at_utc"]
+    ))
+    return rows
+
+
+def select_historical_observation_at_or_before(
+    entries: list[dict[str, Any]],
+    cutoff_utc: str,
+    max_age_seconds: float | None = None,
+) -> dict[str, Any] | None:
+    """Select latest recorded price at/before cutoff; never use a future event."""
+    cutoff = datetime.fromisoformat(_utc_iso(cutoff_utc, "cutoff_utc"))
+    eligible: list[tuple[datetime, dict[str, Any]]] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        timestamp = _optional_utc(entry.get("created_at_utc"))
+        price = _positive_price(entry.get("decimal_price"))
+        if timestamp is None or price is None:
+            continue
+        observed = datetime.fromisoformat(timestamp)
+        if observed <= cutoff:
+            eligible.append((observed, entry))
+    if not eligible:
+        return None
+    observed, entry = max(eligible, key=lambda item: item[0])
+    age = (cutoff - observed).total_seconds()
+    result = dict(entry)
+    result["snapshot_cutoff_utc"] = cutoff.isoformat()
+    result["snapshot_age_seconds"] = age
+    result["snapshot_within_max_age"] = (
+        True if max_age_seconds is None else age <= max_age_seconds
+    )
+    return result
