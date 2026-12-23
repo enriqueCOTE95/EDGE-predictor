@@ -1,0 +1,35 @@
+name: EDGE V2 - OddsPapi account diagnostic
+
+on:
+  push:
+    branches:
+      - edge-v2-development
+    paths:
+      - "scripts/check_oddspapi_account.py"
+      - ".github/workflows/edge-oddspapi-account-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  account-diagnostic:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: edge-v2-development
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install diagnostic dependency
+        run: python -m pip install "requests>=2.32,<3.0"
+
+      - name: Check OddsPapi account (one free account request)
+        env:
+          ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
+        run: python scripts/check_oddspapi_account.py
