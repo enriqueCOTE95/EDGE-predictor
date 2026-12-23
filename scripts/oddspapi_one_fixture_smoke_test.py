@@ -179,7 +179,7 @@ def main() -> int:
                     "active_market_count": active_markets,
                     "active_price_count": active_prices,
                     "market_ids": sorted(str(k) for k in (data.get("markets") or {}).keys()),
-                    "active_price_samples": price_samples[:100],
+                    "active_price_samples": price_samples,
                 }
 
             report = {
