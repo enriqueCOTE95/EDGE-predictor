@@ -1,0 +1,43 @@
+name: EDGE V2 - OddsPapi one-fixture smoke test
+
+on:
+  push:
+    branches:
+      - edge-v2-development
+    paths:
+      - "scripts/oddspapi_one_fixture_smoke_test.py"
+      - ".github/workflows/edge-oddspapi-one-fixture.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  one-fixture:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: edge-v2-development
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependency
+        run: python -m pip install "requests>=2.32,<3.0"
+
+      - name: Find one Liga MX fixture and inspect prematch odds
+        env:
+          ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
+        run: python scripts/oddspapi_one_fixture_smoke_test.py
+
+      - name: Save sanitized diagnostic report
+        uses: actions/upload-artifact@v4
+        with:
+          name: oddspapi-one-fixture-smoke-test
+          path: oddspapi_one_fixture_smoke_test.json
+          if-no-files-found: error
+          retention-days: 14
