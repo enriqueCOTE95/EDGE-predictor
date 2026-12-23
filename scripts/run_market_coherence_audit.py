@@ -23,8 +23,9 @@ def _record(errors, label, value, tolerance=1e-9):
 def main():
     frame = parse_history_csv(DATA.read_text(encoding="utf-8-sig"))
     result = walk_forward_backtest(
-        frame, min_team_matches=5, max_team_matches=10,
-        min_competition_matches=5,
+        frame, min_team_matches=5, max_team_matches=50,
+        min_competition_matches=5, goal_shrinkage_strength=5,
+        include_predictions=True,
     )
     predictions = result.get("predictions", [])
     if len(predictions) < 100:
@@ -76,7 +77,7 @@ def main():
     def add(name, report):
         raw, cal = report["raw"], report["rolling_calibrated"]
         rows.append({
-            "market": name, "matches": raw.get("matches"),
+            "market": name, "matches": raw.get("matches", 0),
             "raw_log_loss": raw.get("log_loss"),
             "calibrated_log_loss": cal.get("log_loss"),
             "delta_log_loss": report.get("delta_log_loss"),
@@ -112,6 +113,8 @@ def main():
         add(f"Margen {name}", report)
 
     report = {
+        "team_history_window": 50,
+        "goal_shrinkage_strength": 5.0,
         "method": "strict_chronological_walk_forward",
         "matches_evaluated": len(predictions),
         "first_test_kickoff": result.get("first_test_kickoff"),
