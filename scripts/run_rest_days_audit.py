@@ -102,7 +102,9 @@ def _rest_robustness(rows):
 
     competitions = sorted({x["competition"] for x in rows})
     comp_deltas = []
-    comp_report = {}
+    comp_report = {
+        "team_history_window": 50,
+        "goal_shrinkage_strength": 5.0,}
     for competition in competitions:
         short = by_competition.get((competition, "short_0_4d"), [])
         long = by_competition.get((competition, "long_5d_plus"), [])
@@ -172,8 +174,10 @@ def main():
     result = walk_forward_backtest(
         frame,
         min_team_matches=5,
-        max_team_matches=30,
+        max_team_matches=50,
         min_competition_matches=5,
+        goal_shrinkage_strength=5,
+        include_predictions=True,
     )
     predictions = result.get("predictions", [])
     if not predictions:
