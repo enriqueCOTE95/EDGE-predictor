@@ -138,8 +138,8 @@ def normalize_odds_payload(
     return rows
 
 
-def is_eligible_current_price(row: dict[str, Any], require_main_line: bool = True) -> bool:
-    """Conservative eligibility gate for current prematch consensus."""
+def is_eligible_current_price(row: dict[str, Any], require_main_line: bool = False) -> bool:
+    """Eligibility gate; set require_main_line=True only for line-based markets."""
     return (
         row.get("active") is True
         and row.get("market_active") is True
