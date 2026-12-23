@@ -1,6 +1,6 @@
 import unittest
 
-from odds_store import is_eligible_current_price, market_match_key, normalize_odds_payload
+from odds_store import (\n    is_eligible_current_price, market_match_key, normalize_odds_payload,\n    normalize_historical_odds_payload, select_historical_observation_at_or_before,\n)
 
 
 class OddsStoreNormalizationTests(unittest.TestCase):
@@ -83,3 +83,58 @@ class OddsStoreNormalizationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HistoricalOddsTests(unittest.TestCase):
+    def setUp(self):
+        self.payload = {
+            "fixtureId": "settled-1",
+            "bookmakers": {
+                "bet365": {
+                    "markets": {
+                        "101": {
+                            "outcomes": {
+                                "101": {
+                                    "players": {
+                                        "0": [
+                                            {"createdAt": "2026-04-01T10:00:00Z", "price": 2.1, "active": True},
+                                            {"createdAt": "2026-04-01T12:00:00Z", "price": 2.2, "active": False},
+                                            {"createdAt": "2026-04-01T14:00:00Z", "price": 2.3, "active": True},
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+        }
+
+    def test_historical_player_arrays_are_flattened(self):
+        rows = normalize_historical_odds_payload(self.payload)
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0]["fixture_id"], "settled-1")
+        self.assertEqual(rows[0]["created_at_utc"], "2026-04-01T10:00:00+00:00")
+
+    def test_snapshot_selects_latest_price_not_after_cutoff(self):
+        rows = normalize_historical_odds_payload(self.payload)
+        selected = select_historical_observation_at_or_before(
+            rows, "2026-04-01T13:00:00Z"
+        )
+        self.assertEqual(selected["decimal_price"], 2.2)
+        self.assertEqual(selected["snapshot_age_seconds"], 3600)
+
+    def test_future_observation_is_never_selected(self):
+        rows = normalize_historical_odds_payload(self.payload)
+        selected = select_historical_observation_at_or_before(
+            rows, "2026-04-01T09:00:00Z"
+        )
+        self.assertIsNone(selected)
+
+    def test_stale_snapshot_is_flagged_not_silently_discarded(self):
+        rows = normalize_historical_odds_payload(self.payload)
+        selected = select_historical_observation_at_or_before(
+            rows, "2026-04-01T13:00:00Z", max_age_seconds=1800
+        )
+        self.assertFalse(selected["snapshot_within_max_age"])
+        self.assertEqual(selected["decimal_price"], 2.2)
