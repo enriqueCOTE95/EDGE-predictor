@@ -46,7 +46,7 @@ Cálculo no-vig por casa: (p_i=(1/cuota_i)/sum_j(1/cuota_j)).
 | Betano México | 42.22% | 27.14% | 30.64% |
 | Winpot México | 42.84% | 27.54% | 29.62% |
 
-Mediana simple de las tres casas, renormalizada para sumar 100%: aproximadamente **42.36% / 27.33% / 30.31%**. Este consenso es solo ilustrativo; no es una evaluación del modelo EDGE ni una señal de apuesta.
+Mediana simple de las tres casas: 42.22% / 27.18% / 30.64%. Renormalizada para sumar exactamente 100%: aproximadamente **42.20% / 27.17% / 30.63%**. Este consenso es solo ilustrativo; no es una evaluación del modelo EDGE ni una señal de apuesta.
 
 ## Calidad temporal y cautelas
 - La captura API se realizó el 23 de diciembre de 2026 a las 17:04 UTC.
@@ -66,6 +66,7 @@ Mediana simple de las tres casas, renormalizada para sumar 100%: aproximadamente
 
 ## Estado
 - Integración de lectura: demostrada para un fixture.
+- Diagnóstico de cuenta posterior a las pruebas: 8 de 250 solicitudes usadas; 242 restantes (el endpoint /account no consume cuota).
 - Benchmark histórico/estadístico: aún no ejecutado.
 - Modificaciones al modelo: ninguna.
 - Rama `main`: sin cambios.
