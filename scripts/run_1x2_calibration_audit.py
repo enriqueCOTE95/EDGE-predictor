@@ -19,8 +19,9 @@ OUT_MD = Path("reports/1x2_calibration_audit.md")
 def main():
     frame = parse_history_csv(DATA.read_text(encoding="utf-8-sig"))
     backtest = walk_forward_backtest(
-        frame, min_team_matches=5, max_team_matches=10,
-        min_competition_matches=5,
+        frame, min_team_matches=5, max_team_matches=50,
+        min_competition_matches=5, goal_shrinkage_strength=5,
+        include_predictions=True,
     )
     if not backtest.get("predictions"):
         raise RuntimeError("No hay pronósticos históricos suficientes para calibrar 1X2.")
