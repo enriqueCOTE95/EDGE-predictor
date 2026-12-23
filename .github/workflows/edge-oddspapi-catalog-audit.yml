@@ -1,0 +1,43 @@
+name: EDGE V2 - OddsPapi catalogue audit
+
+on:
+  push:
+    branches:
+      - edge-v2-development
+    paths:
+      - "scripts/audit_oddspapi_catalog.py"
+      - ".github/workflows/edge-oddspapi-catalog-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catalogue-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: edge-v2-development
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependency
+        run: python -m pip install "requests>=2.32,<3.0"
+
+      - name: Audit sports, markets and football/basketball tournaments
+        env:
+          ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
+        run: python scripts/audit_oddspapi_catalog.py
+
+      - name: Save catalogue report
+        uses: actions/upload-artifact@v4
+        with:
+          name: oddspapi-catalogue-audit
+          path: oddspapi_catalog_audit.json
+          if-no-files-found: error
+          retention-days: 14
