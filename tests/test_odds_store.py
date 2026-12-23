@@ -1,6 +1,12 @@
 import unittest
 
-from odds_store import (\n    is_eligible_current_price, market_match_key, normalize_odds_payload,\n    normalize_historical_odds_payload, select_historical_observation_at_or_before,\n)
+from odds_store import (
+    is_eligible_current_price,
+    market_match_key,
+    normalize_odds_payload,
+    normalize_historical_odds_payload,
+    select_historical_observation_at_or_before,
+)
 
 
 class OddsStoreNormalizationTests(unittest.TestCase):
