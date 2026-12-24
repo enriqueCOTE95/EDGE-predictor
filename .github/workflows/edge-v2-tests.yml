@@ -23,6 +23,7 @@ on:
       - "competition_market_audit.py"
       - "temporal_audit.py"
       - "odds_analysis.py"
+      - "historical_odds_benchmark.py"
       - "football_simulation.py"
       - "simulation_runs.py"
       - "pages/**"
