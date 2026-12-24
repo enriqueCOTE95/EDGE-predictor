@@ -56,3 +56,17 @@ Crear una representación auditable de las cuotas para compararlas después con 
 - `tests/test_odds_store.py`: pruebas de aplanado, UTC, filtros de elegibilidad, líneas desconocidas y precios inválidos.
 - Aún no hay persistencia, sincronizador histórico, emparejamiento automático con EDGE ni comparador visible.
 - No se modifica el modelo, el ledger de pronósticos, la interfaz ni `main`.
+
+
+## Implementación histórica 1X2 (24-12-2026)
+
+Se añadió `historical_odds_benchmark.py` como primera etapa pura del comparador retrospectivo:
+
+- Reconstruye la última observación por casa y outcome con timestamp `<= cutoff`; nunca usa una cuota futura.
+- Exige una terna 1X2 completa para cada casa y conserva timestamp/antigüedad por outcome.
+- Excluye la casa completa si alguna selección está inactiva, falta o supera el umbral de frescura configurado. No retrocede a una cuota activa más antigua cuando la observación más reciente ya está inactiva.
+- Recibe explícitamente el mapa `home/draw/away -> outcome_id`; no generaliza IDs entre deportes o mercados sin catálogo confirmado.
+- Deduplica vectores idénticos de cuotas para no contar clones como casas independientes.
+- Calcula no-vig por casa y consenso mediano únicamente con las casas elegibles. Si no hay datos suficientes, devuelve `insufficient_data` sin inventar consenso.
+
+Pruebas nuevas: `tests/test_historical_odds_benchmark.py`. La reconstrucción aún no consulta APIs, no persiste históricos, no empareja resultados/ledger, no se conecta a Streamlit y no modifica el modelo ni `main`. La prueba automática del commit debe terminar antes de considerar esta capa validada.
