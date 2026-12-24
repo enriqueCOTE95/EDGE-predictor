@@ -6,16 +6,16 @@
       "received": 289
     }
   },
-  "last_attempt": "2026-12-24T13:41:38.564854+00:00",
+  "last_attempt": "2026-12-24T14:28:48.895372+00:00",
   "last_window": {
     "from": "2026-12-04",
     "to": "2027-01-03"
   },
-  "last_successful_sync": "2026-12-24T13:41:38.564854+00:00",
+  "last_successful_sync": "2026-12-24T14:28:48.895372+00:00",
   "records_total": 319,
   "records_received_this_run": 289,
   "records_added": 0,
-  "records_updated": 0,
+  "records_updated": 1,
   "partial_failure": false,
   "prediction_history_recent_matches_added": 17,
   "prediction_history_duplicate_rows_removed": 0
