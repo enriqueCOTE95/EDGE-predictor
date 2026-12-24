@@ -75,3 +75,21 @@ No declarar EDGE superior por mayor accuracy aislada. La evidencia mínima debe 
 - Aún no se ha confirmado una fuente autorizada de snapshots históricos ni existe un ledger de cuotas históricas emparejado con los pronósticos EDGE.
 - Por tanto, todavía no es válido afirmar que EDGE iguala o supera a las casas.
 - Este documento define el protocolo; no modifica cálculos ni activa ningún mercado.
+
+
+## Implementación de snapshots históricos binarios (24-12-2026)
+
+Se añadieron `build_historical_two_way_snapshots` y `analyze_historical_two_way_snapshot` en `historical_odds_benchmark.py`, junto con `analyze_two_way_market_no_vig` en `odds_analysis.py`.
+
+La capa:
+- requiere exactamente dos IDs de outcome confirmados por mercado;
+- conserva el player_id para no mezclar líneas/selecciones distintas;
+- recibe periodo y línea como metadatos explícitos del catálogo, no los infiere;
+- exige ambas cuotas, activas y frescas, por casa;
+- excluye una casa completa si una selección está ausente, inactiva o stale;
+- deduplica vectores de precios idénticos;
+- exige dos casas independientes para publicar consenso mediano sin margen.
+
+Se limita a mercados binarios mutuamente excluyentes/exhaustivos sin push. No se debe usar directamente para hándicap asiático, líneas enteras con devolución, cuartos de línea ni liquidaciones half-win/half-loss. Esas familias requieren modelar su distribución de liquidación, no solo una probabilidad binaria.
+
+Pruebas añadidas en `tests/test_historical_odds_benchmark.py`. Aún no existe emparejamiento con resultados ni evaluación Log Loss/Brier frente a EDGE; esta etapa solo reconstruye y resume snapshots. La ejecución CI del commit más reciente debe finalizar antes de darla por validada.
