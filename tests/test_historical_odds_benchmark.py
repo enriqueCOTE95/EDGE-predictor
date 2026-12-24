@@ -72,6 +72,14 @@ class HistoricalOddsBenchmarkTests(unittest.TestCase):
         result = analyze_historical_1x2_snapshot(self.build(max_age=1))
         self.assertEqual(result["status"], "insufficient_data")
 
+    def test_single_bookmaker_is_not_reported_as_market_consensus(self):
+        snapshot = self.build(max_age=1200)
+        snapshot["bookmakers"] = snapshot["bookmakers"][:1]
+        result = analyze_historical_1x2_snapshot(snapshot)
+        self.assertEqual(result["status"], "insufficient_data")
+        self.assertEqual(result["eligible_bookmaker_count"], 1)
+        self.assertEqual(result["minimum_bookmakers_required"], 2)
+
     def test_valid_snapshot_calculates_no_vig_consensus(self):
         result = analyze_historical_1x2_snapshot(self.build())
         self.assertEqual(result["status"], "ok")
