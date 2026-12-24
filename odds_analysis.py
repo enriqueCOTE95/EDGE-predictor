@@ -114,3 +114,23 @@ def analyze_1x2_market(bookmakers):
         "method": "Margen proporcional eliminado por casa; mediana entre casas y renormalización final.",
         "note": "Las cuotas deben corresponder al mismo partido, mercado, periodo y ventana temporal.",
     }
+
+
+def analyze_two_way_market_no_vig(outcome_a_odds, outcome_b_odds, labels=("outcome_a", "outcome_b")):
+    """Remove proportional margin from one exact two-outcome market.
+
+    Use only mutually exclusive/exhaustive binary outcomes with identical
+    event, period and line. Asian/push markets need settlement-aware treatment.
+    """
+    if not isinstance(labels, (tuple, list)) or len(labels) != 2 or labels[0] == labels[1]:
+        raise ValueError("labels debe contener dos resultados distintos")
+    price_a = _decimal_odds(outcome_a_odds, "Cuota resultado A")
+    price_b = _decimal_odds(outcome_b_odds, "Cuota resultado B")
+    raw_a, raw_b = 1.0 / price_a, 1.0 / price_b
+    total = raw_a + raw_b
+    return {
+        "odds": {labels[0]: price_a, labels[1]: price_b},
+        "raw_implied_probabilities": {labels[0]: raw_a, labels[1]: raw_b},
+        "probabilities_no_vig": {labels[0]: raw_a / total, labels[1]: raw_b / total},
+        "overround": total - 1.0,
+    }
