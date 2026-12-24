@@ -131,14 +131,20 @@ def build_historical_1x2_snapshots(
     }
 
 
-def analyze_historical_1x2_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
-    """Calcula no-vig y consenso solo con ternas completas, activas y frescas."""
+def analyze_historical_1x2_snapshot(
+    snapshot: dict[str, Any], min_bookmakers: int = 2
+) -> dict[str, Any]:
+    """Calcula no-vig/consenso solo si hay suficientes casas independientes."""
+    if isinstance(min_bookmakers, bool) or min_bookmakers < 2:
+        raise ValueError("min_bookmakers debe ser >= 2 para evitar llamar consenso a una sola casa")
     bookmakers = snapshot.get("bookmakers") if isinstance(snapshot, dict) else None
-    if not bookmakers:
+    count = len(bookmakers) if bookmakers else 0
+    if count < min_bookmakers:
         return {
             "status": "insufficient_data",
-            "eligible_bookmaker_count": 0,
-            "message": "No hay casas con 1X2 completo y dentro del umbral de frescura.",
+            "eligible_bookmaker_count": count,
+            "minimum_bookmakers_required": min_bookmakers,
+            "message": "No hay suficientes casas independientes con 1X2 completo y dentro del umbral de frescura.",
         }
     result = analyze_1x2_market(bookmakers)
     return {
