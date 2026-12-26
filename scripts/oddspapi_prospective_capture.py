@@ -1,4 +1,4 @@
-"""Capture contemporaneous EDGE-vs-bookmaker 1X2 snapshots at T-24h and T-60m.
+"""Capture contemporaneous EDGE-vs-bookmaker 1X2 snapshots at T-24h, T-60m and near kickoff.
 
 This is an experimental, append-only benchmark. It reads development-branch
 fixtures/history, requests current OddsPapi prices only near checkpoints, then
@@ -38,8 +38,8 @@ OUTPUT_PATH = ROOT / "data" / "oddspapi_prospective_snapshots.csv"
 REPORT_PATH = ROOT / "oddspapi_prospective_capture_run.json"
 TIMEOUT = 30
 FETCH_AHEAD_HOURS = 36
-CHECKPOINTS = {"T24": 24 * 60 * 60, "T60": 60 * 60}
-CHECKPOINT_TOLERANCE_SECONDS = 20 * 60
+CHECKPOINTS = {"T24": 24 * 60 * 60, "T60": 60 * 60, "CLOSE": 0}
+CHECKPOINT_TOLERANCE_SECONDS = {"T24": 20 * 60, "T60": 20 * 60, "CLOSE": 35 * 60}
 KICKOFF_MATCH_TOLERANCE_SECONDS = 60
 MAX_ODDS_REQUESTS_PER_RUN = 20
 
@@ -90,7 +90,7 @@ def checkpoint_for(kickoff: datetime, now: datetime) -> tuple[str, float] | None
     ]
     candidates.sort(key=lambda item: item[1])
     name, distance, offset = candidates[0]
-    if distance > CHECKPOINT_TOLERANCE_SECONDS:
+    if distance > CHECKPOINT_TOLERANCE_SECONDS[name] or seconds <= 0:
         return None
     return name, offset / 60.0
 
@@ -158,7 +158,12 @@ def local_targets(live_rows: list[dict[str, str]], now: datetime,
         if checkpoint is None:
             continue
         checkpoint_name, offset_minutes = checkpoint
-        snapshot_id = f"{row.get('record_key', '')}|{checkpoint_name}"
+        if checkpoint_name == "CLOSE":
+            # Preserve each scheduled near-kickoff capture; evaluation will keep
+            # the latest valid pre-kickoff snapshot for each fixture.
+            snapshot_id = f"{row.get('record_key', '')}|CLOSE|{now.strftime('%Y%m%dT%H%M')}"
+        else:
+            snapshot_id = f"{row.get('record_key', '')}|{checkpoint_name}"
         if not row.get("record_key") or snapshot_id in existing_ids:
             continue
         targets.append({
@@ -437,7 +442,7 @@ def main() -> int:
         if not targets:
             run_report.update({
                 "status": "skipped",
-                "reason": "no_local_fixtures_inside_T24_T60_capture_windows",
+                "reason": "no_local_fixtures_inside_T24_T60_or_close_capture_windows",
             })
             save_report()
             print(json.dumps(run_report, ensure_ascii=False, indent=2))
