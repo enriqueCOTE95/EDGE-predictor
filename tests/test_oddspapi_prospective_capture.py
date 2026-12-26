@@ -5,6 +5,8 @@ from scripts.oddspapi_prospective_capture import (
     checkpoint_for,
     local_targets,
     map_exact_fixture,
+    near_kickoff_candidates,
+    normalize_team,
     parse_current_1x2,
 )
 
@@ -52,6 +54,35 @@ class OddsPapiProspectiveCaptureTests(unittest.TestCase):
         self.assertEqual(map_exact_fixture(target, [fixture])["fixtureId"], "odds-1")
         reversed_fixture = dict(fixture, participant1Name="Away FC", participant2Name="Home FC")
         self.assertIsNone(map_exact_fixture(target, [reversed_fixture]))
+
+    def test_normalizes_only_generic_club_prefixes_and_suffixes(self):
+        self.assertEqual(normalize_team("Hull City AFC"), normalize_team("Hull City"))
+        self.assertEqual(normalize_team("Manchester United FC"), normalize_team("Manchester United"))
+        self.assertEqual(normalize_team("FC Barcelona"), normalize_team("Barcelona"))
+
+    def test_canonical_team_match_is_exact_but_near_kickoff_is_review_only(self):
+        target = {
+            "live_row": {"home_team": "Hull City AFC", "away_team": "Liverpool FC"},
+            "kickoff": self.now + timedelta(hours=24),
+        }
+        provider = {
+            "fixtureId": "odds-hull-liverpool",
+            "participant1Name": "Hull City",
+            "participant2Name": "Liverpool",
+            "startTime": "2026-12-27T12:00:30Z",
+            "statusId": 0,
+        }
+        self.assertEqual(map_exact_fixture(target, [provider])["fixtureId"], "odds-hull-liverpool")
+
+        unrelated = dict(
+            provider,
+            fixtureId="odds-unrelated",
+            participant1Name="Different Home",
+            participant2Name="Different Away",
+        )
+        self.assertIsNone(map_exact_fixture(target, [unrelated]))
+        review = near_kickoff_candidates(target, [unrelated])
+        self.assertEqual(review[0]["fixture_id"], "odds-unrelated")
 
     @staticmethod
     def bookmaker(price_home, price_draw, price_away, active=True):
