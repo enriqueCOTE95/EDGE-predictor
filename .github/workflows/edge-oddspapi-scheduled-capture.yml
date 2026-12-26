@@ -1,0 +1,77 @@
+name: EDGE V2 - Programación de capturas OddsPapi
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+# Este archivo vive en main únicamente porque GitHub exige que los workflows
+# programados estén en la rama predeterminada. Todo el código y los datos se
+# leen y escriben exclusivamente en edge-v2-development.
+permissions:
+  contents: write
+
+concurrency:
+  group: edge-oddspapi-scheduled-capture
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout development branch only
+        uses: actions/checkout@v4
+        with:
+          ref: edge-v2-development
+          persist-credentials: true
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install "requests>=2.32,<3.0" "pandas>=2.2,<3.0"
+
+      - name: Capture EDGE and bookmaker snapshots at T-24, T-60 and near kickoff
+        env:
+          ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
+        run: python scripts/oddspapi_prospective_capture.py
+
+      - name: Save sanitized capture diagnostics
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oddspapi-scheduled-capture-run
+          path: |
+            oddspapi_prospective_capture_run.json
+            data/oddspapi_prospective_snapshots.csv
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Commit append-only snapshots to development branch
+        run: |
+          if [ -n "$(git status --porcelain data/oddspapi_prospective_snapshots.csv)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git fetch origin edge-v2-development
+            git rebase FETCH_HEAD
+            git add data/oddspapi_prospective_snapshots.csv
+            if ! git diff --cached --quiet; then
+              git commit -m "Record scheduled prospective bookmaker snapshots"
+              for attempt in 1 2 3; do
+                if git push origin HEAD:edge-v2-development; then
+                  exit 0
+                fi
+                echo "Push attempt $attempt failed; rebasing on latest development head."
+                git fetch origin edge-v2-development
+                git rebase FETCH_HEAD
+              done
+              echo "Could not publish benchmark snapshots after three attempts."
+              exit 1
+            fi
+          else
+            echo "No new prospective benchmark snapshots to commit."
+          fi
