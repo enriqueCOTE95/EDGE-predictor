@@ -1,9 +1,8 @@
-"""Discover OddsPapi fixture IDs for evaluated EDGE football ledger records.
+"""Audit exact OddsPapi fixture mappings and a small historical 1X2 benchmark.
 
-Only calls GET /v4/fixtures in <=8-day windows (quota-consuming).
-Does not request odds, touch the ledger, or log credentials/raw responses.
-Automatic mapping requires exact normalized home/away names and kickoff within
-60 seconds. Wider 5-minute candidates are emitted for manual review only.
+The workflow makes two quota-consuming fixture discovery calls and one market
+catalog call. Historical-odds calls are quota-neutral but rate-limited to one
+per 3 seconds. No credentials/raw responses are written to logs or artifacts.
 """
 from __future__ import annotations
 
@@ -20,12 +19,27 @@ from typing import Any
 
 import requests
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from odds_store import normalize_historical_odds_payload
+from historical_odds_benchmark import (
+    build_historical_1x2_snapshots,
+    analyze_historical_1x2_snapshot,
+)
+from matched_odds_evaluation import (
+    build_matched_1x2_dataset,
+    evaluate_matched_1x2_dataset,
+)
+
 BASE_URL = "https://api.oddspapi.io/v4"
-BOOKMAKERS = "bet365,betano.mx,winpot.mx"
+BOOKMAKERS = ("bet365", "betano.mx", "winpot.mx")
 WINDOW_DAYS = 8
 AUTO_TOLERANCE_SECONDS = 60
 REVIEW_TOLERANCE_SECONDS = 300
 TIMEOUT = 60
+HISTORICAL_INTERVAL_SECONDS = 3.1
 
 
 def parse_utc(value: str) -> datetime:
@@ -65,10 +79,13 @@ def load_latest_evaluated_ledger(path: Path) -> tuple[list[dict[str, Any]], dict
                 generated = parse_utc(str(row.get("generated_at_utc") or ""))
                 home_score = int(row["actual_home_score"])
                 away_score = int(row["actual_away_score"])
+                probabilities = [float(row[k]) for k in ("home_win", "draw", "away_win")]
             except (ValueError, TypeError, KeyError):
                 counts["invalid_rows"] += 1
                 continue
-            if not fixture_key or not record_key or generated >= kickoff:
+            if (not fixture_key or not record_key or generated >= kickoff
+                    or any(not 0 <= p <= 1 for p in probabilities)
+                    or abs(sum(probabilities) - 1.0) > 1e-6):
                 counts["invalid_rows"] += 1
                 continue
             scores_by_fixture.setdefault(fixture_key, set()).add((str(home_score), str(away_score)))
@@ -94,37 +111,76 @@ def load_latest_evaluated_ledger(path: Path) -> tuple[list[dict[str, Any]], dict
             "away_team": str(row.get("away_team") or ""),
             "actual_home_score": int(row["actual_home_score"]),
             "actual_away_score": int(row["actual_away_score"]),
+            "home_win": float(row["home_win"]),
+            "draw": float(row["draw"]),
+            "away_win": float(row["away_win"]),
+            "snapshot_status": "EVALUATED",
             "model_version": str(row.get("model_version") or ""),
         })
     counts["unique_evaluated_fixtures"] = len(records)
     return records, counts
 
 
+def _get_json(session: requests.Session, endpoint: str, params: dict[str, Any],
+              allow_404: bool = False) -> Any:
+    try:
+        response = session.get(f"{BASE_URL}/{endpoint}", params=params, timeout=TIMEOUT)
+    except requests.RequestException:
+        raise RuntimeError(f"OddsPapi {endpoint} connection failed; details suppressed") from None
+    if response.status_code == 404 and allow_404:
+        return None
+    if response.status_code != 200:
+        raise RuntimeError(f"OddsPapi {endpoint} returned HTTP {response.status_code}; body suppressed")
+    try:
+        return response.json()
+    except ValueError:
+        raise RuntimeError(f"OddsPapi {endpoint} returned invalid JSON") from None
+
+
 def fetch_fixture_window(session: requests.Session, key: str,
                          start: datetime, end: datetime) -> list[dict[str, Any]]:
-    params = {
-        "apiKey": key,
-        "sportId": 10,
-        "from": iso_z(start),
-        "to": iso_z(end),
+    payload = _get_json(session, "fixtures", {
+        "apiKey": key, "sportId": 10, "from": iso_z(start), "to": iso_z(end),
         "statusId": 2,
-    }
-    try:
-        response = session.get(f"{BASE_URL}/fixtures", params=params, timeout=TIMEOUT)
-    except requests.RequestException:
-        raise RuntimeError("OddsPapi fixtures connection failed; details suppressed") from None
-    if response.status_code == 404:
-        # OddsPapi uses 404 for a valid query window with no matching fixtures.
+    }, allow_404=True)
+    if payload is None:
         return []
-    if response.status_code != 200:
-        raise RuntimeError(f"OddsPapi fixtures returned HTTP {response.status_code}; body suppressed")
-    try:
-        payload = response.json()
-    except ValueError:
-        raise RuntimeError("OddsPapi fixtures returned invalid JSON") from None
     if not isinstance(payload, list):
         raise RuntimeError("OddsPapi fixtures returned an unexpected response shape")
     return [x for x in payload if isinstance(x, dict)]
+
+
+def fetch_1x2_catalog(session: requests.Session, key: str) -> dict[str, Any]:
+    payload = _get_json(session, "markets", {"apiKey": key, "language": "en"})
+    if not isinstance(payload, list):
+        raise RuntimeError("OddsPapi market catalog returned an unexpected response shape")
+    matches = []
+    for market in payload:
+        if not isinstance(market, dict):
+            continue
+        try:
+            handicap = float(market.get("handicap", 0))
+        except (TypeError, ValueError):
+            continue
+        if (market.get("sportId") == 10 and market.get("marketType") == "1x2"
+                and market.get("period") == "fulltime" and handicap == 0
+                and market.get("playerProp") is False):
+            outcomes = market.get("outcomes")
+            if isinstance(outcomes, list):
+                names = {str(x.get("outcomeName")): str(x.get("outcomeId"))
+                         for x in outcomes if isinstance(x, dict)}
+                if set(names) == {"1", "X", "2"}:
+                    matches.append({
+                        "market_id": str(market.get("marketId")),
+                        "market_name": market.get("marketName"),
+                        "period": market.get("period"),
+                        "handicap": handicap,
+                        "market_type": market.get("marketType"),
+                        "outcome_ids": {"home": names["1"], "draw": names["X"], "away": names["2"]},
+                    })
+    if len(matches) != 1:
+        raise RuntimeError("No se pudo resolver un único mercado 1X2 fulltime en el catálogo")
+    return matches[0]
 
 
 def build_mapping(records: list[dict[str, Any]],
@@ -137,18 +193,26 @@ def build_mapping(records: list[dict[str, Any]],
         away = normalize_team(fixture.get("participant2Name"))
         if not fixture_id or not home or not away or not isinstance(start_time, str):
             continue
+        if fixture.get("statusId") is not None and fixture.get("statusId") != 2:
+            continue
         try:
             kickoff = parse_utc(start_time)
         except ValueError:
             continue
+        true_start = fixture.get("trueStartTime")
+        try:
+            true_start_iso = parse_utc(true_start).isoformat() if true_start else None
+        except ValueError:
+            true_start_iso = None
         item = {
             "odds_fixture_id": fixture_id,
             "odds_home_team": str(fixture.get("participant1Name") or ""),
             "odds_away_team": str(fixture.get("participant2Name") or ""),
             "odds_kickoff_utc": kickoff.isoformat(),
+            "odds_true_start_time_utc": true_start_iso,
             "odds_tournament_id": fixture.get("tournamentId"),
             "odds_season_id": fixture.get("seasonId"),
-            "odds_has_odds": fixture.get("hasOdds"),
+            "odds_status_id": fixture.get("statusId"),
         }
         indexed.setdefault((home, away), []).append(item)
 
@@ -156,8 +220,9 @@ def build_mapping(records: list[dict[str, Any]],
     for record in records:
         home, away = normalize_team(record["home_team"]), normalize_team(record["away_team"])
         kickoff = parse_utc(record["kickoff_utc"])
+        team_candidates = indexed.get((home, away), [])
         candidates = []
-        for item in indexed.get((home, away), []):
+        for item in team_candidates:
             delta = abs((parse_utc(item["odds_kickoff_utc"]) - kickoff).total_seconds())
             if delta <= REVIEW_TOLERANCE_SECONDS:
                 candidates.append((delta, item))
@@ -172,9 +237,83 @@ def build_mapping(records: list[dict[str, Any]],
                 "candidate_count": len(candidates),
                 "candidates": [{"kickoff_delta_seconds": d, **item} for d, item in candidates[:5]],
             })
+        elif team_candidates:
+            nearest = sorted(
+                ((abs((parse_utc(item["odds_kickoff_utc"]) - kickoff).total_seconds()), item)
+                 for item in team_candidates), key=lambda x: x[0]
+            )[:3]
+            base.update({
+                "mapping_status": "time_mismatch_review",
+                "candidate_count": len(nearest),
+                "candidates": [{"kickoff_delta_seconds": d, **item} for d, item in nearest],
+            })
         else:
             base.update({"mapping_status": "unmatched"})
         output.append(base)
+    return output
+
+
+def fetch_historical_rows(session: requests.Session, key: str, fixture_id: str,
+                          previous_request_at: float | None) -> tuple[list[dict[str, Any]], str, float]:
+    if previous_request_at is not None:
+        wait = HISTORICAL_INTERVAL_SECONDS - (time.monotonic() - previous_request_at)
+        if wait > 0:
+            time.sleep(wait)
+    requested_at = time.monotonic()
+    payload = _get_json(session, "historical-odds", {
+        "apiKey": key, "fixtureId": fixture_id,
+        "bookmakers": ",".join(BOOKMAKERS),
+    }, allow_404=True)
+    if payload is None:
+        return [], "no_history_404", requested_at
+    if not isinstance(payload, dict):
+        return [], "invalid_payload", requested_at
+    try:
+        rows = normalize_historical_odds_payload(payload)
+    except (ValueError, TypeError):
+        return [], "invalid_payload", requested_at
+    return rows, "success", requested_at
+
+
+def build_market_windows(record: dict[str, Any], history_rows: list[dict[str, Any]],
+                         catalog: dict[str, Any]) -> dict[str, Any]:
+    kickoff = parse_utc(record["kickoff_utc"])
+    edge_time = parse_utc(record["generated_at_utc"])
+    close_text = record.get("odds_true_start_time_utc") or record["odds_kickoff_utc"]
+    close_time = parse_utc(close_text)
+    windows = {
+        "as_of_edge_forecast": (edge_time, 2 * 60 * 60, True),
+        "t_minus_24h": (kickoff - timedelta(hours=24), 6 * 60 * 60, False),
+        "t_minus_60m": (kickoff - timedelta(minutes=60), 90 * 60, False),
+        "closing": (close_time, 30 * 60, False),
+    }
+    output = {}
+    for name, (cutoff, max_age, contemporaneous) in windows.items():
+        snapshot = build_historical_1x2_snapshots(
+            history_rows,
+            fixture_id=record["odds_fixture_id"],
+            market_id=catalog["market_id"],
+            cutoff_utc=iso_z(cutoff),
+            outcome_ids=catalog["outcome_ids"],
+            max_age_seconds=max_age,
+            player_id="0",
+        )
+        analysis = analyze_historical_1x2_snapshot(snapshot, min_bookmakers=2)
+        item = {
+            "fixture_id": record["odds_fixture_id"],
+            "cutoff_utc": iso_z(cutoff),
+            "status": analysis["status"],
+            "eligible_bookmaker_count": analysis["eligible_bookmaker_count"],
+            "market_window": name,
+            "market_analysis": analysis if analysis["status"] == "ok" else None,
+            "snapshot_diagnostics": {
+                "excluded_bookmakers": snapshot["excluded"],
+                "duplicate_price_vectors": snapshot["duplicate_price_vectors"],
+                "max_age_seconds": max_age,
+            },
+            "contemporaneous_with_edge": contemporaneous,
+        }
+        output[name] = item
     return output
 
 
@@ -183,7 +322,7 @@ def main() -> int:
     if not key:
         print(json.dumps({"status": "error", "message": "Missing ODDSPAPI_API_KEY secret"}))
         return 2
-    ledger_path = Path("data/football_predictions.csv")
+    ledger_path = ROOT / "data" / "football_predictions.csv"
     if not ledger_path.exists():
         print(json.dumps({"status": "error", "message": "Prediction ledger file not found"}))
         return 2
@@ -215,29 +354,101 @@ def main() -> int:
                     fixtures[fixture_id] = fixture
 
         mapping = build_mapping(records, list(fixtures.values()))
+        exact = [row for row in mapping if row["mapping_status"] == "matched_exact"]
+        catalog = fetch_1x2_catalog(session, key)
+
+        history_summary = []
+        all_market_snapshots = {name: [] for name in (
+            "as_of_edge_forecast", "t_minus_24h", "t_minus_60m", "closing"
+        )}
+        history_rows_total = 0
+        previous_request_at = None
+        for index, record in enumerate(exact):
+            rows, status, previous_request_at = fetch_historical_rows(
+                session, key, record["odds_fixture_id"], previous_request_at
+            )
+            rows = [
+                row for row in rows
+                if row["market_id"] == catalog["market_id"]
+                and row["player_id"] == "0"
+                and row["outcome_id"] in set(catalog["outcome_ids"].values())
+            ]
+            history_rows_total += len(rows)
+            history_summary.append({
+                "fixture_id": record["odds_fixture_id"],
+                "record_key": record["record_key"],
+                "status": status,
+                "one_x_two_history_rows": len(rows),
+            })
+            if status != "success":
+                continue
+            market_windows = build_market_windows(record, rows, catalog)
+            for name, snapshot in market_windows.items():
+                all_market_snapshots[name].append(snapshot)
+
+        fixture_map = {row["odds_fixture_id"]: row["record_key"] for row in exact}
+        benchmark_reports = {}
+        for name, snapshots in all_market_snapshots.items():
+            paired = build_matched_1x2_dataset(
+                records, snapshots, fixture_map,
+                require_market_at_or_before_prediction=(name == "as_of_edge_forecast"),
+            )
+            benchmark_reports[name] = {
+                "market_time_semantics": (
+                    "market available no later than EDGE forecast generation"
+                    if name == "as_of_edge_forecast"
+                    else "later pre-match market diagnostic; not information available at EDGE forecast time"
+                ),
+                "paired_dataset": {
+                    "matched_count": paired["matched_count"],
+                    "excluded_count": paired["excluded_count"],
+                    "excluded_reasons": {},
+                },
+                "metrics": evaluate_matched_1x2_dataset(paired["matched_rows"]),
+            }
+            reasons = {}
+            for row in paired["excluded"]:
+                reason = row.get("reason", "unknown")
+                reasons[reason] = reasons.get(reason, 0) + 1
+            benchmark_reports[name]["paired_dataset"]["excluded_reasons"] = reasons
+
         counts = {
             "status": "success",
             "provider": "OddsPapi v4",
-            "endpoint": "/fixtures",
-            "quota_requests_used_by_this_run": len(windows),
+            "quota_requests_used_by_this_run": len(windows) + 1,
+            "historical_requests_quota_consumed": 0,
             "fixture_windows": [{"from": iso_z(a), "to": iso_z(b)} for a, b in windows],
             "ledger": ledger_counts,
             "provider_fixture_count": len(fixtures),
             "mapping_counts": {
                 status: sum(1 for row in mapping if row["mapping_status"] == status)
-                for status in ("matched_exact", "manual_review", "unmatched")
+                for status in ("matched_exact", "manual_review", "time_mismatch_review", "unmatched")
             },
+            "market_catalog": catalog,
+            "historical_fixture_requests": len(exact),
+            "historical_fixture_status_counts": {
+                status: sum(1 for row in history_summary if row["status"] == status)
+                for status in sorted({row["status"] for row in history_summary})
+            },
+            "one_x_two_history_rows": history_rows_total,
         }
         report = {
             **counts,
             "captured_at_utc": datetime.now(timezone.utc).isoformat(),
-            "mapping_filter": "settled football fixtures (statusId=2); hasOdds intentionally omitted because finished fixtures may have historical prices while live hasOdds is false",
-            "mappings": mapping,
+            "mapping": mapping,
+            "historical_fetch_summary": history_summary,
+            "benchmarks": benchmark_reports,
         }
-        Path("oddspapi_fixture_mapping.json").write_text(
+        Path("oddspapi_historical_benchmark.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
         )
-        print(json.dumps(counts, ensure_ascii=False, indent=2))
+        print(json.dumps({
+            **counts,
+            "benchmark_samples": {
+                name: value["paired_dataset"]["matched_count"]
+                for name, value in benchmark_reports.items()
+            },
+        }, ensure_ascii=False, indent=2))
         return 0
     except RuntimeError as exc:
         print(json.dumps({"status": "error", "message": str(exc)}))
