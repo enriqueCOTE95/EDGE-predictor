@@ -65,11 +65,21 @@ def iso_z(value: datetime) -> str:
 
 
 def normalize_team(value: Any) -> str:
+    """Deterministic club-name normalization; never uses fuzzy similarity."""
     import unicodedata
     text = unicodedata.normalize("NFKD", str(value or ""))
     text = "".join(ch for ch in text if not unicodedata.combining(ch))
     text = text.casefold().replace("&", " and ")
-    return re.sub(r"[^a-z0-9]+", "", text)
+    tokens = re.sub(r"[^a-z0-9]+", " ", text).split()
+    generic_prefixes = {"fc", "afc", "cf", "sc", "sv", "ac", "as", "cd", "ud", "fk", "if", "sk", "bk"}
+    generic_suffixes = generic_prefixes | {"club"}
+    while tokens and tokens[0] in generic_prefixes:
+        tokens.pop(0)
+    while tokens and tokens[-1] in generic_suffixes:
+        tokens.pop()
+    return "".join(tokens)
+
+
 
 
 def checkpoint_for(kickoff: datetime, now: datetime) -> tuple[str, float] | None:
@@ -197,6 +207,31 @@ def map_exact_fixture(target: dict[str, Any],
     if len(candidates) != 1:
         return None
     return candidates[0][1]
+
+
+def near_kickoff_candidates(target: dict[str, Any],
+                           provider_fixtures: list[dict[str, Any]],
+                           max_delta_seconds: int = 3 * 60 * 60) -> list[dict[str, Any]]:
+    """Return review-only nearby fixtures; these candidates are never auto-matched."""
+    candidates = []
+    for fixture in provider_fixtures:
+        try:
+            provider_kickoff = parse_utc(fixture.get("startTime", ""))
+        except ValueError:
+            continue
+        delta = abs((provider_kickoff - target["kickoff"]).total_seconds())
+        if delta > max_delta_seconds:
+            continue
+        candidates.append({
+            "fixture_id": str(fixture.get("fixtureId") or ""),
+            "home_team": str(fixture.get("participant1Name") or ""),
+            "away_team": str(fixture.get("participant2Name") or ""),
+            "kickoff_utc": iso_z(provider_kickoff),
+            "kickoff_delta_seconds": round(delta, 1),
+            "tournament_name": str(fixture.get("tournamentName") or ""),
+        })
+    candidates.sort(key=lambda row: row["kickoff_delta_seconds"])
+    return candidates[:5]
 
 
 def _valid_price_node(book: dict[str, Any], market: dict[str, Any],
@@ -364,6 +399,7 @@ def make_snapshot(target: dict[str, Any], provider_fixture: dict[str, Any],
 def main() -> int:
     run_report: dict[str, Any] = {
         "provider": "OddsPapi v4",
+        "team_normalization": "accents/punctuation plus generic club prefix/suffix tokens; no fuzzy matching",
         "captured_at_utc": iso_z(datetime.now(timezone.utc)),
         "status": "started",
         "odds_api_requests": 0,
@@ -423,7 +459,8 @@ def main() -> int:
                         "home_team": target["live_row"].get("home_team", ""),
                         "away_team": target["live_row"].get("away_team", ""),
                         "kickoff_utc": iso_z(target["kickoff"]),
-                        "reason": "no_unique_exact_team_and_kickoff_match",
+                        "reason": "no_unique_exact_canonical_team_and_kickoff_match",
+                        "near_kickoff_candidates": near_kickoff_candidates(target, provider_fixtures),
                     })
             mapped.sort(key=lambda pair: (
                 abs(pair[0]["checkpoint_offset_minutes"]),
