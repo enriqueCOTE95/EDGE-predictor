@@ -1,0 +1,74 @@
+name: EDGE V2 - Evaluate prospective OddsPapi benchmark
+
+on:
+  push:
+    branches:
+      - edge-v2-development
+    paths:
+      - "data/oddspapi_prospective_snapshots.csv"
+      - "data/football_predictions.csv"
+      - "scripts/run_oddspapi_prospective_evaluation.py"
+      - ".github/workflows/edge-oddspapi-prospective-evaluation.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: edge-oddspapi-prospective-evaluation
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout development branch only
+        uses: actions/checkout@v4
+        with:
+          ref: edge-v2-development
+          persist-credentials: true
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build strict prospective evaluation report
+        run: python scripts/run_oddspapi_prospective_evaluation.py
+
+      - name: Archive evaluation reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oddspapi-prospective-evaluation
+          path: |
+            reports/oddspapi_prospective_evaluation.json
+            reports/oddspapi_prospective_evaluation.md
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Commit evaluation reports to development branch
+        run: |
+          if [ -n "$(git status --porcelain reports/oddspapi_prospective_evaluation.json reports/oddspapi_prospective_evaluation.md)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git fetch origin edge-v2-development
+            git rebase FETCH_HEAD
+            git add reports/oddspapi_prospective_evaluation.json reports/oddspapi_prospective_evaluation.md
+            if ! git diff --cached --quiet; then
+              git commit -m "Update prospective OddsPapi evaluation report"
+              for attempt in 1 2 3; do
+                if git push origin HEAD:edge-v2-development; then
+                  exit 0
+                fi
+                echo "Push attempt $attempt failed; rebasing on latest development head."
+                git fetch origin edge-v2-development
+                git rebase FETCH_HEAD
+              done
+              echo "Could not publish prospective evaluation reports after three attempts."
+              exit 1
+            fi
+          else
+            echo "Evaluation reports are unchanged."
+          fi
