@@ -1,8 +1,12 @@
 name: EDGE V2 - OddsPapi prospective benchmark capture
 
 on:
-  schedule:
-    - cron: "*/30 * * * *"
+  push:
+    branches:
+      - edge-v2-development
+    paths:
+      - "scripts/oddspapi_prospective_capture.py"
+      - ".github/workflows/edge-oddspapi-prospective-capture.yml"
   workflow_dispatch:
 
 permissions:
