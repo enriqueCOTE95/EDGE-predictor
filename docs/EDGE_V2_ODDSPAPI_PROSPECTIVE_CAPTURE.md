@@ -32,3 +32,7 @@ Experimental y aislado. No se modifica `main`, no se promueve ningún modelo y n
 
 ## Limitación de activación automática
 El repositorio tiene `main` como rama predeterminada. GitHub solo ejecuta eventos `schedule` y `workflow_dispatch` cuando el archivo de workflow existe en la rama predeterminada. Para respetar el bloqueo de no modificar `main`, este workflow se conserva en desarrollo y no se presenta como una captura periódica ya activa. Los disparadores de desarrollo sirven para pruebas al cambiar el script; la programación recurrente requiere autorización explícita para agregar únicamente el archivo de orquestación a `main`, manteniendo todo el código de captura y los datos en `edge-v2-development`.
+
+
+## Persistencia
+El workflow sube un artefacto de diagnóstico y copia del CSV en cada ejecución. Antes de publicar nuevas filas, sincroniza con el HEAD más reciente de desarrollo y reintenta el push ante una carrera de commits; los snapshots mantienen una clave idempotente por partido e hito.
