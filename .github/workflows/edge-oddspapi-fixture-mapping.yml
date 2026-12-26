@@ -1,13 +1,16 @@
-name: EDGE V2 - OddsPapi fixture mapping probe
+name: EDGE V2 - OddsPapi historical benchmark pilot
 
 on:
   push:
     branches:
       - edge-v2-development
     paths:
-      - "scripts/oddspapi_fixture_mapping_probe.py"
       - ".github/workflows/edge-oddspapi-fixture-mapping.yml"
   workflow_dispatch:
+
+concurrency:
+  group: edge-oddspapi-historical-benchmark
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -15,6 +18,7 @@ permissions:
 jobs:
   fixture-mapping:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout development branch
         uses: actions/checkout@v4
@@ -26,14 +30,14 @@ jobs:
           python-version: "3.12"
       - name: Install dependency
         run: python -m pip install "requests>=2.32,<3.0"
-      - name: Discover settled fixture IDs for evaluated EDGE matches
+      - name: Discover settled fixture IDs and benchmark historical 1X2 prices
         env:
           ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
         run: python scripts/oddspapi_fixture_mapping_probe.py
-      - name: Save mapping audit
+      - name: Save aggregate benchmark audit
         uses: actions/upload-artifact@v4
         with:
-          name: oddspapi-fixture-mapping
-          path: oddspapi_fixture_mapping.json
+          name: oddspapi-historical-benchmark-pilot
+          path: oddspapi_historical_benchmark.json
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
