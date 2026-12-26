@@ -62,6 +62,96 @@ def _result_index(ledger_rows: list[dict[str, str]]) -> dict[str, set[tuple[int,
     return results
 
 
+def _actual_market_side(record: dict[str, Any], home: int, away: int) -> str | None:
+    key = str(record.get("market_key") or "")
+    kind = str(record.get("kind") or "")
+    if kind == "btts":
+        return "yes" if home > 0 and away > 0 else "no"
+    if kind == "dnb":
+        if home == away:
+            return None
+        return "home" if home > away else "away"
+    try:
+        line = float(record.get("line"))
+    except (TypeError, ValueError):
+        return None
+    if kind == "total":
+        goals = home + away
+    elif kind == "team_total":
+        goals = home if record.get("side") == "home" else away
+    else:
+        return None
+    return "over" if goals > line else "under"
+
+
+def evaluate_multi_market_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    if not rows:
+        return {"sample_size": 0}
+    labels = tuple(rows[0]["edge_probabilities"])
+    edge_losses, market_losses = [], []
+    edge_briers, market_briers = [], []
+    edge_hits = market_hits = agreements = 0
+    ev_values, profits = [], []
+    positive_ev = 0
+    for row in rows:
+        edge = row["edge_probabilities"]
+        market = row["market_probabilities"]
+        actual = row["actual"]
+        edge_pick = max(edge, key=edge.get)
+        market_pick = max(market, key=market.get)
+        edge_losses.append(-math.log(max(edge[actual], 1e-15)))
+        market_losses.append(-math.log(max(market[actual], 1e-15)))
+        edge_briers.append(sum((edge[label] - (1.0 if label == actual else 0.0)) ** 2 for label in labels))
+        market_briers.append(sum((market[label] - (1.0 if label == actual else 0.0)) ** 2 for label in labels))
+        edge_hits += edge_pick == actual
+        market_hits += market_pick == actual
+        agreements += edge_pick == market_pick
+        available = [
+            (float(book["prices"][edge_pick]), str(book.get("bookmaker") or ""))
+            for book in row.get("bookmakers", [])
+            if edge_pick in (book.get("prices") or {})
+        ]
+        if available:
+            best_price, best_book = max(available)
+            expected_value = edge[edge_pick] * best_price - 1.0
+            ev_values.append(expected_value)
+            positive_ev += expected_value > 0
+            profits.append(best_price - 1.0 if edge_pick == actual else -1.0)
+    n = len(rows)
+    ev_n = len(ev_values)
+    return {
+        "sample_size": n,
+        "edge": {
+            "log_loss": sum(edge_losses) / n,
+            "brier_score": sum(edge_briers) / n,
+            "accuracy": edge_hits / n,
+        },
+        "market": {
+            "log_loss": sum(market_losses) / n,
+            "brier_score": sum(market_briers) / n,
+            "accuracy": market_hits / n,
+        },
+        "difference_edge_minus_market": {
+            "log_loss": (sum(edge_losses) - sum(market_losses)) / n,
+            "brier_score": (sum(edge_briers) - sum(market_briers)) / n,
+            "accuracy": (edge_hits - market_hits) / n,
+        },
+        "favorite_comparison": {
+            "agreement_rate": agreements / n,
+            "edge_favorite_accuracy": edge_hits / n,
+            "market_favorite_accuracy": market_hits / n,
+        },
+        "edge_pick_best_price_diagnostic": {
+            "priced_picks": ev_n,
+            "mean_expected_value": sum(ev_values) / ev_n if ev_n else None,
+            "positive_expected_value_rate": positive_ev / ev_n if ev_n else None,
+            "hypothetical_flat_stake_roi": sum(profits) / ev_n if ev_n else None,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim.",
+        },
+    }
+
+
 def evaluate_checkpoint(
     captures: list[dict[str, str]],
     result_index: dict[str, set[tuple[int, int]]],
@@ -77,6 +167,7 @@ def evaluate_checkpoint(
     prediction_rows: list[dict[str, Any]] = []
     market_snapshots: list[dict[str, Any]] = []
     fixture_to_record_key: dict[str, str] = {}
+    multi_market_rows: dict[str, list[dict[str, Any]]] = defaultdict(list)
     pending_results = 0
     conflicting_results = 0
     invalid_captures = 0
@@ -156,6 +247,38 @@ def evaluate_checkpoint(
             continue
         home_score, away_score = next(iter(scores))
 
+        try:
+            additional_market_records = json.loads(row.get("markets_json") or "[]")
+        except (TypeError, ValueError):
+            additional_market_records = []
+        for market_record in additional_market_records:
+            if not isinstance(market_record, dict) or market_record.get("status") != "ok":
+                continue
+            edge_vector = market_record.get("edge_probabilities")
+            market_vector = market_record.get("market_probabilities")
+            if not isinstance(edge_vector, dict) or not isinstance(market_vector, dict):
+                continue
+            if set(edge_vector) != set(market_vector) or len(edge_vector) != 2:
+                continue
+            try:
+                edge_vector = {str(k): _number(v) for k, v in edge_vector.items()}
+                market_vector = {str(k): _number(v) for k, v in market_vector.items()}
+            except (TypeError, ValueError):
+                continue
+            if (any(v < 0 or v > 1 for v in (*edge_vector.values(), *market_vector.values()))
+                    or abs(sum(edge_vector.values()) - 1) > 1e-5
+                    or abs(sum(market_vector.values()) - 1) > 1e-5):
+                continue
+            actual_side = _actual_market_side(market_record, home_score, away_score)
+            if actual_side is None or actual_side not in edge_vector:
+                continue
+            multi_market_rows[str(market_record.get("market_key") or "unknown")].append({
+                "edge_probabilities": edge_vector,
+                "market_probabilities": market_vector,
+                "actual": actual_side,
+                "bookmakers": market_record.get("bookmakers") or [],
+            })
+
         prediction_rows.append({
             "record_key": snapshot_id,
             "fixture_record_key": fixture_key,
@@ -214,6 +337,10 @@ def evaluate_checkpoint(
                 "market_probabilities": matched["market_probabilities"],
             })
     n_favorites = len(favorite_rows)
+    multi_market_comparison = {
+        key: evaluate_multi_market_rows(values)
+        for key, values in sorted(multi_market_rows.items())
+    }
     favorite_comparison = {
         "sample_size": n_favorites,
         "agreement_count": favorite_agreements,
@@ -233,6 +360,7 @@ def evaluate_checkpoint(
         "duplicate_provider_fixtures": duplicate_provider_fixtures,
         "metrics": metrics,
         "favorite_comparison": favorite_comparison,
+        "multi_market_comparison": multi_market_comparison,
         "matched_rows": dataset["matched_rows"],
         "excluded": excluded_details + dataset["excluded"],
         "excluded_count": len(excluded_details) + dataset["excluded_count"],
