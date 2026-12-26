@@ -202,7 +202,7 @@ def _valid_price_node(book: dict[str, Any], market: dict[str, Any],
                       player: dict[str, Any]) -> bool:
     return (
         book.get("bookmakerIsActive") is True
-        and book.get("suspended") is not True
+        and book.get("suspended") is False
         and market.get("marketActive") is True
         and player.get("active") is True
     )
@@ -257,22 +257,18 @@ def parse_current_1x2(payload: dict[str, Any]) -> dict[str, Any]:
         if vector_key in seen_vectors:
             continue
         seen_vectors.add(vector_key)
+        price_timestamps = {}
+        for label, outcome_id in OUTCOME_IDS.items():
+            price_node = market["outcomes"][outcome_id]["players"][PLAYER_ID]
+            price_timestamps[label] = {
+                "changed_at_utc": price_node.get("changedAt"),
+                "bookmaker_changed_at_utc": price_node.get("bookmakerChangedAt"),
+            }
         books.append({
             "bookmaker": slug,
             "prices": prices,
             "no_vig_probabilities": probabilities,
-            "changed_at_utc": {
-                label: (
-                    player.get("changedAt")
-                    if isinstance(player.get("changedAt"), str) else None
-                )
-                for label, outcome_id in OUTCOME_IDS.items()
-                for player in [{
-                    "changedAt": (
-                        market["outcomes"][outcome_id]["players"][PLAYER_ID].get("changedAt")
-                    )
-                }]
-            },
+            "price_timestamps": price_timestamps,
         })
 
     if len(books) < 2:
@@ -342,7 +338,7 @@ def make_snapshot(target: dict[str, Any], provider_fixture: dict[str, Any],
         "away_team": target["live_row"].get("away_team", ""),
         "kickoff_utc": iso_z(target["kickoff"]),
         "checkpoint": target["checkpoint"],
-        "checkpoint_offset_minutes": target["checkpoint_offset_minutes"],
+        "checkpoint_offset_minutes": round(((target["kickoff"] - captured_at).total_seconds() - CHECKPOINTS[target["checkpoint"]]) / 60.0, 2),
         "odds_fixture_id": str(provider_fixture.get("fixtureId") or ""),
         "captured_at_utc": iso_z(captured_at),
         "edge_generated_at_utc": iso_z(edge_generated),
