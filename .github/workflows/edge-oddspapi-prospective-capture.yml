@@ -40,6 +40,15 @@ jobs:
           ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
         run: python scripts/oddspapi_prospective_capture.py
 
+      - name: Save sanitized capture diagnostics
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oddspapi-prospective-capture-run
+          path: oddspapi_prospective_capture_run.json
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Commit append-only benchmark snapshots to development branch
         run: |
           if [ -n "$(git status --porcelain data/oddspapi_prospective_snapshots.csv)" ]; then
