@@ -5,6 +5,7 @@ on:
     branches:
       - edge-v2-development
     paths:
+      - "scripts/oddspapi_fixture_mapping_probe.py"
       - ".github/workflows/edge-oddspapi-fixture-mapping.yml"
   workflow_dispatch:
 
