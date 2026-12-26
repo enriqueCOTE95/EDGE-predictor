@@ -1,6 +1,11 @@
 name: EDGE V2 - OddsPapi historical benchmark pilot
 
 on:
+  push:
+    branches:
+      - edge-v2-development
+    paths:
+      - ".github/workflows/edge-oddspapi-fixture-mapping.yml"
   workflow_dispatch:
 
 concurrency:
