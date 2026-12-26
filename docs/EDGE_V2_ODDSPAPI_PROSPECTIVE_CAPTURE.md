@@ -17,6 +17,7 @@ Este flujo experimental captura, en una misma ventana temporal, el pronóstico 1
 
 ## Límites y controles
 - Tolerancia del hito: ±20 minutos; el desfase real se guarda en cada fila.
+- La predicción EDGE debe generarse como máximo 5 minutos después de capturar el mercado; el delta exacto se conserva y las capturas fuera de ese límite se descartan.
 - Máximo 20 solicitudes individuales de cuotas por ejecución, además de una consulta de fixtures, para limitar consumo de cuota.
 - Una captura sin dos casas independientes se descarta y puede reintentarse en la siguiente ejecución dentro de la ventana.
 - Los flags de actividad son la regla de frescura: un `changedAt` antiguo por sí solo no invalida un precio si el proveedor indica que sigue recolectando activamente la casa.
