@@ -108,13 +108,14 @@ def fetch_fixture_window(session: requests.Session, key: str,
         "from": iso_z(start),
         "to": iso_z(end),
         "statusId": 2,
-        "hasOdds": "true",
-        "bookmakers": BOOKMAKERS,
     }
     try:
         response = session.get(f"{BASE_URL}/fixtures", params=params, timeout=TIMEOUT)
     except requests.RequestException:
         raise RuntimeError("OddsPapi fixtures connection failed; details suppressed") from None
+    if response.status_code == 404:
+        # OddsPapi uses 404 for a valid query window with no matching fixtures.
+        return []
     if response.status_code != 200:
         raise RuntimeError(f"OddsPapi fixtures returned HTTP {response.status_code}; body suppressed")
     try:
@@ -230,7 +231,7 @@ def main() -> int:
         report = {
             **counts,
             "captured_at_utc": datetime.now(timezone.utc).isoformat(),
-            "bookmakers_filter": BOOKMAKERS,
+            "mapping_filter": "settled football fixtures (statusId=2); hasOdds intentionally omitted because finished fixtures may have historical prices while live hasOdds is false",
             "mappings": mapping,
         }
         Path("oddspapi_fixture_mapping.json").write_text(
