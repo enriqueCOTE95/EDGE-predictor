@@ -1,0 +1,45 @@
+{
+  "status": "awaiting_results",
+  "capture_rows": 2,
+  "ledger_rows": 377,
+  "matched_total": 0,
+  "pending_results_total": 2,
+  "checkpoints": {
+    "T24": {
+      "checkpoint": "T24",
+      "capture_count": 1,
+      "matched_count": 0,
+      "pending_results": 1,
+      "conflicting_results": 0,
+      "invalid_captures": 0,
+      "duplicate_provider_fixtures": 0,
+      "metrics": null,
+      "matched_rows": [],
+      "excluded": [],
+      "excluded_count": 0,
+      "status": "awaiting_results_or_valid_matches"
+    },
+    "T60": {
+      "checkpoint": "T60",
+      "capture_count": 1,
+      "matched_count": 0,
+      "pending_results": 1,
+      "conflicting_results": 0,
+      "invalid_captures": 0,
+      "duplicate_provider_fixtures": 0,
+      "metrics": null,
+      "matched_rows": [],
+      "excluded": [],
+      "excluded_count": 0,
+      "status": "awaiting_results_or_valid_matches"
+    }
+  },
+  "methodology": {
+    "markets": "1X2 fulltime",
+    "consensus": "median of bookmaker no-vig probabilities, normalized",
+    "minimum_independent_bookmakers": 2,
+    "market_cutoff_must_not_be_later_than_edge_forecast": true,
+    "checkpoint_groups_evaluated_separately": true,
+    "bootstrap": "paired match-level, exploratory; no competition/jornada clustering"
+  }
+}
