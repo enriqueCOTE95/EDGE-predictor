@@ -291,6 +291,32 @@ def fetch_historical_rows(session: requests.Session, key: str, fixture_id: str,
     return rows, "success", requested_at
 
 
+def build_as_of_edge_freshness_sensitivity(
+    record: dict[str, Any],
+    history_rows: list[dict[str, Any]],
+    catalog: dict[str, Any],
+) -> dict[str, dict[str, Any]]:
+    """Measure coverage at alternate freshness limits; 2h remains the primary rule."""
+    edge_time = parse_utc(record["generated_at_utc"])
+    result = {}
+    for hours in (1, 2, 4, 6):
+        snapshot = build_historical_1x2_snapshots(
+            history_rows,
+            fixture_id=record["odds_fixture_id"],
+            market_id=catalog["market_id"],
+            cutoff_utc=iso_z(edge_time),
+            outcome_ids=catalog["outcome_ids"],
+            max_age_seconds=hours * 60 * 60,
+            player_id="0",
+        )
+        analysis = analyze_historical_1x2_snapshot(snapshot, min_bookmakers=2)
+        result[f"{hours}h"] = {
+            "status": analysis["status"],
+            "eligible_bookmaker_count": analysis["eligible_bookmaker_count"],
+        }
+    return result
+
+
 def build_market_windows(record: dict[str, Any], history_rows: list[dict[str, Any]],
                          catalog: dict[str, Any]) -> dict[str, Any]:
     kickoff = parse_utc(record["kickoff_utc"])
@@ -337,6 +363,9 @@ def build_market_windows(record: dict[str, Any], history_rows: list[dict[str, An
             "contemporaneous_with_edge": contemporaneous,
         }
         output[name] = item
+    output["as_of_edge_forecast"]["freshness_sensitivity"] = (
+        build_as_of_edge_freshness_sensitivity(record, history_rows, catalog)
+    )
     return output
 
 
@@ -439,12 +468,33 @@ def main() -> int:
                 records, snapshots, fixture_map,
                 require_market_at_or_before_prediction=(name == "as_of_edge_forecast"),
             )
+            freshness_sensitivity_coverage = None
+            if name == "as_of_edge_forecast":
+                freshness_sensitivity_coverage = {}
+                for threshold in ("1h", "2h", "4h", "6h"):
+                    status_counts = {}
+                    eligible_distribution = {}
+                    for snapshot in snapshots:
+                        result = snapshot.get("freshness_sensitivity", {}).get(threshold)
+                        if not result:
+                            continue
+                        status = result.get("status", "unknown")
+                        status_counts[status] = status_counts.get(status, 0) + 1
+                        count = str(result.get("eligible_bookmaker_count", 0))
+                        eligible_distribution[count] = eligible_distribution.get(count, 0) + 1
+                    freshness_sensitivity_coverage[threshold] = {
+                        "fixtures_with_two_or_more_fresh_books": status_counts.get("ok", 0),
+                        "status_counts": status_counts,
+                        "eligible_bookmaker_count_distribution": eligible_distribution,
+                        "purpose": "coverage sensitivity only; no threshold selected by predictive score",
+                    }
             benchmark_reports[name] = {
                 "market_time_semantics": (
                     "market available no later than EDGE forecast generation"
                     if name == "as_of_edge_forecast"
                     else "later pre-match market diagnostic; not information available at EDGE forecast time"
                 ),
+                "freshness_sensitivity_coverage": freshness_sensitivity_coverage,
                 "snapshot_coverage": {
                     "fixtures_with_history": len(snapshots),
                     "status_counts": status_counts,
