@@ -45,7 +45,9 @@ jobs:
         if: always()
         with:
           name: oddspapi-prospective-capture-run
-          path: oddspapi_prospective_capture_run.json
+          path: |
+            oddspapi_prospective_capture_run.json
+            data/oddspapi_prospective_snapshots.csv
           if-no-files-found: warn
           retention-days: 14
 
@@ -54,9 +56,22 @@ jobs:
           if [ -n "$(git status --porcelain data/oddspapi_prospective_snapshots.csv)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git fetch origin edge-v2-development
+            git rebase FETCH_HEAD
             git add data/oddspapi_prospective_snapshots.csv
-            git commit -m "Record prospective EDGE bookmaker benchmark snapshots"
-            git push origin HEAD:edge-v2-development
+            if ! git diff --cached --quiet; then
+              git commit -m "Record prospective EDGE bookmaker benchmark snapshots"
+              for attempt in 1 2 3; do
+                if git push origin HEAD:edge-v2-development; then
+                  exit 0
+                fi
+                echo "Push attempt $attempt failed; rebasing on the latest development head."
+                git fetch origin edge-v2-development
+                git rebase FETCH_HEAD
+              done
+              echo "Could not publish benchmark snapshots after three attempts."
+              exit 1
+            fi
           else
             echo "No new prospective benchmark snapshots to commit."
           fi
