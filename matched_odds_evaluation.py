@@ -117,12 +117,16 @@ def build_matched_1x2_dataset(
 
         try:
             kickoff = _timestamp(ledger.get("kickoff_utc"), "kickoff_utc")
+            benchmark_kickoff = _timestamp(
+                snapshot.get("benchmark_kickoff_utc") or ledger.get("kickoff_utc"),
+                "benchmark_kickoff_utc",
+            )
             generated = _timestamp(ledger.get("generated_at_utc"), "generated_at_utc")
             cutoff = _timestamp(cutoff_text, "cutoff_utc")
-            if generated >= kickoff:
-                raise ValueError("EDGE forecast was not generated before kickoff")
-            if cutoff >= kickoff:
-                raise ValueError("market snapshot is not pre-match")
+            if generated >= benchmark_kickoff:
+                raise ValueError("EDGE forecast was not generated before actual kickoff")
+            if cutoff >= benchmark_kickoff:
+                raise ValueError("market snapshot is not pre-match relative to actual kickoff")
             if require_market_at_or_before_prediction and cutoff > generated:
                 raise ValueError("market snapshot is later than EDGE forecast")
             actual = _ledger_actual(ledger)
@@ -155,6 +159,7 @@ def build_matched_1x2_dataset(
             "fixture_id": fixture_id,
             "record_key": str(record_key),
             "kickoff_utc": kickoff.isoformat(),
+            "benchmark_kickoff_utc": benchmark_kickoff.isoformat(),
             "edge_generated_at_utc": generated.isoformat(),
             "market_cutoff_utc": cutoff.isoformat(),
             "model_version": str(ledger.get("model_version") or ""),
