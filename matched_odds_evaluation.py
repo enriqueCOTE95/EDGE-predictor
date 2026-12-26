@@ -5,6 +5,7 @@ explícito fixture_id -> record_key y snapshots ya reconstruidos/analizados.
 """
 from __future__ import annotations
 import math
+import random
 from datetime import datetime
 from typing import Any
 
@@ -218,14 +219,69 @@ def _class_calibration(rows: list[dict[str, Any]], probability_field: str,
     return output
 
 
+def _paired_bootstrap(rows: list[dict[str, Any]], replicates: int, seed: int) -> dict[str, Any]:
+    """Exploratory paired match-level bootstrap for EDGE-minus-market metrics."""
+    n = len(rows)
+    if n < 2:
+        return {
+            "status": "insufficient_sample",
+            "sample_size": n,
+            "replicates": replicates,
+            "confidence_level": 0.95,
+            "resampling_unit": "match",
+            "edge_minus_market": None,
+        }
+    rng = random.Random(seed)
+    differences = {"log_loss": [], "brier_score": [], "accuracy": []}
+    for _ in range(replicates):
+        sample = [rows[rng.randrange(n)] for _ in range(n)]
+        edge = _metrics(sample, "edge_probabilities")
+        market = _metrics(sample, "market_probabilities")
+        for metric in differences:
+            differences[metric].append(edge[metric] - market[metric])
+    intervals = {}
+    for metric, values in differences.items():
+        values.sort()
+        lower_index = int(0.025 * (replicates - 1))
+        upper_index = int(0.975 * (replicates - 1))
+        intervals[metric] = {
+            "lower": values[lower_index],
+            "upper": values[upper_index],
+        }
+    return {
+        "status": "exploratory",
+        "sample_size": n,
+        "replicates": replicates,
+        "seed": seed,
+        "confidence_level": 0.95,
+        "resampling_unit": "match",
+        "edge_minus_market": intervals,
+        "interpretation": {
+            "positive_log_loss_or_brier": "EDGE peor que mercado",
+            "positive_accuracy": "EDGE mejor que mercado",
+        },
+        "limitations": [
+            "Bootstrap por partido; no ajusta agrupamiento por competición o jornada.",
+            "La muestra emparejada puede no representar todos los partidos.",
+            "No demuestra superioridad prospectiva ni rentabilidad.",
+        ],
+    }
+
+
 def evaluate_matched_1x2_dataset(
     matched_rows: list[dict[str, Any]], calibration_bins: int = 10,
+    bootstrap_replicates: int = 2000, bootstrap_seed: int = 20261226,
 ) -> dict[str, Any]:
     """Compare EDGE and market on identical matches; lower LL/Brier is better."""
     if not isinstance(matched_rows, list):
         raise ValueError("matched_rows debe ser una lista")
     if isinstance(calibration_bins, bool) or not isinstance(calibration_bins, int) or calibration_bins < 2:
         raise ValueError("calibration_bins debe ser entero >= 2")
+    if (isinstance(bootstrap_replicates, bool) or not isinstance(bootstrap_replicates, int)
+            or bootstrap_replicates < 100):
+        raise ValueError("bootstrap_replicates debe ser entero >= 100")
+    if isinstance(bootstrap_seed, bool) or not isinstance(bootstrap_seed, int):
+        raise ValueError("bootstrap_seed debe ser entero")
     for row in matched_rows:
         _vector(row.get("edge_probabilities"), LABELS, "edge_probabilities")
         _vector(row.get("market_probabilities"), LABELS, "market_probabilities")
@@ -245,6 +301,9 @@ def evaluate_matched_1x2_dataset(
             "edge": _class_calibration(matched_rows, "edge_probabilities", calibration_bins),
             "market": _class_calibration(matched_rows, "market_probabilities", calibration_bins),
         },
+        "paired_bootstrap_95_ci": _paired_bootstrap(
+            matched_rows, bootstrap_replicates, bootstrap_seed
+        ),
         "interpretation": {
             "lower_log_loss_is_better": True,
             "lower_brier_is_better": True,
@@ -252,7 +311,7 @@ def evaluate_matched_1x2_dataset(
             "positive_edge_minus_market_log_loss_or_brier_means_edge_is_worse": True,
         },
         "limitations": [
-            "Resultados descriptivos; no incluyen intervalos de confianza pareados.",
+            "Los intervalos bootstrap son exploratorios y no ajustan agrupamiento por competición o jornada.",
             "No demuestran superioridad prospectiva ni rentabilidad.",
             "La validez depende de que fixture_id -> record_key y el catálogo 1X2 hayan sido verificados.",
         ],
