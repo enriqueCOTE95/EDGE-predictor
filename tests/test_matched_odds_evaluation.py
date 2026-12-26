@@ -78,6 +78,39 @@ class MatchedOddsEvaluationTests(unittest.TestCase):
         self.assertLess(report["edge"]["log_loss"], report["market"]["log_loss"])
         self.assertEqual(report["difference_edge_minus_market"]["accuracy"], 0.0)
 
+
+    def test_uses_actual_kickoff_for_delayed_fixture_closing_snapshot(self):
+        ledger = [dict(self.ledger[0],
+                       generated_at_utc="2026-04-01T12:01:00Z",
+                       kickoff_utc="2026-04-01T12:00:00Z")]
+        snapshots = [dict(
+            self.snapshots[0],
+            cutoff_utc="2026-04-01T12:29:59Z",
+            benchmark_kickoff_utc="2026-04-01T12:30:00Z",
+        )]
+        result = build_matched_1x2_dataset(
+            ledger, snapshots, self.mapping,
+            require_market_at_or_before_prediction=False,
+        )
+        self.assertEqual(result["matched_count"], 1)
+        self.assertEqual(
+            result["matched_rows"][0]["benchmark_kickoff_utc"],
+            "2026-04-01T12:30:00+00:00",
+        )
+
+    def test_rejects_market_snapshot_at_actual_kickoff(self):
+        snapshots = [dict(
+            self.snapshots[0],
+            cutoff_utc="2026-04-01T12:30:00Z",
+            benchmark_kickoff_utc="2026-04-01T12:30:00Z",
+        )]
+        result = build_matched_1x2_dataset(
+            self.ledger, snapshots, self.mapping,
+            require_market_at_or_before_prediction=False,
+        )
+        self.assertEqual(result["matched_count"], 0)
+        self.assertIn("actual kickoff", result["excluded"][0]["reason"])
+
     def test_brier_is_multiclass_sum_and_calibration_is_per_class(self):
         matched = build_matched_1x2_dataset(self.ledger, self.snapshots, self.mapping)["matched_rows"]
         report = evaluate_matched_1x2_dataset(matched, calibration_bins=5)
