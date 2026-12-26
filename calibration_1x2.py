@@ -61,7 +61,7 @@ def fit_temperature(prior_rows):
     return min(scored, key=lambda item: (item[0], abs(item[1] - 1.0)))[1]
 
 
-def fit_class_bias(prior_rows, *, regularization=0.05, iterations=800):
+def fit_class_bias(prior_rows, *, regularization=0.05, iterations=120):
     """Ajusta tres interceptos con L2; usa solo resultados previos al bloque futuro."""
     if not prior_rows:
         raise ValueError("Se necesita una muestra previa para ajustar sesgos.")
