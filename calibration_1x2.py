@@ -1,7 +1,14 @@
-"""Calibración conjunta 1X2 con temperatura multinomial y evaluación prequential."""
+"""Calibración 1X2 prequential: temperatura y sesgo de clase regularizado."""
 from __future__ import annotations
 
 import math
+
+
+def _softmax(logits):
+    pivot = max(logits)
+    values = [math.exp(value - pivot) for value in logits]
+    total = sum(values)
+    return [value / total for value in values]
 
 
 def apply_temperature(probabilities, temperature):
@@ -14,12 +21,26 @@ def apply_temperature(probabilities, temperature):
     total = sum(values)
     if total <= 0:
         raise ValueError("La suma de probabilidades debe ser positiva.")
-    eps = 1e-15
-    logits = [math.log(max(eps, p / total)) / float(temperature) for p in values]
-    pivot = max(logits)
-    exp_values = [math.exp(x - pivot) for x in logits]
-    denominator = sum(exp_values)
-    return [x / denominator for x in exp_values]
+    logits = [math.log(max(1e-15, p / total)) / float(temperature) for p in values]
+    return _softmax(logits)
+
+
+def apply_class_bias(probabilities, biases):
+    """Aplica interceptos por clase; el vector resultante siempre suma uno."""
+    values = [float(p) for p in probabilities]
+    offsets = [float(value) for value in biases]
+    if len(values) != 3 or len(offsets) != 3:
+        raise ValueError("Se requieren tres probabilidades y tres sesgos.")
+    if any(not math.isfinite(p) or p < 0 for p in values):
+        raise ValueError("Las probabilidades deben ser finitas y no negativas.")
+    if any(not math.isfinite(value) for value in offsets):
+        raise ValueError("Los sesgos deben ser finitos.")
+    total = sum(values)
+    if total <= 0:
+        raise ValueError("La suma de probabilidades debe ser positiva.")
+    logits = [math.log(max(1e-15, p / total)) + bias
+              for p, bias in zip(values, offsets)]
+    return _softmax(logits)
 
 
 def _mean_log_loss(rows, temperature):
@@ -37,17 +58,41 @@ def fit_temperature(prior_rows):
     candidates = [round(0.50 + i * 0.05, 2) for i in range(31)]
     scored = [(_mean_log_loss(prior_rows, temperature), temperature)
               for temperature in candidates]
-    # En empates se prefiere T más cercana a 1 para evitar ajustes innecesarios.
     return min(scored, key=lambda item: (item[0], abs(item[1] - 1.0)))[1]
 
 
-def _metrics(rows, use_calibrated=False):
+def fit_class_bias(prior_rows, *, regularization=0.05, iterations=800):
+    """Ajusta tres interceptos con L2; usa solo resultados previos al bloque futuro."""
+    if not prior_rows:
+        raise ValueError("Se necesita una muestra previa para ajustar sesgos.")
+    if regularization < 0 or iterations < 1:
+        raise ValueError("Regularización e iteraciones no válidas.")
+    biases = [0.0, 0.0, 0.0]
+    learning_rate = 0.5
+    for _ in range(iterations):
+        gradients = [0.0, 0.0, 0.0]
+        for probabilities, actual in prior_rows:
+            predicted = apply_class_bias(probabilities, biases)
+            for index in range(3):
+                gradients[index] += predicted[index] - int(actual == index)
+        count = len(prior_rows)
+        gradients = [
+            gradients[index] / count + 2.0 * regularization * biases[index]
+            for index in range(3)
+        ]
+        biases = [biases[index] - learning_rate * gradients[index]
+                  for index in range(3)]
+        center = sum(biases) / 3.0
+        biases = [value - center for value in biases]
+    return biases
+
+
+def _metrics(rows, probability_key="probabilities"):
     if not rows:
         return {"matches": 0, "log_loss": None, "brier": None, "accuracy": None}
     losses, briers, correct = [], [], 0
     for item in rows:
-        probabilities = (item["calibrated_probabilities"] if use_calibrated
-                         else item["probabilities"])
+        probabilities = item[probability_key]
         actual = int(item["actual_1x2"])
         losses.append(-math.log(max(1e-15, probabilities[actual])))
         briers.append(sum((p - (1.0 if i == actual else 0.0)) ** 2
@@ -58,48 +103,93 @@ def _metrics(rows, use_calibrated=False):
             "brier": sum(briers) / n, "accuracy": correct / n}
 
 
+def _reliability_by_class(rows, probability_key):
+    output = {}
+    for class_index, class_name in enumerate(("local", "empate", "visitante")):
+        buckets = []
+        for bucket_index in range(10):
+            lower, upper = bucket_index / 10, (bucket_index + 1) / 10
+            selected = [
+                item for item in rows
+                if lower <= item[probability_key][class_index]
+                and (item[probability_key][class_index] < upper
+                     or (bucket_index == 9 and item[probability_key][class_index] <= 1.0))
+            ]
+            if not selected:
+                continue
+            count = len(selected)
+            mean_probability = sum(item[probability_key][class_index] for item in selected) / count
+            observed = sum(int(item["actual_1x2"] == class_index) for item in selected) / count
+            buckets.append({
+                "range": f"{lower:.1f}-{upper:.1f}",
+                "matches": count,
+                "mean_probability": mean_probability,
+                "observed_frequency": observed,
+                "calibration_gap": observed - mean_probability,
+            })
+        output[class_name] = buckets
+    return output
+
+
 def prequential_temperature_calibration(predictions, *, min_history=300, block_size=50):
-    """Calibra bloques futuros con T ajustada solo en resultados de bloques anteriores."""
+    """Evalúa temperatura e interceptos por clase en bloques cronológicos futuros."""
     if min_history < 1 or block_size < 1:
         raise ValueError("min_history y block_size deben ser positivos.")
     ordered = sorted(predictions, key=lambda row: row["kickoff"])
     history = []
     evaluated = []
     temperatures = []
+    bias_blocks = []
     for start in range(0, len(ordered), block_size):
         block = ordered[start:start + block_size]
         if len(history) >= min_history:
             temperature = fit_temperature(history)
-            temperatures.append({"history_matches": len(history), "temperature": temperature,
-                                 "block_matches": len(block),
-                                 "first_kickoff": str(block[0]["kickoff"]),
-                                 "last_kickoff": str(block[-1]["kickoff"])})
+            biases = fit_class_bias(history)
+            temperatures.append({
+                "history_matches": len(history), "temperature": temperature,
+                "block_matches": len(block), "first_kickoff": str(block[0]["kickoff"]),
+                "last_kickoff": str(block[-1]["kickoff"]),
+            })
+            bias_blocks.append({
+                "history_matches": len(history), "biases": biases,
+                "block_matches": len(block), "first_kickoff": str(block[0]["kickoff"]),
+                "last_kickoff": str(block[-1]["kickoff"]),
+            })
             for item in block:
                 calibrated = dict(item)
-                calibrated["calibrated_probabilities"] = apply_temperature(
+                calibrated["temperature_probabilities"] = apply_temperature(
                     item["probabilities"], temperature
                 )
+                calibrated["class_bias_probabilities"] = apply_class_bias(
+                    item["probabilities"], biases
+                )
                 evaluated.append(calibrated)
-        # Solo después de predecir todo el bloque se incorporan sus resultados.
         history.extend((item["probabilities"], item["actual_1x2"]) for item in block)
 
-    raw = _metrics(evaluated, False)
-    calibrated = _metrics(evaluated, True)
+    raw = _metrics(evaluated, "probabilities")
+    temperature_metrics = _metrics(evaluated, "temperature_probabilities")
+    bias_metrics = _metrics(evaluated, "class_bias_probabilities")
     return {
-        "method": "prequential_multinomial_temperature_scaling",
+        "method": "prequential_multinomial_temperature_and_regularized_class_bias",
         "min_history": min_history,
         "block_size": block_size,
         "total_predictions": len(ordered),
         "calibrated_predictions": len(evaluated),
         "excluded_warmup_predictions": len(ordered) - len(evaluated),
         "raw_same_sample": raw,
-        "calibrated": calibrated,
-        "delta_log_loss": calibrated["log_loss"] - raw["log_loss"] if evaluated else None,
-        "delta_brier": calibrated["brier"] - raw["brier"] if evaluated else None,
-        "delta_accuracy": calibrated["accuracy"] - raw["accuracy"] if evaluated else None,
+        "temperature": temperature_metrics,
+        "class_bias": bias_metrics,
+        "delta_log_loss_temperature": temperature_metrics["log_loss"] - raw["log_loss"] if evaluated else None,
+        "delta_brier_temperature": temperature_metrics["brier"] - raw["brier"] if evaluated else None,
+        "delta_log_loss_class_bias": bias_metrics["log_loss"] - raw["log_loss"] if evaluated else None,
+        "delta_brier_class_bias": bias_metrics["brier"] - raw["brier"] if evaluated else None,
+        "delta_accuracy_class_bias": bias_metrics["accuracy"] - raw["accuracy"] if evaluated else None,
         "temperature_blocks": temperatures,
+        "class_bias_blocks": bias_blocks,
+        "reliability_raw": _reliability_by_class(evaluated, "probabilities"),
+        "reliability_class_bias": _reliability_by_class(evaluated, "class_bias_probabilities"),
         "probability_sum_max_abs_error": max(
-            (abs(sum(item["calibrated_probabilities"]) - 1.0) for item in evaluated),
+            (abs(sum(item["class_bias_probabilities"]) - 1.0) for item in evaluated),
             default=0.0,
         ),
         "production_activated": False,
