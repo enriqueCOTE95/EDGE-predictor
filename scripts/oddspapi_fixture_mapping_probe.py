@@ -122,19 +122,35 @@ def load_latest_evaluated_ledger(path: Path) -> tuple[list[dict[str, Any]], dict
 
 
 def _get_json(session: requests.Session, endpoint: str, params: dict[str, Any],
-              allow_404: bool = False) -> Any:
-    try:
-        response = session.get(f"{BASE_URL}/{endpoint}", params=params, timeout=TIMEOUT)
-    except requests.RequestException:
-        raise RuntimeError(f"OddsPapi {endpoint} connection failed; details suppressed") from None
-    if response.status_code == 404 and allow_404:
-        return None
-    if response.status_code != 200:
-        raise RuntimeError(f"OddsPapi {endpoint} returned HTTP {response.status_code}; body suppressed")
-    try:
-        return response.json()
-    except ValueError:
-        raise RuntimeError(f"OddsPapi {endpoint} returned invalid JSON") from None
+              allow_404: bool = False, rate_limit_retries: int = 3) -> Any:
+    for attempt in range(rate_limit_retries + 1):
+        try:
+            response = session.get(f"{BASE_URL}/{endpoint}", params=params, timeout=TIMEOUT)
+        except requests.RequestException:
+            raise RuntimeError(f"OddsPapi {endpoint} connection failed; details suppressed") from None
+        if response.status_code == 404 and allow_404:
+            return None
+        if response.status_code == 429:
+            try:
+                error = response.json().get("error", {})
+            except (ValueError, AttributeError):
+                error = {}
+            if error.get("code") == "RATE_LIMITED" and attempt < rate_limit_retries:
+                retry_ms = error.get("retryMs", 3000)
+                try:
+                    delay = max(float(retry_ms) / 1000.0 + 0.5, 3.1)
+                except (TypeError, ValueError):
+                    delay = 3.5
+                time.sleep(delay)
+                continue
+            raise RuntimeError(f"OddsPapi {endpoint} returned HTTP 429 (rate limit/quota); details suppressed")
+        if response.status_code != 200:
+            raise RuntimeError(f"OddsPapi {endpoint} returned HTTP {response.status_code}; body suppressed")
+        try:
+            return response.json()
+        except ValueError:
+            raise RuntimeError(f"OddsPapi {endpoint} returned invalid JSON") from None
+    raise RuntimeError(f"OddsPapi {endpoint} rate limit retries exhausted")
 
 
 def fetch_fixture_window(session: requests.Session, key: str,
@@ -285,7 +301,7 @@ def build_market_windows(record: dict[str, Any], history_rows: list[dict[str, An
         "as_of_edge_forecast": (edge_time, 2 * 60 * 60, True),
         "t_minus_24h": (kickoff - timedelta(hours=24), 6 * 60 * 60, False),
         "t_minus_60m": (kickoff - timedelta(minutes=60), 90 * 60, False),
-        "closing": (close_time, 30 * 60, False),
+        "closing": (close_time, 60 * 60, False),
     }
     output = {}
     for name, (cutoff, max_age, contemporaneous) in windows.items():
@@ -310,6 +326,10 @@ def build_market_windows(record: dict[str, Any], history_rows: list[dict[str, An
             "snapshot_diagnostics": {
                 "excluded_bookmakers": snapshot["excluded"],
                 "duplicate_price_vectors": snapshot["duplicate_price_vectors"],
+                "accepted_bookmaker_ages": [
+                    {"bookmaker": book["name"], "ages_seconds": book["ages_seconds"]}
+                    for book in snapshot["bookmakers"]
+                ],
                 "max_age_seconds": max_age,
             },
             "contemporaneous_with_edge": contemporaneous,
@@ -390,6 +410,29 @@ def main() -> int:
         fixture_map = {row["odds_fixture_id"]: row["record_key"] for row in exact}
         benchmark_reports = {}
         for name, snapshots in all_market_snapshots.items():
+            status_counts = {}
+            eligible_counts = {}
+            excluded_reason_counts = {}
+            accepted_age_seconds = []
+            for snapshot in snapshots:
+                status = snapshot["status"]
+                status_counts[status] = status_counts.get(status, 0) + 1
+                count = int(snapshot.get("eligible_bookmaker_count", 0))
+                eligible_counts[str(count)] = eligible_counts.get(str(count), 0) + 1
+                diagnostics = snapshot.get("snapshot_diagnostics", {})
+                for excluded_book in diagnostics.get("excluded_bookmakers", []):
+                    for reason in excluded_book.get("reasons", []):
+                        excluded_reason_counts[reason] = excluded_reason_counts.get(reason, 0) + 1
+                for accepted_book in diagnostics.get("accepted_bookmaker_ages", []):
+                    accepted_age_seconds.extend(accepted_book.get("ages_seconds", {}).values())
+            sorted_ages = sorted(accepted_age_seconds)
+            age_summary = None
+            if sorted_ages:
+                age_summary = {
+                    "selection_count": len(sorted_ages),
+                    "median_age_minutes": sorted_ages[len(sorted_ages) // 2] / 60.0,
+                    "p90_age_minutes": sorted_ages[min(len(sorted_ages) - 1, int(0.9 * len(sorted_ages)))] / 60.0,
+                }
             paired = build_matched_1x2_dataset(
                 records, snapshots, fixture_map,
                 require_market_at_or_before_prediction=(name == "as_of_edge_forecast"),
@@ -400,6 +443,13 @@ def main() -> int:
                     if name == "as_of_edge_forecast"
                     else "later pre-match market diagnostic; not information available at EDGE forecast time"
                 ),
+                "snapshot_coverage": {
+                    "fixtures_with_history": len(snapshots),
+                    "status_counts": status_counts,
+                    "eligible_bookmaker_count_distribution": eligible_counts,
+                    "excluded_bookmaker_reason_counts": excluded_reason_counts,
+                    "accepted_price_age_summary": age_summary,
+                },
                 "paired_dataset": {
                     "matched_count": paired["matched_count"],
                     "excluded_count": paired["excluded_count"],
