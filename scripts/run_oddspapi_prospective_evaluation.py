@@ -138,6 +138,9 @@ def evaluate_checkpoint(
             })
             continue
 
+        # Deduplicate by provider fixture even while the final result is pending.
+        # For CLOSE, rows are sorted newest-first, so this retains the latest quote.
+        fixture_to_record_key[odds_fixture_id] = snapshot_id
         scores = result_index.get(fixture_key, set())
         if not scores:
             pending_results += 1
@@ -166,7 +169,6 @@ def evaluate_checkpoint(
             "draw": edge_probs["draw"],
             "away_win": edge_probs["away"],
         })
-        fixture_to_record_key[odds_fixture_id] = snapshot_id
         market_snapshots.append({
             "fixture_id": odds_fixture_id,
             "cutoff_utc": row.get("captured_at_utc", ""),
