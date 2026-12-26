@@ -6,15 +6,15 @@
       "received": 309
     }
   },
-  "last_attempt": "2026-12-26T06:05:10.973804+00:00",
+  "last_attempt": "2026-12-26T07:02:15.130863+00:00",
   "last_window": {
     "from": "2026-12-04",
     "to": "2027-01-05"
   },
-  "last_successful_sync": "2026-12-26T06:05:10.973804+00:00",
+  "last_successful_sync": "2026-12-26T07:02:15.130863+00:00",
   "records_total": 339,
   "records_received_this_run": 309,
-  "records_added": 2,
+  "records_added": 0,
   "records_updated": 0,
   "partial_failure": false,
   "prediction_history_recent_matches_added": 17,
