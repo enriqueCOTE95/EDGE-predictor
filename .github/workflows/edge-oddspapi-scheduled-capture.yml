@@ -2,7 +2,6 @@ name: EDGE V2 - Programación de capturas OddsPapi
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
     - cron: "*/5 * * * *"
   workflow_dispatch:
 
