@@ -72,7 +72,7 @@ def normalize_team(value: Any) -> str:
     text = text.casefold().replace("&", " and ")
     tokens = re.sub(r"[^a-z0-9]+", " ", text).split()
     generic_prefixes = {"fc", "afc", "cf", "sc", "sv", "ac", "as", "cd", "ud", "fk", "if", "sk", "bk"}
-    generic_suffixes = generic_prefixes | {"club"}
+    generic_suffixes = generic_prefixes
     while tokens and tokens[0] in generic_prefixes:
         tokens.pop(0)
     while tokens and tokens[-1] in generic_suffixes:
