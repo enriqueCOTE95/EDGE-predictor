@@ -384,7 +384,7 @@ def build_report(captures: list[dict[str, str]], ledger_rows: list[dict[str, str
         "pending_results_total": pending_total,
         "checkpoints": checkpoints,
         "methodology": {
-            "markets": "1X2 fulltime",
+            "markets": "1X2, BTTS, totals fulltime, team totals fulltime and DNB when available",
             "consensus": "median of bookmaker no-vig probabilities, normalized",
             "minimum_independent_bookmakers": 2,
             "market_cutoff_must_not_be_later_than_edge_forecast": True,
@@ -433,8 +433,29 @@ def render_markdown(report: dict[str, Any]) -> str:
         )
     lines.extend([
         "",
+        "| Hito | Mercado | N | Acuerdo de lado | Log Loss EDGE | Log Loss mercado | Brier EDGE | Brier mercado | EV medio EDGE | ROI hipotético |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ])
+    for checkpoint in CHECKPOINTS:
+        market_results = report["checkpoints"][checkpoint].get("multi_market_comparison") or {}
+        for market_key, item in market_results.items():
+            edge = item.get("edge") or {}
+            market = item.get("market") or {}
+            favorite = item.get("favorite_comparison") or {}
+            value = item.get("edge_pick_best_price_diagnostic") or {}
+            lines.append(
+                f"| {checkpoint} | {market_key} | {item['sample_size']} | "
+                f"{fmt(favorite.get('agreement_rate'))} | {fmt(edge.get('log_loss'))} | "
+                f"{fmt(market.get('log_loss'))} | {fmt(edge.get('brier_score'))} | "
+                f"{fmt(market.get('brier_score'))} | "
+                f"{fmt(value.get('mean_expected_value'))} | "
+                f"{fmt(value.get('hypothetical_flat_stake_roi'))} |"
+            )
+    lines.extend([
+        "",
         "T-24, T-60 y CLOSE se evalúan por separado. CLOSE selecciona la última captura válida anterior al inicio. Un resultado pendiente no se interpreta como acierto ni fallo.",
-        "El acuerdo de favorito mide coincidencia de la clase 1X2 con mayor probabilidad; no mide por sí solo calidad probabilística.",
+        "El acuerdo de favorito mide coincidencia de la clase con mayor probabilidad; no mide por sí solo calidad probabilística.",
+        "EV y ROI son diagnósticos retrospectivos de elegir siempre el lado más probable de EDGE al mejor precio capturado; no son recomendaciones ni prueban rentabilidad futura.",
         "Los intervalos bootstrap son exploratorios y no ajustan el agrupamiento por competición o jornada.",
         "Esta evaluación no demuestra superioridad general ni rentabilidad.",
         "",
