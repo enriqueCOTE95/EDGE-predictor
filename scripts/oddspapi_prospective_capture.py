@@ -332,6 +332,8 @@ def make_snapshot(target: dict[str, Any], provider_fixture: dict[str, Any],
         return None
 
     delta = (edge_generated - captured_at).total_seconds()
+    if delta < 0 or delta > 300:
+        return None
     return {
         "snapshot_id": target["snapshot_id"],
         "fixture_record_key": live_key,
@@ -476,7 +478,7 @@ def main() -> int:
             return 0
         finally:
             session.close()
-    except (RuntimeError, OSError, ValueError) as exc:
+    except (RuntimeError, OSError, ValueError, KeyError, TypeError) as exc:
         run_report.update({"status": "error", "reason": str(exc)})
         save_report()
         print(json.dumps(run_report, ensure_ascii=False, indent=2))
