@@ -135,6 +135,8 @@ class OddsPapiFixtureMappingTests(unittest.TestCase):
         windows = build_market_windows(record, rows, catalog)
         edge_snapshot = windows["as_of_edge_forecast"]
         self.assertEqual(edge_snapshot["status"], "ok")
+        self.assertEqual(windows["closing"]["cutoff_utc"], "2026-12-10T11:59:59Z")
+        self.assertEqual(windows["closing"]["benchmark_kickoff_utc"], "2026-12-10T12:00:00Z")
         self.assertEqual(edge_snapshot["market_analysis"]["bookmaker_count"], 2)
         self.assertEqual(set(edge_snapshot["market_analysis"]["consensus_median_no_vig"]),
                          {"home", "draw", "away"})
