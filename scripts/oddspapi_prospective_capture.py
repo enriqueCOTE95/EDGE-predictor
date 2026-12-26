@@ -1,4 +1,4 @@
-"""Capture contemporaneous EDGE-vs-bookmaker 1X2 snapshots at T-24h, T-60m and near kickoff.
+"""Capture contemporaneous EDGE-vs-bookmaker multi-market snapshots at T-24h, T-60m and near kickoff.
 
 This is an experimental, append-only benchmark. It reads development-branch
 fixtures/history, requests current OddsPapi prices only near checkpoints, then
@@ -26,6 +26,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from prediction_ledger import build_prediction_ledger
+from scripts.oddspapi_market_capture import build_market_records
 
 BASE_URL = "https://api.oddspapi.io/v4"
 BOOKMAKERS = ("bet365", "betano.mx", "winpot.mx")
@@ -49,7 +50,7 @@ FIELDS = [
     "checkpoint_offset_minutes", "odds_fixture_id", "captured_at_utc",
     "edge_generated_at_utc", "edge_market_delta_seconds", "model_version",
     "edge_home", "edge_draw", "edge_away", "market_home", "market_draw",
-    "market_away", "bookmaker_count", "bookmakers_json", "status",
+    "market_away", "bookmaker_count", "bookmakers_json", "markets_json", "status",
 ]
 
 
@@ -371,6 +372,14 @@ def make_snapshot(target: dict[str, Any], provider_fixture: dict[str, Any],
     if abs(sum(edge_probs.values()) - 1.0) > 1e-6:
         return None
 
+    additional_markets = build_market_records(edge, odds_payload, BOOKMAKERS)
+    all_markets = [{
+        "market_key": "1x2", "market_id": MARKET_ID, "kind": "1x2",
+        "status": "ok", "edge_probabilities": edge_probs,
+        "market_probabilities": market["consensus"],
+        "bookmaker_count": len(market["books"]), "bookmakers": market["books"],
+    }] + additional_markets
+
     delta = (edge_generated - captured_at).total_seconds()
     if delta < 0 or delta > 300:
         return None
@@ -397,6 +406,7 @@ def make_snapshot(target: dict[str, Any], provider_fixture: dict[str, Any],
         "market_away": market["consensus"]["away"],
         "bookmaker_count": len(market["books"]),
         "bookmakers_json": json.dumps(market["books"], ensure_ascii=False, separators=(",", ":")),
+        "markets_json": json.dumps(all_markets, ensure_ascii=False, separators=(",", ":")),
         "status": "CAPTURED",
     }
 
