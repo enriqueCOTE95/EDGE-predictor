@@ -54,10 +54,17 @@ def iso_z(value: datetime) -> str:
 
 
 def normalize_team(value: Any) -> str:
+    """Canonicalize accents, punctuation and generic club labels; never fuzzy-match."""
     text = unicodedata.normalize("NFKD", str(value or ""))
     text = "".join(ch for ch in text if not unicodedata.combining(ch))
     text = text.casefold().replace("&", " and ")
-    return re.sub(r"[^a-z0-9]+", "", text)
+    tokens = re.sub(r"[^a-z0-9]+", " ", text).split()
+    generic_labels = {"fc", "afc", "cf", "sc", "sv", "ac", "as", "cd", "ud", "fk", "if", "sk", "bk"}
+    while tokens and tokens[0] in generic_labels:
+        tokens.pop(0)
+    while tokens and tokens[-1] in generic_labels:
+        tokens.pop()
+    return "".join(tokens)
 
 
 def load_latest_evaluated_ledger(path: Path) -> tuple[list[dict[str, Any]], dict[str, int]]:
