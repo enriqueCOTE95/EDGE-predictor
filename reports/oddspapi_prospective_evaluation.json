@@ -14,6 +14,15 @@
       "invalid_captures": 0,
       "duplicate_provider_fixtures": 0,
       "metrics": null,
+      "favorite_comparison": {
+        "sample_size": 0,
+        "agreement_count": 0,
+        "agreement_rate": null,
+        "edge_favorite_accuracy": null,
+        "market_favorite_accuracy": null,
+        "disagreements": [],
+        "note": "Favorito = resultado con mayor probabilidad 1X2; empate también puede ser la clase más probable."
+      },
       "matched_rows": [],
       "excluded": [],
       "excluded_count": 0,
@@ -28,6 +37,15 @@
       "invalid_captures": 0,
       "duplicate_provider_fixtures": 0,
       "metrics": null,
+      "favorite_comparison": {
+        "sample_size": 0,
+        "agreement_count": 0,
+        "agreement_rate": null,
+        "edge_favorite_accuracy": null,
+        "market_favorite_accuracy": null,
+        "disagreements": [],
+        "note": "Favorito = resultado con mayor probabilidad 1X2; empate también puede ser la clase más probable."
+      },
       "matched_rows": [],
       "excluded": [],
       "excluded_count": 0,
@@ -42,6 +60,15 @@
       "invalid_captures": 0,
       "duplicate_provider_fixtures": 0,
       "metrics": null,
+      "favorite_comparison": {
+        "sample_size": 0,
+        "agreement_count": 0,
+        "agreement_rate": null,
+        "edge_favorite_accuracy": null,
+        "market_favorite_accuracy": null,
+        "disagreements": [],
+        "note": "Favorito = resultado con mayor probabilidad 1X2; empate también puede ser la clase más probable."
+      },
       "matched_rows": [],
       "excluded": [],
       "excluded_count": 0,
