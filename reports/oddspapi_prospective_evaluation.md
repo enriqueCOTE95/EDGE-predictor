@@ -9,6 +9,7 @@
 |---|---:|---:|---:|---:|---:|---:|---:|
 | T24 | 1 | 0 | 1 | — | — | — | — |
 | T60 | 1 | 0 | 1 | — | — | — | — |
+| CLOSE | 0 | 0 | 0 | — | — | — | — |
 
 T-24 y T-60 se evalúan por separado. Un resultado pendiente no se interpreta como acierto ni fallo.
 Los intervalos bootstrap son exploratorios y no ajustan el agrupamiento por competición o jornada.
