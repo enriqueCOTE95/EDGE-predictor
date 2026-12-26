@@ -23,6 +23,7 @@
         "disagreements": [],
         "note": "Favorito = resultado con mayor probabilidad 1X2; empate también puede ser la clase más probable."
       },
+      "multi_market_comparison": {},
       "matched_rows": [],
       "excluded": [],
       "excluded_count": 0,
@@ -46,6 +47,7 @@
         "disagreements": [],
         "note": "Favorito = resultado con mayor probabilidad 1X2; empate también puede ser la clase más probable."
       },
+      "multi_market_comparison": {},
       "matched_rows": [],
       "excluded": [],
       "excluded_count": 0,
@@ -69,6 +71,7 @@
         "disagreements": [],
         "note": "Favorito = resultado con mayor probabilidad 1X2; empate también puede ser la clase más probable."
       },
+      "multi_market_comparison": {},
       "matched_rows": [],
       "excluded": [],
       "excluded_count": 0,
@@ -76,7 +79,7 @@
     }
   },
   "methodology": {
-    "markets": "1X2 fulltime",
+    "markets": "1X2, BTTS, totals fulltime, team totals fulltime and DNB when available",
     "consensus": "median of bookmaker no-vig probabilities, normalized",
     "minimum_independent_bookmakers": 2,
     "market_cutoff_must_not_be_later_than_edge_forecast": true,

@@ -17,7 +17,11 @@
 | T60 | — | — | — |
 | CLOSE | — | — | — |
 
+| Hito | Mercado | N | Acuerdo de lado | Log Loss EDGE | Log Loss mercado | Brier EDGE | Brier mercado | EV medio EDGE | ROI hipotético |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+
 T-24, T-60 y CLOSE se evalúan por separado. CLOSE selecciona la última captura válida anterior al inicio. Un resultado pendiente no se interpreta como acierto ni fallo.
-El acuerdo de favorito mide coincidencia de la clase 1X2 con mayor probabilidad; no mide por sí solo calidad probabilística.
+El acuerdo de favorito mide coincidencia de la clase con mayor probabilidad; no mide por sí solo calidad probabilística.
+EV y ROI son diagnósticos retrospectivos de elegir siempre el lado más probable de EDGE al mejor precio capturado; no son recomendaciones ni prueban rentabilidad futura.
 Los intervalos bootstrap son exploratorios y no ajustan el agrupamiento por competición o jornada.
 Esta evaluación no demuestra superioridad general ni rentabilidad.
