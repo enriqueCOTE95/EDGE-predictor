@@ -35,6 +35,7 @@ PLAYER_ID = "0"
 LIVE_PATH = ROOT / "data" / "football_live_matches.csv"
 HISTORY_PATH = ROOT / "data" / "football_history.csv"
 OUTPUT_PATH = ROOT / "data" / "oddspapi_prospective_snapshots.csv"
+REPORT_PATH = ROOT / "oddspapi_prospective_capture_run.json"
 TIMEOUT = 30
 FETCH_AHEAD_HOURS = 36
 CHECKPOINTS = {"T24": 24 * 60 * 60, "T60": 60 * 60}
@@ -296,9 +297,11 @@ def generate_edge_rows(live_rows: list[dict[str, str]], history_csv: str,
 
 def make_snapshot(target: dict[str, Any], provider_fixture: dict[str, Any],
                   odds_payload: dict[str, Any], live_rows: list[dict[str, str]],
-                  history_csv: str) -> dict[str, Any] | None:
+                  history_csv: str, market_data: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    if str(odds_payload.get("fixtureId") or "") != str(provider_fixture.get("fixtureId") or ""):
+        return None
     captured_at = datetime.now(timezone.utc)
-    market = parse_current_1x2(odds_payload)
+    market = market_data or parse_current_1x2(odds_payload)
     if market["status"] != "ok":
         return None
 
@@ -357,39 +360,80 @@ def make_snapshot(target: dict[str, Any], provider_fixture: dict[str, Any],
 
 
 def main() -> int:
+    run_report: dict[str, Any] = {
+        "provider": "OddsPapi v4",
+        "captured_at_utc": iso_z(datetime.now(timezone.utc)),
+        "status": "started",
+        "odds_api_requests": 0,
+        "local_targets": 0,
+        "provider_fixtures": 0,
+        "exact_mappings": 0,
+        "odds_requests": 0,
+        "captured_snapshots": 0,
+        "skipped": 0,
+        "unmapped_targets": [],
+        "rejection_reasons": {},
+    }
+
+    def save_report() -> None:
+        REPORT_PATH.write_text(
+            json.dumps(run_report, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
     key = os.environ.get("ODDSPAPI_API_KEY", "").strip()
     if not key:
-        print(json.dumps({"status": "error", "message": "Missing ODDSPAPI_API_KEY secret"}))
+        run_report.update({"status": "error", "reason": "missing_api_key_secret"})
+        save_report()
+        print(json.dumps(run_report, ensure_ascii=False, indent=2))
         return 2
+
     try:
         now = datetime.now(timezone.utc)
         _, live_rows = read_csv(LIVE_PATH)
         history_csv, _ = read_csv(HISTORY_PATH)
-        existing_csv, existing_rows = read_existing(OUTPUT_PATH)
+        _, existing_rows = read_existing(OUTPUT_PATH)
         existing_ids = {row.get("snapshot_id", "") for row in existing_rows}
         targets = local_targets(live_rows, now, existing_ids)
+        run_report["local_targets"] = len(targets)
         if not targets:
-            print(json.dumps({
-                "status": "skipped", "reason": "no_local_fixtures_inside_T24_T60_capture_windows",
-                "odds_api_requests": 0,
-            }))
+            run_report.update({
+                "status": "skipped",
+                "reason": "no_local_fixtures_inside_T24_T60_capture_windows",
+            })
+            save_report()
+            print(json.dumps(run_report, ensure_ascii=False, indent=2))
             return 0
 
         session = requests.Session()
         try:
             provider_fixtures = fetch_upcoming_fixtures(session, key, now)
+            run_report["odds_api_requests"] += 1
+            run_report["provider_fixtures"] = len(provider_fixtures)
             mapped = []
             for target in targets:
                 fixture = map_exact_fixture(target, provider_fixtures)
                 if fixture is not None:
                     mapped.append((target, fixture))
+                else:
+                    run_report["unmapped_targets"].append({
+                        "snapshot_id": target["snapshot_id"],
+                        "home_team": target["live_row"].get("home_team", ""),
+                        "away_team": target["live_row"].get("away_team", ""),
+                        "kickoff_utc": iso_z(target["kickoff"]),
+                        "reason": "no_unique_exact_team_and_kickoff_match",
+                    })
             mapped.sort(key=lambda pair: (
                 abs(pair[0]["checkpoint_offset_minutes"]),
                 pair[0]["kickoff"],
             ))
             selected = mapped[:MAX_ODDS_REQUESTS_PER_RUN]
+            run_report["exact_mappings"] = len(mapped)
+            run_report["odds_requests"] = len(selected)
+            run_report["truncated_by_per_run_cap"] = max(0, len(mapped) - len(selected))
             snapshots = list(existing_rows)
-            captured, skipped = 0, 0
+            rejection_reasons: dict[str, int] = {}
+            captured = 0
             for target, fixture in selected:
                 payload = api_get(session, "odds", key, {
                     "fixtureId": str(fixture.get("fixtureId")),
@@ -397,35 +441,45 @@ def main() -> int:
                     "language": "en",
                     "verbosity": 3,
                 })
+                run_report["odds_api_requests"] += 1
                 if not isinstance(payload, dict):
-                    skipped += 1
+                    rejection_reasons["invalid_odds_payload"] = rejection_reasons.get("invalid_odds_payload", 0) + 1
+                    continue
+                market = parse_current_1x2(payload)
+                if market["status"] != "ok":
+                    reason = market["status"]
+                    rejection_reasons[reason] = rejection_reasons.get(reason, 0) + 1
                     continue
                 row = make_snapshot(
-                    target, fixture, payload, live_rows, history_csv
+                    target, fixture, payload, live_rows, history_csv,
+                    market_data=market,
                 )
                 if row is None:
-                    skipped += 1
+                    rejection_reasons["edge_snapshot_unavailable_or_fixture_mismatch"] = (
+                        rejection_reasons.get("edge_snapshot_unavailable_or_fixture_mismatch", 0) + 1
+                    )
                     continue
                 snapshots.append(row)
                 captured += 1
             if captured:
                 write_rows(OUTPUT_PATH, snapshots)
-            print(json.dumps({
+            run_report.update({
                 "status": "success",
-                "local_targets": len(targets),
-                "provider_fixtures": len(provider_fixtures),
-                "exact_mappings": len(mapped),
-                "odds_requests": len(selected),
                 "captured_snapshots": captured,
-                "skipped": skipped,
+                "skipped": len(selected) - captured,
+                "rejection_reasons": rejection_reasons,
+                "snapshot_data_file": str(OUTPUT_PATH.relative_to(ROOT)) if captured else None,
                 "max_odds_requests_per_run": MAX_ODDS_REQUESTS_PER_RUN,
-                "output_file": str(OUTPUT_PATH.relative_to(ROOT)) if captured else None,
-            }, ensure_ascii=False, indent=2))
+            })
+            save_report()
+            print(json.dumps(run_report, ensure_ascii=False, indent=2))
             return 0
         finally:
             session.close()
     except (RuntimeError, OSError, ValueError) as exc:
-        print(json.dumps({"status": "error", "message": str(exc)}))
+        run_report.update({"status": "error", "reason": str(exc)})
+        save_report()
+        print(json.dumps(run_report, ensure_ascii=False, indent=2))
         return 3
 
 
