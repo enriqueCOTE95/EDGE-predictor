@@ -1,9 +1,9 @@
 {
   "status": "evaluated",
   "capture_rows": 3,
-  "ledger_rows": 478,
-  "matched_total": 1,
-  "pending_results_total": 2,
+  "ledger_rows": 494,
+  "matched_total": 2,
+  "pending_results_total": 1,
   "checkpoints": {
     "T24": {
       "checkpoint": "T24",
@@ -176,26 +176,798 @@
     "CLOSE": {
       "checkpoint": "CLOSE",
       "capture_count": 1,
-      "matched_count": 0,
-      "pending_results": 1,
+      "matched_count": 1,
+      "pending_results": 0,
       "conflicting_results": 0,
       "invalid_captures": 0,
       "duplicate_provider_fixtures": 0,
-      "metrics": null,
+      "metrics": {
+        "sample_size": 1,
+        "edge": {
+          "sample_size": 1,
+          "log_loss": 0.6031404399802145,
+          "brier_score": 0.30777053198021703,
+          "accuracy": 1.0
+        },
+        "market": {
+          "sample_size": 1,
+          "log_loss": 0.7198220815863723,
+          "brier_score": 0.39506617297116714,
+          "accuracy": 1.0
+        },
+        "difference_edge_minus_market": {
+          "log_loss": -0.1166816416061578,
+          "brier_score": -0.08729564099095011,
+          "accuracy": 0.0
+        },
+        "calibration": {
+          "edge": {
+            "home": [
+              {
+                "bin_lower": 0.2,
+                "bin_upper": 0.3,
+                "count": 1,
+                "mean_predicted": 0.2201119925762466,
+                "observed_frequency": 0.0
+              }
+            ],
+            "draw": [
+              {
+                "bin_lower": 0.2,
+                "bin_upper": 0.3,
+                "count": 1,
+                "mean_predicted": 0.23279717787422027,
+                "observed_frequency": 0.0
+              }
+            ],
+            "away": [
+              {
+                "bin_lower": 0.5,
+                "bin_upper": 0.6,
+                "count": 1,
+                "mean_predicted": 0.5470908295495331,
+                "observed_frequency": 1.0
+              }
+            ]
+          },
+          "market": {
+            "home": [
+              {
+                "bin_lower": 0.2,
+                "bin_upper": 0.3,
+                "count": 1,
+                "mean_predicted": 0.2622660122488985,
+                "observed_frequency": 0.0
+              }
+            ],
+            "draw": [
+              {
+                "bin_lower": 0.2,
+                "bin_upper": 0.3,
+                "count": 1,
+                "mean_predicted": 0.2508951218974008,
+                "observed_frequency": 0.0
+              }
+            ],
+            "away": [
+              {
+                "bin_lower": 0.4,
+                "bin_upper": 0.5,
+                "count": 1,
+                "mean_predicted": 0.48683886585370073,
+                "observed_frequency": 1.0
+              }
+            ]
+          }
+        },
+        "paired_bootstrap_95_ci": {
+          "status": "insufficient_sample",
+          "sample_size": 1,
+          "replicates": 2000,
+          "confidence_level": 0.95,
+          "resampling_unit": "match",
+          "edge_minus_market": null
+        },
+        "interpretation": {
+          "lower_log_loss_is_better": true,
+          "lower_brier_is_better": true,
+          "higher_accuracy_is_better": true,
+          "positive_edge_minus_market_log_loss_or_brier_means_edge_is_worse": true
+        },
+        "limitations": [
+          "Los intervalos bootstrap son exploratorios y no ajustan agrupamiento por competición o jornada.",
+          "No demuestran superioridad prospectiva ni rentabilidad.",
+          "La validez depende de que fixture_id -> record_key y el catálogo 1X2 hayan sido verificados."
+        ]
+      },
       "favorite_comparison": {
-        "sample_size": 0,
-        "agreement_count": 0,
-        "agreement_rate": null,
-        "edge_favorite_accuracy": null,
-        "market_favorite_accuracy": null,
+        "sample_size": 1,
+        "agreement_count": 1,
+        "agreement_rate": 1.0,
+        "edge_favorite_accuracy": 1.0,
+        "market_favorite_accuracy": 1.0,
         "disagreements": [],
         "note": "Favorito = resultado con mayor probabilidad 1X2; empate también puede ser la clase más probable."
       },
-      "multi_market_comparison": {},
-      "matched_rows": [],
+      "multi_market_comparison": {
+        "away_goals_0.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.1846064608065516,
+            "brier_score": 0.05683073210530135,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.2006525134786781,
+            "brier_score": 0.06610488379210323,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.0160460526721265,
+            "brier_score": -0.00927415168680188,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": -0.04385386662285218,
+            "positive_expected_value_rate": 0.0,
+            "hypothetical_flat_stake_roi": 0.1499999999999999,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "away_goals_1.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.6324109037599502,
+            "brier_score": 0.4393419069971497,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.5995263941826418,
+            "brier_score": 0.4066728113192945,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": 0.032884509577308485,
+            "brier_score": 0.0326690956778552,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": -0.08614796956277448,
+            "positive_expected_value_rate": 0.0,
+            "hypothetical_flat_stake_roi": 0.72,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "away_goals_2.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.3067131002591878,
+            "brier_score": 0.1395380945140907,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.35925226495303286,
+            "brier_score": 0.18216865514162814,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.052539164693845064,
+            "brier_score": -0.04263056062753745,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": -0.013945336534825103,
+            "positive_expected_value_rate": 0.0,
+            "hypothetical_flat_stake_roi": 0.3400000000000001,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "away_goals_3.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.11157964600845192,
+            "brier_score": 0.02229420878842506,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.14618917173139834,
+            "brier_score": 0.03699513109246805,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.03460952572294641,
+            "brier_score": -0.014700922304042987,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": -0.016137833271493207,
+            "positive_expected_value_rate": 0.0,
+            "hypothetical_flat_stake_roi": 0.10000000000000009,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "away_goals_4.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.03563221926872054,
+            "brier_score": 0.0024506811692369393,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.0735701931679189,
+            "brier_score": 0.01006186620572234,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.037937973899198354,
+            "brier_score": -0.0076111850364854,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": -0.01087998678532065,
+            "positive_expected_value_rate": 0.0,
+            "hypothetical_flat_stake_roi": 0.02499999999999991,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "away_goals_5.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.009923381604119265,
+            "brier_score": 0.00019500388988909906,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.044112997894352225,
+            "brier_score": 0.0037245648112882047,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.03418961629023296,
+            "brier_score": -0.0035295609213991056,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": -0.003933553158558256,
+            "positive_expected_value_rate": 0.0,
+            "hypothetical_flat_stake_roi": 0.006000000000000005,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "btts": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.6202310450409471,
+            "brier_score": 0.42722040427734015,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.48267807014246344,
+            "brier_score": 0.2931812269603893,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": 0.13755297489848362,
+            "brier_score": 0.13403917731695086,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": -0.17713515128751223,
+            "positive_expected_value_rate": 0.0,
+            "hypothetical_flat_stake_roi": 0.53,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "dnb": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.3381363630352271,
+            "brier_score": 0.16462546809329795,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.4444392425399398,
+            "brier_score": 0.25749824013525485,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.10630287950471273,
+            "brier_score": -0.0928727720419569,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": 0.04825412035041321,
+            "positive_expected_value_rate": 1.0,
+            "hypothetical_flat_stake_roi": 0.47,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "home_goals_0.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.43562458423439554,
+            "brier_score": 0.24941498184993452,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.33866762718464866,
+            "brier_score": 0.16506040320098497,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": 0.09695695704974688,
+            "brier_score": 0.08435457864894955,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": -0.1396755057453758,
+            "positive_expected_value_rate": 0.0,
+            "hypothetical_flat_stake_roi": 0.33000000000000007,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "home_goals_1.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.32750511635673923,
+            "brier_score": 0.15599507939487323,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.4931706885272699,
+            "brier_score": 0.30312918827574153,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.16566557217053068,
+            "brier_score": -0.1471341088808683,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": 0.1027009938254837,
+            "positive_expected_value_rate": 1.0,
+            "hypothetical_flat_stake_roi": 0.53,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "home_goals_2.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.09208760783302901,
+            "brier_score": 0.015479114862328235,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.19822014286175288,
+            "brier_score": 0.06466379404710962,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.10613253502872387,
+            "brier_score": -0.04918467918478138,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": 0.03970877985815058,
+            "positive_expected_value_rate": 1.0,
+            "hypothetical_flat_stake_roi": 0.1399999999999999,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "home_goals_3.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.021835234596749516,
+            "brier_score": 0.0009329965836510701,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.07490176102952088,
+            "brier_score": 0.010415680858879766,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.05306652643277136,
+            "brier_score": -0.009482684275228696,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": 0.0077534713315152715,
+            "positive_expected_value_rate": 1.0,
+            "hypothetical_flat_stake_roi": 0.030000000000000027,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "home_goals_4.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.004335342882505453,
+            "brier_score": 3.742783993425563e-05,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.044112997894352225,
+            "brier_score": 0.0037245648112882047,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.03977765501184677,
+            "brier_score": -0.0036871369713539492,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": 0.001648085397454091,
+            "positive_expected_value_rate": 1.0,
+            "hypothetical_flat_stake_roi": 0.006000000000000005,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "total_0.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.06137363625557547,
+            "brier_score": 0.007087218008281116,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.07556875725286177,
+            "brier_score": 0.010595028439322625,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.0141951209972863,
+            "brier_score": -0.003507810431041508,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": -0.021909349042599557,
+            "positive_expected_value_rate": 0.0,
+            "hypothetical_flat_stake_roi": 0.040000000000000036,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "total_1.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.2580917390507509,
+            "brier_score": 0.10349033522034737,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.20863886511132804,
+            "brier_score": 0.07092258390959688,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": 0.04945287393942285,
+            "brier_score": 0.03256775131075049,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": -0.08069601373638102,
+            "positive_expected_value_rate": 0.0,
+            "hypothetical_flat_stake_roi": 0.18999999999999995,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "total_2.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.6243514446126931,
+            "brier_score": 0.4313185816967595,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.5075143624623346,
+            "brier_score": 0.3168238409940348,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": 0.11683708215035848,
+            "brier_score": 0.1144947407027247,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": -0.1430260995226561,
+            "positive_expected_value_rate": 0.0,
+            "hypothetical_flat_stake_roi": 0.6000000000000001,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "total_3.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.375136736203546,
+            "brier_score": 0.19569355081330117,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.5082907681628025,
+            "brier_score": 0.31756808987605956,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.1331540319592565,
+            "brier_score": -0.12187453906275839,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": 0.09951249262241779,
+            "positive_expected_value_rate": 1.0,
+            "hypothetical_flat_stake_roi": 0.6000000000000001,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "total_4.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.16919414657722412,
+            "brier_score": 0.04845698246419799,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.26423867926184136,
+            "brier_score": 0.1078427246840326,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.09504453268461724,
+            "brier_score": -0.05938574221983461,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": 0.04698775137708111,
+            "positive_expected_value_rate": 1.0,
+            "hypothetical_flat_stake_roi": 0.24,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "total_5.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.06933028889738937,
+            "brier_score": 0.00897305245276662,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.1421744887805426,
+            "brier_score": 0.03512846566990856,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.07284419988315322,
+            "brier_score": -0.02615541321714194,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": 0.02632030989530576,
+            "positive_expected_value_rate": 1.0,
+            "hypothetical_flat_stake_roi": 0.10000000000000009,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "total_6.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.025610840559623902,
+            "brier_score": 0.0012787296993096743,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.0703762285596841,
+            "brier_score": 0.009236282498757253,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.044765388000060205,
+            "brier_score": -0.007957552799447579,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": 0.0039557651485244705,
+            "positive_expected_value_rate": 1.0,
+            "hypothetical_flat_stake_roi": 0.030000000000000027,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        },
+        "total_7.5": {
+          "sample_size": 1,
+          "edge": {
+            "log_loss": 0.008516559449452869,
+            "brier_score": 0.00014383424252985183,
+            "accuracy": 1.0
+          },
+          "market": {
+            "log_loss": 0.04667657468075833,
+            "brier_score": 0.0041594453420236216,
+            "accuracy": 1.0
+          },
+          "difference_edge_minus_market": {
+            "log_loss": -0.03816001523130546,
+            "brier_score": -0.00401561109949377,
+            "accuracy": 0.0
+          },
+          "favorite_comparison": {
+            "agreement_rate": 1.0,
+            "edge_favorite_accuracy": 1.0,
+            "market_favorite_accuracy": 1.0
+          },
+          "edge_pick_best_price_diagnostic": {
+            "priced_picks": 1,
+            "mean_expected_value": 0.0014347997453445505,
+            "positive_expected_value_rate": 1.0,
+            "hypothetical_flat_stake_roi": 0.010000000000000009,
+            "selection_rule": "always choose the most probable EDGE outcome; use the best price among captured bookmakers",
+            "warning": "Retrospective diagnostic only; no thresholds, limits, execution slippage, or prospective profitability claim."
+          }
+        }
+      },
+      "matched_rows": [
+        {
+          "fixture_id": "id1000001772221532",
+          "record_key": "football-data:football:560707|CLOSE|20261226T1933",
+          "kickoff_utc": "2026-12-26T20:00:00+00:00",
+          "benchmark_kickoff_utc": "2026-12-26T20:00:00+00:00",
+          "edge_generated_at_utc": "2026-12-26T19:33:43+00:00",
+          "market_cutoff_utc": "2026-12-26T19:33:43+00:00",
+          "model_version": "poisson_baseline_v1",
+          "actual": "away",
+          "edge_probabilities": {
+            "home": 0.2201119925762466,
+            "draw": 0.23279717787422027,
+            "away": 0.5470908295495331
+          },
+          "market_probabilities": {
+            "home": 0.2622660122488985,
+            "draw": 0.2508951218974008,
+            "away": 0.48683886585370073
+          },
+          "market_bookmaker_count": 3
+        }
+      ],
       "excluded": [],
       "excluded_count": 0,
-      "status": "awaiting_results_or_valid_matches"
+      "status": "evaluated"
     }
   },
   "methodology": {
