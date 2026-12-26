@@ -6,6 +6,7 @@ on:
       - edge-v2-development
     paths:
       - "scripts/oddspapi_prospective_capture.py"
+      - "scripts/oddspapi_market_capture.py"
       - ".github/workflows/edge-oddspapi-prospective-capture.yml"
   workflow_dispatch:
 
