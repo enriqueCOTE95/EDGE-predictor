@@ -134,6 +134,12 @@ def build_matched_1x2_dataset(
             analysis = snapshot.get("market_analysis")
             if not isinstance(analysis, dict):
                 raise ValueError("market_analysis ausente")
+            try:
+                bookmaker_count = int(analysis.get("bookmaker_count", 0))
+            except (TypeError, ValueError):
+                raise ValueError("bookmaker_count inválido") from None
+            if bookmaker_count < 2:
+                raise ValueError("consenso requiere al menos dos casas independientes")
             market = _vector(
                 analysis.get("consensus_median_no_vig"), LABELS,
                 "market_consensus_no_vig",
@@ -155,10 +161,7 @@ def build_matched_1x2_dataset(
             "actual": actual,
             "edge_probabilities": edge,
             "market_probabilities": market,
-            "market_bookmaker_count": int(
-                analysis.get("bookmaker_count")
-                or snapshot.get("eligible_bookmaker_count") or 0
-            ),
+            "market_bookmaker_count": bookmaker_count,
         })
     matched.sort(key=lambda row: (row["kickoff_utc"], row["fixture_id"]))
     return {"matched_rows": matched, "excluded": excluded,
