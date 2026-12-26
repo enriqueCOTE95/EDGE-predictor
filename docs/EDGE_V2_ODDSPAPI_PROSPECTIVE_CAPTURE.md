@@ -14,6 +14,7 @@ Este flujo experimental captura, en una misma ventana temporal, el pronóstico 1
 - Genera la predicción EDGE después de capturar el mercado. Así, el timestamp del mercado no es posterior al timestamp del pronóstico. EDGE no consume precios de casas.
 - Conserva una sola captura por partido e hito mediante una clave estable `fixture_record_key|T24/T60`.
 - Escribe únicamente en `data/oddspapi_prospective_snapshots.csv` de `edge-v2-development`.
+- Genera `oddspapi_prospective_capture_run.json` en cada ejecución y lo publica como artefacto sanitizado, incluso si no había partidos objetivo o no hubo consenso suficiente.
 
 ## Límites y controles
 - Tolerancia del hito: ±20 minutos; el desfase real se guarda en cada fila.
