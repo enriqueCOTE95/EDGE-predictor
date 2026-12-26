@@ -121,5 +121,23 @@ class ProspectiveOddsPapiEvaluationTests(unittest.TestCase):
         self.assertEqual(close["invalid_captures"], 1)
 
 
+    def test_favorite_agreement_and_market_favorite_accuracy_are_reported(self):
+        row = capture()
+        row.update({
+            "market_home": "0.25",
+            "market_draw": "0.25",
+            "market_away": "0.50",
+        })
+        report = build_report([row], [evaluated_ledger("fixture-1", "0", "1")])
+        favorite = report["checkpoints"]["T24"]["favorite_comparison"]
+        self.assertEqual(favorite["sample_size"], 1)
+        self.assertEqual(favorite["agreement_count"], 0)
+        self.assertEqual(favorite["agreement_rate"], 0.0)
+        self.assertEqual(favorite["edge_favorite_accuracy"], 0.0)
+        self.assertEqual(favorite["market_favorite_accuracy"], 1.0)
+        self.assertEqual(favorite["disagreements"][0]["edge_favorite"], "home")
+        self.assertEqual(favorite["disagreements"][0]["market_favorite"], "away")
+
+
 if __name__ == "__main__":
     unittest.main()
