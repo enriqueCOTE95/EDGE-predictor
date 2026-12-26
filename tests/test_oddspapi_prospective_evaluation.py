@@ -1,4 +1,6 @@
 import unittest
+import json
+import math
 
 from scripts.run_oddspapi_prospective_evaluation import build_report
 
@@ -137,6 +139,54 @@ class ProspectiveOddsPapiEvaluationTests(unittest.TestCase):
         self.assertEqual(favorite["market_favorite_accuracy"], 1.0)
         self.assertEqual(favorite["disagreements"][0]["edge_favorite"], "home")
         self.assertEqual(favorite["disagreements"][0]["market_favorite"], "away")
+
+
+    def test_multimarket_evaluation_compares_probabilities_and_best_price(self):
+        row = capture()
+        row["markets_json"] = json.dumps([{
+            "market_key": "btts",
+            "market_id": "104",
+            "kind": "btts",
+            "status": "ok",
+            "edge_probabilities": {"yes": 0.7, "no": 0.3},
+            "market_probabilities": {"yes": 0.6, "no": 0.4},
+            "bookmaker_count": 2,
+            "bookmakers": [
+                {"bookmaker": "book-a", "prices": {"yes": 1.8, "no": 2.0}},
+                {"bookmaker": "book-b", "prices": {"yes": 1.75, "no": 2.05}},
+            ],
+        }])
+        report = build_report([row], [evaluated_ledger("fixture-1", "2", "1")])
+        market = report["checkpoints"]["T24"]["multi_market_comparison"]["btts"]
+        self.assertEqual(market["sample_size"], 1)
+        self.assertEqual(market["favorite_comparison"]["agreement_rate"], 1.0)
+        self.assertAlmostEqual(market["edge"]["log_loss"], -math.log(0.7))
+        self.assertAlmostEqual(
+            market["edge_pick_best_price_diagnostic"]["mean_expected_value"],
+            0.7 * 1.8 - 1.0,
+        )
+        self.assertAlmostEqual(
+            market["edge_pick_best_price_diagnostic"]["hypothetical_flat_stake_roi"],
+            0.8,
+        )
+
+    def test_draw_is_voided_for_dnb_market_comparison(self):
+        row = capture()
+        row["markets_json"] = json.dumps([{
+            "market_key": "dnb",
+            "market_id": "10214",
+            "kind": "dnb",
+            "status": "ok",
+            "edge_probabilities": {"home": 0.6, "away": 0.4},
+            "market_probabilities": {"home": 0.55, "away": 0.45},
+            "bookmaker_count": 2,
+            "bookmakers": [
+                {"bookmaker": "book-a", "prices": {"home": 1.8, "away": 2.0}},
+                {"bookmaker": "book-b", "prices": {"home": 1.85, "away": 1.95}},
+            ],
+        }])
+        report = build_report([row], [evaluated_ledger("fixture-1", "1", "1")])
+        self.assertNotIn("dnb", report["checkpoints"]["T24"]["multi_market_comparison"])
 
 
 if __name__ == "__main__":
