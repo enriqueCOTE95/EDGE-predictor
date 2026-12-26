@@ -36,3 +36,12 @@ El repositorio tiene `main` como rama predeterminada. GitHub solo ejecuta evento
 
 ## Persistencia
 El workflow sube un artefacto de diagnóstico y copia del CSV en cada ejecución. Antes de publicar nuevas filas, sincroniza con el HEAD más reciente de desarrollo y reintenta el push ante una carrera de commits; los snapshots mantienen una clave idempotente por partido e hito.
+
+
+## Evaluación cuando finalicen los partidos
+Ejecutar `python scripts/run_oddspapi_prospective_evaluation.py` en la rama de desarrollo después de que el ledger registre resultados finales. El evaluador:
+- empareja por `fixture_record_key` y usa las probabilidades congeladas de cada captura, no las de revisiones posteriores;
+- excluye resultados pendientes, scores conflictivos, capturas fuera de tolerancia y snapshots sin validez temporal;
+- evalúa T-24 y T-60 por separado mediante `matched_odds_evaluation.py`;
+- produce JSON y Markdown en `reports/oddspapi_prospective_evaluation.*`;
+- informa Log Loss, Brier, accuracy, calibración y bootstrap pareado exploratorio cuando hay partidos emparejados.
