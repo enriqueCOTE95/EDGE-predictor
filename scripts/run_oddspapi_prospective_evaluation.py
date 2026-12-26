@@ -190,6 +190,39 @@ def evaluate_checkpoint(
         evaluate_matched_1x2_dataset(dataset["matched_rows"])
         if dataset["matched_count"] else None
     )
+    favorite_rows = dataset["matched_rows"]
+    favorite_agreements = 0
+    edge_favorite_hits = 0
+    market_favorite_hits = 0
+    disagreements = []
+    for matched in favorite_rows:
+        edge_favorite = max(matched["edge_probabilities"], key=matched["edge_probabilities"].get)
+        market_favorite = max(matched["market_probabilities"], key=matched["market_probabilities"].get)
+        actual = matched["actual"]
+        favorite_agreements += edge_favorite == market_favorite
+        edge_favorite_hits += edge_favorite == actual
+        market_favorite_hits += market_favorite == actual
+        if edge_favorite != market_favorite:
+            disagreements.append({
+                "fixture_id": matched["fixture_id"],
+                "record_key": matched["record_key"],
+                "kickoff_utc": matched["kickoff_utc"],
+                "edge_favorite": edge_favorite,
+                "market_favorite": market_favorite,
+                "actual": actual,
+                "edge_probabilities": matched["edge_probabilities"],
+                "market_probabilities": matched["market_probabilities"],
+            })
+    n_favorites = len(favorite_rows)
+    favorite_comparison = {
+        "sample_size": n_favorites,
+        "agreement_count": favorite_agreements,
+        "agreement_rate": favorite_agreements / n_favorites if n_favorites else None,
+        "edge_favorite_accuracy": edge_favorite_hits / n_favorites if n_favorites else None,
+        "market_favorite_accuracy": market_favorite_hits / n_favorites if n_favorites else None,
+        "disagreements": disagreements,
+        "note": "Favorito = resultado con mayor probabilidad 1X2; empate también puede ser la clase más probable.",
+    }
     return {
         "checkpoint": checkpoint,
         "capture_count": len(checkpoint_rows),
@@ -199,6 +232,7 @@ def evaluate_checkpoint(
         "invalid_captures": invalid_captures,
         "duplicate_provider_fixtures": duplicate_provider_fixtures,
         "metrics": metrics,
+        "favorite_comparison": favorite_comparison,
         "matched_rows": dataset["matched_rows"],
         "excluded": excluded_details + dataset["excluded"],
         "excluded_count": len(excluded_details) + dataset["excluded_count"],
