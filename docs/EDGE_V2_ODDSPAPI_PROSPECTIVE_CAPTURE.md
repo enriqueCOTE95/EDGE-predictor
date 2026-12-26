@@ -7,7 +7,7 @@ Este flujo experimental captura, en una misma ventana temporal, el pronóstico 1
 - Solo examina partidos de fútbol ya presentes en `data/football_live_matches.csv`.
 - Solo consulta OddsPapi cuando un partido local entra en la ventana de T-24h o T-60m; si no hay partidos en esas ventanas, no consume solicitudes.
 - Descubre fixtures próximos con `/v4/fixtures` y solicita precios actuales con `/v4/odds`.
-- Acepta exclusivamente coincidencia exacta de local/visitante y kickoff dentro de 60 segundos. No hay fuzzy matching.
+- Acepta coincidencia exacta de local/visitante después de normalizar acentos, puntuación y prefijos/sufijos genéricos de clubes (por ejemplo, FC/AFC), más kickoff dentro de 60 segundos. No hay fuzzy matching. Los candidatos cercanos de partidos no mapeados se guardan solo para revisión manual.
 - Usa el mercado 1X2 fulltime verificado (market 101; outcomes 101/102/103).
 - Exige dos o más casas con bookmaker activo, mercado activo, selección activa y mercado no suspendido. Elimina vectores de precios idénticos para no contar clones evidentes dos veces.
 - Convierte cada vector de cuotas a probabilidades no-vig y calcula la mediana entre casas; normaliza la mediana para que sume 1.
