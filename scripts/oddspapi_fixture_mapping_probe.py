@@ -301,7 +301,8 @@ def build_market_windows(record: dict[str, Any], history_rows: list[dict[str, An
         "as_of_edge_forecast": (edge_time, 2 * 60 * 60, True),
         "t_minus_24h": (kickoff - timedelta(hours=24), 6 * 60 * 60, False),
         "t_minus_60m": (kickoff - timedelta(minutes=60), 90 * 60, False),
-        "closing": (close_time, 60 * 60, False),
+        # Use the last observation strictly before the actual start.
+        "closing": (close_time - timedelta(seconds=1), 60 * 60, False),
     }
     output = {}
     for name, (cutoff, max_age, contemporaneous) in windows.items():
@@ -318,6 +319,7 @@ def build_market_windows(record: dict[str, Any], history_rows: list[dict[str, An
         item = {
             "fixture_id": record["odds_fixture_id"],
             "cutoff_utc": iso_z(cutoff),
+            "benchmark_kickoff_utc": iso_z(close_time),
             "status": analysis["status"],
             "eligible_bookmaker_count": analysis["eligible_bookmaker_count"],
             "market_window": name,
