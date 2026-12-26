@@ -9,6 +9,7 @@ from scripts.oddspapi_fixture_mapping_probe import (
     fetch_fixture_window,
     fetch_1x2_catalog,
     load_latest_evaluated_ledger,
+    normalize_team,
 )
 
 
@@ -70,6 +71,12 @@ class OddsPapiFixtureMappingTests(unittest.TestCase):
         self.assertEqual(records[0]["record_key"], "r2")
         self.assertEqual(records[0]["home_win"], 0.6)
         self.assertEqual(counts["conflicting_result_fixtures"], 1)
+
+    def test_generic_club_labels_are_removed_without_fuzzy_matching(self):
+        self.assertEqual(normalize_team("Hull City AFC"), normalize_team("Hull City"))
+        self.assertEqual(normalize_team("Liverpool FC"), normalize_team("Liverpool"))
+        self.assertEqual(normalize_team("FC Barcelona"), normalize_team("Barcelona"))
+        self.assertNotEqual(normalize_team("Manchester City"), normalize_team("Manchester United"))
 
     def test_only_exact_names_and_close_kickoff_auto_map(self):
         records = [{
