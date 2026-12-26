@@ -57,11 +57,11 @@ jobs:
           if [ -n "$(git status --porcelain data/oddspapi_prospective_snapshots.csv)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git fetch origin edge-v2-development
-            git rebase FETCH_HEAD
             git add data/oddspapi_prospective_snapshots.csv
             if ! git diff --cached --quiet; then
               git commit -m "Record prospective EDGE bookmaker benchmark snapshots"
+              git fetch origin edge-v2-development
+              git rebase FETCH_HEAD
               for attempt in 1 2 3; do
                 if git push origin HEAD:edge-v2-development; then
                   exit 0
