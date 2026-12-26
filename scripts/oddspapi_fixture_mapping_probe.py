@@ -305,7 +305,8 @@ def build_market_windows(record: dict[str, Any], history_rows: list[dict[str, An
             "status": analysis["status"],
             "eligible_bookmaker_count": analysis["eligible_bookmaker_count"],
             "market_window": name,
-            "market_analysis": analysis if analysis["status"] == "ok" else None,
+            "market_analysis": analysis["market_analysis"] if analysis["status"] == "ok" else None,
+            "market_analysis_status": analysis["status"],
             "snapshot_diagnostics": {
                 "excluded_bookmakers": snapshot["excluded"],
                 "duplicate_price_vectors": snapshot["duplicate_price_vectors"],
