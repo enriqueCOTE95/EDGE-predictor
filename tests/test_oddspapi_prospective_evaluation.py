@@ -1,0 +1,91 @@
+import unittest
+
+from scripts.run_oddspapi_prospective_evaluation import build_report
+
+
+def capture(snapshot_id="snap-1", fixture_key="fixture-1", fixture_id="odds-1", checkpoint="T24"):
+    kickoff = "2026-12-27T12:00:00Z" if checkpoint == "T24" else "2026-12-26T13:00:00Z"
+    return {
+        "snapshot_id": snapshot_id,
+        "fixture_record_key": fixture_key,
+        "odds_fixture_id": fixture_id,
+        "kickoff_utc": kickoff,
+        "checkpoint": checkpoint,
+        "checkpoint_offset_minutes": "5.0",
+        "captured_at_utc": "2026-12-26T12:00:00Z",
+        "edge_generated_at_utc": "2026-12-26T12:00:00Z",
+        "edge_market_delta_seconds": "0.0",
+        "model_version": "poisson_baseline_v1",
+        "edge_home": "0.5",
+        "edge_draw": "0.25",
+        "edge_away": "0.25",
+        "market_home": "0.45",
+        "market_draw": "0.30",
+        "market_away": "0.25",
+        "bookmaker_count": "3",
+        "status": "CAPTURED",
+    }
+
+
+def evaluated_ledger(fixture_key="fixture-1", home_score="2", away_score="1"):
+    return {
+        "record_key": fixture_key + "|version-1",
+        "fixture_record_key": fixture_key,
+        "snapshot_status": "EVALUATED",
+        "actual_home_score": home_score,
+        "actual_away_score": away_score,
+    }
+
+
+class ProspectiveOddsPapiEvaluationTests(unittest.TestCase):
+    def test_pending_match_is_not_scored(self):
+        report = build_report([capture()], [])
+        self.assertEqual(report["status"], "awaiting_results")
+        self.assertEqual(report["checkpoints"]["T24"]["pending_results"], 1)
+        self.assertIsNone(report["checkpoints"]["T24"]["metrics"])
+
+    def test_evaluated_match_uses_frozen_edge_and_market_probabilities(self):
+        report = build_report([capture()], [evaluated_ledger()])
+        t24 = report["checkpoints"]["T24"]
+        self.assertEqual(report["status"], "evaluated")
+        self.assertEqual(t24["matched_count"], 1)
+        self.assertEqual(t24["matched_rows"][0]["actual"], "home")
+        self.assertEqual(t24["metrics"]["edge"]["sample_size"], 1)
+        self.assertEqual(t24["metrics"]["market"]["sample_size"], 1)
+        self.assertEqual(t24["metrics"]["paired_bootstrap_95_ci"]["status"], "insufficient_sample")
+
+    def test_t24_and_t60_are_evaluated_separately(self):
+        rows = [
+            capture("snap-t24", "fixture-t24", "odds-t24", "T24"),
+            capture("snap-t60", "fixture-t60", "odds-t60", "T60"),
+        ]
+        ledger = [
+            evaluated_ledger("fixture-t24", "1", "0"),
+            evaluated_ledger("fixture-t60", "0", "1"),
+        ]
+        report = build_report(rows, ledger)
+        self.assertEqual(report["matched_total"], 2)
+        self.assertEqual(report["checkpoints"]["T24"]["matched_count"], 1)
+        self.assertEqual(report["checkpoints"]["T60"]["matched_count"], 1)
+
+    def test_conflicting_final_scores_are_excluded(self):
+        report = build_report(
+            [capture()],
+            [evaluated_ledger("fixture-1", "2", "1"), evaluated_ledger("fixture-1", "0", "0")],
+        )
+        t24 = report["checkpoints"]["T24"]
+        self.assertEqual(t24["matched_count"], 0)
+        self.assertEqual(t24["conflicting_results"], 1)
+        self.assertEqual(t24["excluded"][0]["reason"], "conflicting_final_scores_in_prediction_ledger")
+
+    def test_capture_outside_checkpoint_tolerance_is_excluded(self):
+        row = capture()
+        row["checkpoint_offset_minutes"] = "22"
+        report = build_report([row], [evaluated_ledger()])
+        t24 = report["checkpoints"]["T24"]
+        self.assertEqual(t24["matched_count"], 0)
+        self.assertEqual(t24["invalid_captures"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
