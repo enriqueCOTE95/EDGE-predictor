@@ -45,3 +45,18 @@ Ejecutar `python scripts/run_oddspapi_prospective_evaluation.py` en la rama de d
 - evalúa T-24 y T-60 por separado mediante `matched_odds_evaluation.py`;
 - produce JSON y Markdown en `reports/oddspapi_prospective_evaluation.*`;
 - informa Log Loss, Brier, accuracy, calibración y bootstrap pareado exploratorio cuando hay partidos emparejados.
+
+## Mercados adicionales capturados
+
+El catálogo OddsPapi v4 y la respuesta de prueba de un fixture confirmaron los mercados de tiempo completo. El capturador experimental guarda en `markets_json` las probabilidades EDGE congeladas, el consenso sin margen por mercado, el número de casas independientes y las cuotas/precios y marcas de tiempo por casa.
+
+- 1X2: market 101 (se conserva además en las columnas históricas).
+- Ambos equipos marcan: market 104.
+- Totales de partido: líneas 0.5 a 7.5, markets 106, 108, 1010, 1012, 1014, 1016, 1018 y 1020.
+- Goles del equipo 1/local: líneas 0.5 a 7.5, markets 10224 a 10238.
+- Goles del equipo 2/visitante: líneas 0.5 a 7.5, markets 10240 a 10254.
+- Draw No Bet: market 10214; los empates se excluyen de la evaluación condicional DNB porque la apuesta se devuelve.
+
+Cada consenso exige al menos dos casas independientes; vectores idénticos se deduplican para no inflar el número de casas. La evaluación adicional calcula Log Loss, Brier, acierto, coincidencia de lado favorito y un diagnóstico de EV/ROI hipotético usando la mejor cuota capturada para la selección más probable de EDGE. Ese ROI es solo retrospectivo y no representa rentabilidad futura ni una recomendación.
+
+Primer goleador está en el catálogo (market 10216), pero no se captura como comparación EDGE hasta que el modelo genere una probabilidad propia de ese mercado.
