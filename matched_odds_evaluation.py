@@ -71,8 +71,8 @@ def build_matched_1x2_dataset(
     """
     if not isinstance(prediction_rows, list) or not isinstance(analyzed_market_snapshots, list):
         raise ValueError("prediction_rows y analyzed_market_snapshots deben ser listas")
-    if not isinstance(fixture_to_record_key, dict) or not fixture_to_record_key:
-        raise ValueError("Se requiere mapeo explícito fixture_id -> record_key")
+    if not isinstance(fixture_to_record_key, dict):
+        raise ValueError("fixture_to_record_key debe ser un mapeo explícito")
 
     ledger_by_key: dict[str, dict[str, Any]] = {}
     for row in prediction_rows:
