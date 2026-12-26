@@ -105,6 +105,40 @@ class OddsPapiFixtureMappingTests(unittest.TestCase):
         result = build_mapping(records, provider)
         self.assertEqual(result[0]["mapping_status"], "unmatched")
 
+    def test_as_of_freshness_sensitivity_is_coverage_only(self):
+        from scripts.oddspapi_fixture_mapping_probe import build_as_of_edge_freshness_sensitivity
+
+        record = {
+            "generated_at_utc": "2026-12-09T10:00:00+00:00",
+            "odds_fixture_id": "odds-1",
+        }
+        catalog = {
+            "market_id": "101",
+            "outcome_ids": {"home": "101", "draw": "102", "away": "103"},
+        }
+        rows = []
+        for bookmaker, prices in {
+            "book-a": {"101": 1.8, "102": 3.5, "103": 4.5},
+            "book-b": {"101": 1.9, "102": 3.4, "103": 4.4},
+        }.items():
+            for outcome_id, price in prices.items():
+                rows.append({
+                    "fixture_id": "odds-1",
+                    "bookmaker_slug": bookmaker,
+                    "market_id": "101",
+                    "outcome_id": outcome_id,
+                    "player_id": "0",
+                    "created_at_utc": "2026-12-09T08:30:00Z",
+                    "decimal_price": price,
+                    "active": True,
+                })
+        result = build_as_of_edge_freshness_sensitivity(record, rows, catalog)
+        self.assertEqual(result["1h"]["eligible_bookmaker_count"], 0)
+        self.assertEqual(result["2h"]["eligible_bookmaker_count"], 2)
+        self.assertEqual(result["4h"]["eligible_bookmaker_count"], 2)
+        self.assertEqual(result["6h"]["eligible_bookmaker_count"], 2)
+        self.assertIn("status", result["2h"])
+
     def test_market_windows_return_direct_consensus_for_paired_evaluator(self):
         record = {
             "fixture_record_key": "f1", "record_key": "r1",
