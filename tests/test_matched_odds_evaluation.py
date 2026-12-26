@@ -111,6 +111,35 @@ class MatchedOddsEvaluationTests(unittest.TestCase):
         self.assertEqual(result["matched_count"], 0)
         self.assertIn("actual kickoff", result["excluded"][0]["reason"])
 
+
+    def test_paired_bootstrap_is_deterministic_and_reports_match_level_intervals(self):
+        base = build_matched_1x2_dataset(self.ledger, self.snapshots, self.mapping)["matched_rows"][0]
+        rows = []
+        for i, actual in enumerate(["home", "draw", "away", "home", "away", "draw"]):
+            row = dict(base)
+            row["fixture_id"] = f"fixture-{i}"
+            row["actual"] = actual
+            rows.append(row)
+        first = evaluate_matched_1x2_dataset(rows, bootstrap_replicates=500)
+        second = evaluate_matched_1x2_dataset(rows, bootstrap_replicates=500)
+        self.assertEqual(first["paired_bootstrap_95_ci"], second["paired_bootstrap_95_ci"])
+        ci = first["paired_bootstrap_95_ci"]
+        self.assertEqual(ci["status"], "exploratory")
+        self.assertEqual(ci["resampling_unit"], "match")
+        self.assertIn("log_loss", ci["edge_minus_market"])
+        self.assertLessEqual(ci["edge_minus_market"]["log_loss"]["lower"],
+                             ci["edge_minus_market"]["log_loss"]["upper"])
+
+    def test_single_match_bootstrap_is_marked_insufficient(self):
+        matched = build_matched_1x2_dataset(self.ledger, self.snapshots, self.mapping)["matched_rows"]
+        report = evaluate_matched_1x2_dataset(matched)
+        self.assertEqual(report["paired_bootstrap_95_ci"]["status"], "insufficient_sample")
+
+    def test_bootstrap_requires_at_least_one_hundred_replicates(self):
+        matched = build_matched_1x2_dataset(self.ledger, self.snapshots, self.mapping)["matched_rows"]
+        with self.assertRaises(ValueError):
+            evaluate_matched_1x2_dataset(matched, bootstrap_replicates=99)
+
     def test_brier_is_multiclass_sum_and_calibration_is_per_class(self):
         matched = build_matched_1x2_dataset(self.ledger, self.snapshots, self.mapping)["matched_rows"]
         report = evaluate_matched_1x2_dataset(matched, calibration_bins=5)
