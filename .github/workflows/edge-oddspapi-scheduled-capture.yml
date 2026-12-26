@@ -3,6 +3,7 @@ name: EDGE V2 - Programación de capturas OddsPapi
 on:
   schedule:
     - cron: "*/30 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 # Este archivo vive en main únicamente porque GitHub exige que los workflows
