@@ -1,8 +1,8 @@
 """Evaluate frozen prospective EDGE-vs-OddsPapi snapshots after results settle.
 
 This script only reads the prospective capture CSV and the prediction ledger.
-It never changes model forecasts or source ledger rows. T-24 and T-60 are
-evaluated independently with the existing strict matched-1X2 evaluator.
+It never changes model forecasts or source ledger rows. T-24, T-60 and the
+latest valid pre-kickoff CLOSE snapshot are evaluated independently.
 """
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import csv
 import json
 import math
 import sys
+from datetime import datetime
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -28,7 +29,7 @@ from matched_odds_evaluation import (
     evaluate_matched_1x2_dataset,
 )
 
-CHECKPOINTS = ("T24", "T60")
+CHECKPOINTS = ("T24", "T60", "CLOSE")
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
@@ -70,6 +71,9 @@ def evaluate_checkpoint(
         row for row in captures
         if str(row.get("checkpoint", "")).upper() == checkpoint
     ]
+    if checkpoint == "CLOSE":
+        # The most recent valid pre-kickoff quote is the closing snapshot.
+        checkpoint_rows.sort(key=lambda row: row.get("captured_at_utc", ""), reverse=True)
     prediction_rows: list[dict[str, Any]] = []
     market_snapshots: list[dict[str, Any]] = []
     fixture_to_record_key: dict[str, str] = {}
@@ -88,8 +92,14 @@ def evaluate_checkpoint(
                 raise ValueError("capture_status_not_captured")
             if not fixture_key or not snapshot_id or not odds_fixture_id:
                 raise ValueError("missing_capture_identity")
-            if abs(_number(row.get("checkpoint_offset_minutes"))) > 20:
+            max_offset = 35 if checkpoint == "CLOSE" else 20
+            if abs(_number(row.get("checkpoint_offset_minutes"))) > max_offset:
                 raise ValueError("outside_checkpoint_tolerance")
+            if checkpoint == "CLOSE":
+                captured_at = datetime.fromisoformat(str(row.get("captured_at_utc", "")).replace("Z", "+00:00"))
+                kickoff_at = datetime.fromisoformat(str(row.get("kickoff_utc", "")).replace("Z", "+00:00"))
+                if captured_at >= kickoff_at:
+                    raise ValueError("close_snapshot_not_before_kickoff")
             if _number(row.get("edge_market_delta_seconds")) > 300:
                 raise ValueError("market_forecast_delta_over_5_minutes")
             if int(row.get("bookmaker_count") or 0) < 2:
