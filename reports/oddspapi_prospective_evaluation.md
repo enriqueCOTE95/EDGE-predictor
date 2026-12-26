@@ -1,20 +1,20 @@
 # EDGE V2 — evaluación prospectiva OddsPapi
 
-**Estado:** awaiting_results
-**Capturas registradas:** 2
-**Comparaciones emparejadas:** 0
+**Estado:** evaluated
+**Capturas registradas:** 3
+**Comparaciones emparejadas:** 1
 **Partidos pendientes de resultado:** 2
 
 | Hito | Capturas | Emparejados | Pendientes | Log Loss EDGE | Log Loss mercado | Brier EDGE | Brier mercado |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | T24 | 1 | 0 | 1 | — | — | — | — |
-| T60 | 1 | 0 | 1 | — | — | — | — |
-| CLOSE | 0 | 0 | 0 | — | — | — | — |
+| T60 | 1 | 1 | 0 | 1.5199 | 1.5629 | 0.9680 | 1.0446 |
+| CLOSE | 1 | 0 | 1 | — | — | — | — |
 
 | Hito | Acuerdo EDGE-mercado sobre favorito | Acierto favorito EDGE | Acierto favorito mercado |
 |---|---:|---:|---:|
 | T24 | — | — | — |
-| T60 | — | — | — |
+| T60 | 1.0000 | 0.0000 | 0.0000 |
 | CLOSE | — | — | — |
 
 | Hito | Mercado | N | Acuerdo de lado | Log Loss EDGE | Log Loss mercado | Brier EDGE | Brier mercado | EV medio EDGE | ROI hipotético |

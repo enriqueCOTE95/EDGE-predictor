@@ -1,8 +1,8 @@
 {
-  "status": "awaiting_results",
-  "capture_rows": 2,
-  "ledger_rows": 461,
-  "matched_total": 0,
+  "status": "evaluated",
+  "capture_rows": 3,
+  "ledger_rows": 478,
+  "matched_total": 1,
   "pending_results_total": 2,
   "checkpoints": {
     "T24": {
@@ -32,32 +32,152 @@
     "T60": {
       "checkpoint": "T60",
       "capture_count": 1,
-      "matched_count": 0,
-      "pending_results": 1,
+      "matched_count": 1,
+      "pending_results": 0,
       "conflicting_results": 0,
       "invalid_captures": 0,
       "duplicate_provider_fixtures": 0,
-      "metrics": null,
+      "metrics": {
+        "sample_size": 1,
+        "edge": {
+          "sample_size": 1,
+          "log_loss": 1.5199360223993363,
+          "brier_score": 0.9679566311535985,
+          "accuracy": 0.0
+        },
+        "market": {
+          "sample_size": 1,
+          "log_loss": 1.5629418713370358,
+          "brier_score": 1.0445640144836046,
+          "accuracy": 0.0
+        },
+        "difference_edge_minus_market": {
+          "log_loss": -0.04300584893769943,
+          "brier_score": -0.07660738333000605,
+          "accuracy": 0.0
+        },
+        "calibration": {
+          "edge": {
+            "home": [
+              {
+                "bin_lower": 0.2,
+                "bin_upper": 0.3,
+                "count": 1,
+                "mean_predicted": 0.22881500426401016,
+                "observed_frequency": 0.0
+              }
+            ],
+            "draw": [
+              {
+                "bin_lower": 0.2,
+                "bin_upper": 0.3,
+                "count": 1,
+                "mean_predicted": 0.2187258800615966,
+                "observed_frequency": 1.0
+              }
+            ],
+            "away": [
+              {
+                "bin_lower": 0.5,
+                "bin_upper": 0.6,
+                "count": 1,
+                "mean_predicted": 0.5524591156743933,
+                "observed_frequency": 0.0
+              }
+            ]
+          },
+          "market": {
+            "home": [
+              {
+                "bin_lower": 0.1,
+                "bin_upper": 0.2,
+                "count": 1,
+                "mean_predicted": 0.1636448482539201,
+                "observed_frequency": 0.0
+              }
+            ],
+            "draw": [
+              {
+                "bin_lower": 0.2,
+                "bin_upper": 0.3,
+                "count": 1,
+                "mean_predicted": 0.20951878634752658,
+                "observed_frequency": 1.0
+              }
+            ],
+            "away": [
+              {
+                "bin_lower": 0.6,
+                "bin_upper": 0.7,
+                "count": 1,
+                "mean_predicted": 0.6268363653985533,
+                "observed_frequency": 0.0
+              }
+            ]
+          }
+        },
+        "paired_bootstrap_95_ci": {
+          "status": "insufficient_sample",
+          "sample_size": 1,
+          "replicates": 2000,
+          "confidence_level": 0.95,
+          "resampling_unit": "match",
+          "edge_minus_market": null
+        },
+        "interpretation": {
+          "lower_log_loss_is_better": true,
+          "lower_brier_is_better": true,
+          "higher_accuracy_is_better": true,
+          "positive_edge_minus_market_log_loss_or_brier_means_edge_is_worse": true
+        },
+        "limitations": [
+          "Los intervalos bootstrap son exploratorios y no ajustan agrupamiento por competición o jornada.",
+          "No demuestran superioridad prospectiva ni rentabilidad.",
+          "La validez depende de que fixture_id -> record_key y el catálogo 1X2 hayan sido verificados."
+        ]
+      },
       "favorite_comparison": {
-        "sample_size": 0,
-        "agreement_count": 0,
-        "agreement_rate": null,
-        "edge_favorite_accuracy": null,
-        "market_favorite_accuracy": null,
+        "sample_size": 1,
+        "agreement_count": 1,
+        "agreement_rate": 1.0,
+        "edge_favorite_accuracy": 0.0,
+        "market_favorite_accuracy": 0.0,
         "disagreements": [],
         "note": "Favorito = resultado con mayor probabilidad 1X2; empate también puede ser la clase más probable."
       },
       "multi_market_comparison": {},
-      "matched_rows": [],
+      "matched_rows": [
+        {
+          "fixture_id": "id1000001772221526",
+          "record_key": "football-data:football:560710|T60",
+          "kickoff_utc": "2026-12-26T17:30:00+00:00",
+          "benchmark_kickoff_utc": "2026-12-26T17:30:00+00:00",
+          "edge_generated_at_utc": "2026-12-26T16:15:17+00:00",
+          "market_cutoff_utc": "2026-12-26T16:15:17+00:00",
+          "model_version": "poisson_baseline_v1",
+          "actual": "draw",
+          "edge_probabilities": {
+            "home": 0.22881500426401016,
+            "draw": 0.2187258800615966,
+            "away": 0.5524591156743933
+          },
+          "market_probabilities": {
+            "home": 0.1636448482539201,
+            "draw": 0.20951878634752658,
+            "away": 0.6268363653985533
+          },
+          "market_bookmaker_count": 3
+        }
+      ],
       "excluded": [],
       "excluded_count": 0,
-      "status": "awaiting_results_or_valid_matches"
+      "status": "evaluated"
     },
     "CLOSE": {
       "checkpoint": "CLOSE",
-      "capture_count": 0,
+      "capture_count": 1,
       "matched_count": 0,
-      "pending_results": 0,
+      "pending_results": 1,
       "conflicting_results": 0,
       "invalid_captures": 0,
       "duplicate_provider_fixtures": 0,
