@@ -26,3 +26,7 @@ Este flujo experimental captura, en una misma ventana temporal, el pronóstico 1
 
 ## Estado
 Experimental y aislado. No se modifica `main`, no se promueve ningún modelo y no se concluye superioridad sobre las casas hasta contar con una muestra prospectiva suficiente y auditada.
+
+
+## Limitación de activación automática
+El repositorio tiene `main` como rama predeterminada. GitHub solo ejecuta eventos `schedule` y `workflow_dispatch` cuando el archivo de workflow existe en la rama predeterminada. Para respetar el bloqueo de no modificar `main`, este workflow se conserva en desarrollo y no se presenta como una captura periódica ya activa. Los disparadores de desarrollo sirven para pruebas al cambiar el script; la programación recurrente requiere autorización explícita para agregar únicamente el archivo de orquestación a `main`, manteniendo todo el código de captura y los datos en `edge-v2-development`.
