@@ -87,5 +87,39 @@ class ProspectiveOddsPapiEvaluationTests(unittest.TestCase):
         self.assertEqual(t24["invalid_captures"], 1)
 
 
+    def test_close_uses_latest_valid_snapshot_before_kickoff(self):
+        older = capture("snap-close-older", "fixture-close", "odds-close", "CLOSE")
+        older.update({
+            "kickoff_utc": "2026-12-26T12:20:00Z",
+            "captured_at_utc": "2026-12-26T11:55:00Z",
+            "edge_generated_at_utc": "2026-12-26T11:55:00Z",
+            "checkpoint_offset_minutes": "25.0",
+        })
+        latest = capture("snap-close-latest", "fixture-close", "odds-close", "CLOSE")
+        latest.update({
+            "kickoff_utc": "2026-12-26T12:20:00Z",
+            "captured_at_utc": "2026-12-26T12:10:00Z",
+            "edge_generated_at_utc": "2026-12-26T12:10:00Z",
+            "checkpoint_offset_minutes": "10.0",
+        })
+        report = build_report([older, latest], [evaluated_ledger("fixture-close")])
+        close = report["checkpoints"]["CLOSE"]
+        self.assertEqual(close["matched_count"], 1)
+        self.assertEqual(close["matched_rows"][0]["record_key"], "snap-close-latest")
+
+    def test_close_snapshot_after_kickoff_is_excluded(self):
+        row = capture("snap-close-late", "fixture-close", "odds-close", "CLOSE")
+        row.update({
+            "kickoff_utc": "2026-12-26T12:00:00Z",
+            "captured_at_utc": "2026-12-26T12:01:00Z",
+            "edge_generated_at_utc": "2026-12-26T12:01:00Z",
+            "checkpoint_offset_minutes": "-1.0",
+        })
+        report = build_report([row], [evaluated_ledger("fixture-close")])
+        close = report["checkpoints"]["CLOSE"]
+        self.assertEqual(close["matched_count"], 0)
+        self.assertEqual(close["invalid_captures"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
