@@ -15,7 +15,7 @@ DATA = Path("data/football_history.csv")
 OUT_JSON = Path("reports/goal_shrinkage_sensitivity.json")
 OUT_MD = Path("reports/goal_shrinkage_sensitivity.md")
 WINDOW = 50
-STRENGTHS = (0.0, 2.0, 5.0, 10.0, 20.0)
+STRENGTHS = (0.0, 2.0, 5.0, 10.0, 20.0, 30.0, 40.0, 60.0, 80.0)
 
 
 def match_keys(result):
