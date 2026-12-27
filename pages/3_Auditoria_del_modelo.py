@@ -61,15 +61,18 @@ def setting(name):
         return None
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
+@st.cache_data(ttl=1800, max_entries=1, show_spinner=False)
 def run_audit(csv_text):
     frame = parse_history_csv(csv_text)
-    return frame, walk_forward_backtest(
+    valid_history_rows = len(frame)
+    report = walk_forward_backtest(
         frame,
         min_team_matches=5,
         max_team_matches=10,
         min_competition_matches=5,
+        include_predictions=False,
     )
+    return valid_history_rows, report
 
 
 token = setting("GITHUB_TOKEN")
@@ -84,7 +87,7 @@ try:
     if not csv_text:
         st.warning("No se pudo recuperar el histórico protegido.")
         st.stop()
-    frame, report = run_audit(csv_text)
+    valid_history_rows, report = run_audit(csv_text)
 except Exception as exc:
     st.error(f"No se pudo completar la auditoría: {exc}")
     st.stop()
@@ -95,10 +98,10 @@ if not report.get("matches_evaluated"):
 
 st.subheader("Cobertura de la evaluación")
 a, b, c, d = st.columns(4)
-a.metric("Partidos históricos válidos", f"{len(frame):,}")
+a.metric("Partidos históricos válidos", f"{valid_history_rows:,}")
 b.metric("Pronósticos evaluados", f"{report['matches_evaluated']:,}")
 c.metric("No evaluados", f"{report.get('matches_not_evaluated', 0):,}")
-d.metric("Cobertura", f"{report['matches_evaluated'] / max(1, report.get('rows_with_valid_date_and_score', len(frame))):.1%}")
+d.metric("Cobertura", f"{report['matches_evaluated'] / max(1, report.get('rows_with_valid_date_and_score', valid_history_rows)):.1%}")
 st.caption(
     f"Periodo evaluado: {report.get('first_test_kickoff', 'N/D')} a "
     f"{report.get('last_test_kickoff', 'N/D')} · método walk-forward cronológico estricto."
