@@ -186,7 +186,7 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
                           min_competition_matches=5, baseline_alpha=1.0,
                           max_goals=10, team_recency_half_life=None,
                           goal_shrinkage_strength=0.0, evaluation_match_keys=None,
-                          include_predictions=False):
+                          include_predictions=True):
     """Predice cada partido solo con partidos anteriores.
 
     Los partidos simultáneos se predicen antes de actualizar el historial.
