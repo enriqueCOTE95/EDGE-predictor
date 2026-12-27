@@ -24,6 +24,12 @@ class WalkForwardTests(unittest.TestCase):
             result["skipped_reasons"]["insufficient_prior_competition_matches"], 5
         )
         self.assertEqual(result["method"], "strict_chronological_walk_forward")
+        summary_only = walk_forward_backtest(
+            frame, min_team_matches=5, min_competition_matches=5,
+            include_predictions=False,
+        )
+        self.assertNotIn("predictions", summary_only)
+        self.assertEqual(summary_only["matches_evaluated"], result["matches_evaluated"])
         self.assertLess(result["first_test_kickoff"], result["last_test_kickoff"])
         self.assertIn("scorelines", result)
         self.assertIn("markets", result)
