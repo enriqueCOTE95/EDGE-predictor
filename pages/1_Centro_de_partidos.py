@@ -157,6 +157,15 @@ else:
     today_local = now_local.date()
     portfolio["kickoff_day"] = portfolio["kickoff_local"].dt.date
     portfolio["snapshot_status"] = portfolio["snapshot_status"].astype(str).str.upper()
+    # Respaldo visual para datos históricos con varias fotografías pendientes:
+    # primero se elige la última fotografía de cada partido (incluidos VOID/EVALUATED),
+    # después se filtran los pronósticos realmente vigentes.
+    portfolio["_fixture_group"] = portfolio.get(
+        "fixture_record_key", portfolio["record_key"]
+    ).fillna(portfolio["record_key"]).astype(str)
+    portfolio = portfolio.sort_values(
+        ["generated_at_utc", "record_key"], kind="stable"
+    ).drop_duplicates("_fixture_group", keep="last")
     upcoming = portfolio[
         (portfolio["snapshot_status"] == "PENDING")
         & portfolio["kickoff_local"].notna()
