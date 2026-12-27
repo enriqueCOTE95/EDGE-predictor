@@ -66,13 +66,24 @@ if branch != "edge-v2-development":
     st.error("Protección activa: esta pantalla solo puede consultar la rama edge-v2-development.")
     st.stop()
 
+# El registro completo de mercados supera decenas de MB. Se carga solo bajo demanda
+# para evitar que cada visita al calendario descargue y renderice todo el histórico.
+load_full_audit = st.checkbox(
+    "Cargar auditoría histórica completa de mercados (consulta pesada)",
+    value=st.session_state.get("load_full_market_audit", False),
+    key="load_full_market_audit",
+    help="Actívala únicamente cuando necesites revisar métricas y selecciones históricas. El calendario funciona sin esta descarga.",
+)
+
 try:
     with st.spinner("Cargando calendario EDGE..."):
         records = load_live_matches(token, branch)
         state = load_sync_state(token, branch)
         prediction_records = load_prediction_ledger(token, branch)
         featured_records = load_featured_recommendations(token, branch)
-        all_market_records = load_all_market_predictions(token, branch)
+        all_market_records = (
+            load_all_market_predictions(token, branch) if load_full_audit else []
+        )
 except Exception as exc:
     st.error(f"No se pudo cargar el calendario: {exc}")
     st.stop()
@@ -609,9 +620,13 @@ else:
         "Goles local", "Goles visitante", "Probabilidad EDGE",
     ]
     visible_columns = [c for c in visible_columns if c in display_audit.columns]
-    st.caption(f"Mostrando {len(display_audit)} selecciones; cada selección se cuenta una sola vez por fotografía del partido.")
+    audit_display_limit = 200
+    st.caption(
+        f"Registro histórico cargado: {len(display_audit)} selecciones. "
+        f"Se muestran las {min(audit_display_limit, len(display_audit))} más recientes para proteger el navegador."
+    )
     st.dataframe(
-        display_audit[visible_columns],
+        display_audit[visible_columns].head(audit_display_limit),
         use_container_width=True,
         hide_index=True,
         column_config={
