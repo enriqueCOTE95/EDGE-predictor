@@ -1,9 +1,9 @@
 {
   "status": "evaluated",
-  "capture_rows": 3,
-  "ledger_rows": 592,
+  "capture_rows": 5,
+  "ledger_rows": 611,
   "matched_total": 2,
-  "pending_results_total": 1,
+  "pending_results_total": 3,
   "checkpoints": {
     "T24": {
       "checkpoint": "T24",
@@ -31,9 +31,9 @@
     },
     "T60": {
       "checkpoint": "T60",
-      "capture_count": 1,
+      "capture_count": 2,
       "matched_count": 1,
-      "pending_results": 0,
+      "pending_results": 1,
       "conflicting_results": 0,
       "invalid_captures": 0,
       "duplicate_provider_fixtures": 0,
@@ -175,9 +175,9 @@
     },
     "CLOSE": {
       "checkpoint": "CLOSE",
-      "capture_count": 1,
+      "capture_count": 2,
       "matched_count": 1,
-      "pending_results": 0,
+      "pending_results": 1,
       "conflicting_results": 0,
       "invalid_captures": 0,
       "duplicate_provider_fixtures": 0,
