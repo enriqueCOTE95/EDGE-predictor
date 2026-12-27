@@ -655,6 +655,5 @@ def walk_forward_backtest(frame, *, min_team_matches=5, max_team_matches=10,
         "competition_breakdown_min_30": _competition_metrics(evaluated),
         "mae_home_goals": sum(home_errors) / n,
         "mae_away_goals": sum(away_errors) / n,
-        "predictions": evaluated,
         "method": "strict_chronological_walk_forward",
     }
