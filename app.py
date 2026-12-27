@@ -1408,33 +1408,44 @@ with st.expander("Recopilación manual anterior"):
                         )
 
 
-# Descargar base histórica
+# Vista ligera de la base histórica y exportación íntegra
 
 if st.session_state.edge_football_rows:
 
     st.divider()
-
-    df_history = pd.DataFrame(
-        st.session_state.edge_football_rows
-    )
-
     st.subheader("📊 Base histórica recopilada")
-
-    st.dataframe(
-        df_history,
-        use_container_width=True,
-        hide_index=True
+    total_history_rows = len(st.session_state.edge_football_rows)
+    st.caption(
+        f"Total conservado: {total_history_rows:,} partidos. "
+        "Para reducir memoria, aquí se muestran únicamente los 250 registros más recientes."
     )
 
-    csv_data = df_history.to_csv(
-        index=False
-    ).encode("utf-8-sig")
+    recent_history = pd.DataFrame(
+        st.session_state.edge_football_rows[-250:]
+    )
+    st.dataframe(
+        recent_history,
+        use_container_width=True,
+        hide_index=True,
+        height=420,
+    )
+
+    # La exportación completa se mantiene disponible; la tabla visible no
+    # materializa un segundo DataFrame con los 10k+ registros.
+    csv_buffer = io.StringIO()
+    history_fields = list(st.session_state.edge_football_rows[0].keys())
+    history_writer = __import__("csv").DictWriter(
+        csv_buffer, fieldnames=history_fields, extrasaction="ignore"
+    )
+    history_writer.writeheader()
+    history_writer.writerows(st.session_state.edge_football_rows)
+    csv_data = csv_buffer.getvalue().encode("utf-8-sig")
 
     st.download_button(
-        label="⬇️ DESCARGAR BASE HISTÓRICA CSV",
+        label="⬇️ DESCARGAR BASE HISTÓRICA COMPLETA CSV",
         data=csv_data,
         file_name="EDGE_futbol_historico.csv",
-        mime="text/csv"
+        mime="text/csv",
     )
 
 
