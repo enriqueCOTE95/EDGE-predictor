@@ -1,7 +1,7 @@
 {
   "status": "evaluated",
   "capture_rows": 5,
-  "ledger_rows": 611,
+  "ledger_rows": 630,
   "matched_total": 2,
   "pending_results_total": 3,
   "checkpoints": {
