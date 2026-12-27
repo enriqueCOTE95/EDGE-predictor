@@ -302,8 +302,17 @@ def build_prediction_ledger(live_rows, historical_csv, existing_csv="", now=None
         history_fingerprint = hashlib.sha256(
             json.dumps(fingerprint_payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
         ).hexdigest()
-        if same_kickoff_pending and current.get("history_fingerprint") == history_fingerprint:
-            continue
+        if same_kickoff_pending:
+            if current.get("history_fingerprint") == history_fingerprint:
+                continue
+            # Conserva la fotografía anterior para auditoría, pero no deja dos
+            # pronósticos vigentes del mismo partido y kickoff.
+            current["snapshot_status"] = "VOID"
+            current["evaluated_at_utc"] = now_text
+            current["evaluation_json"] = json.dumps(
+                {"reason": "superseded_by_updated_pre_match_data"},
+                ensure_ascii=False,
+            )
 
         snapshot_id = fixture_key + "|" + kickoff.isoformat()
         if snapshot_id in by_key:
