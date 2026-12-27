@@ -187,7 +187,11 @@ class PredictionLedgerTests(unittest.TestCase):
         self.assertEqual(rows[0]["home_lambda"], original_lambda)
         self.assertTrue(rows[1]["record_key"].endswith("|v2"))
         self.assertNotEqual(rows[1]["history_fingerprint"], rows[0]["history_fingerprint"])
-        self.assertEqual(rows[0]["snapshot_status"], "PENDING")
+        self.assertEqual(rows[0]["snapshot_status"], "VOID")
+        self.assertEqual(
+            json.loads(rows[0]["evaluation_json"])["reason"],
+            "superseded_by_updated_pre_match_data",
+        )
         self.assertEqual(rows[1]["snapshot_status"], "PENDING")
 
 if __name__ == "__main__":
