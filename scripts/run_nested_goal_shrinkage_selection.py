@@ -17,7 +17,7 @@ DATA = Path("data/football_history.csv")
 OUT_JSON = Path("reports/nested_goal_shrinkage_selection.json")
 OUT_MD = Path("reports/nested_goal_shrinkage_selection.md")
 WINDOW = 50
-STRENGTHS = (0.0, 2.0, 5.0, 10.0, 20.0)
+STRENGTHS = (0.0, 2.0, 5.0, 10.0, 20.0, 30.0, 40.0, 60.0, 80.0)
 MIN_TRAIN_BLOCKS = 2
 MIN_TRAIN_MATCHES = 1000
 
