@@ -1,4 +1,5 @@
 import io
+import csv
 import time
 import streamlit as st
 
@@ -1434,7 +1435,7 @@ if st.session_state.edge_football_rows:
     # materializa un segundo DataFrame con los 10k+ registros.
     csv_buffer = io.StringIO()
     history_fields = list(st.session_state.edge_football_rows[0].keys())
-    history_writer = __import__("csv").DictWriter(
+    history_writer = csv.DictWriter(
         csv_buffer, fieldnames=history_fields, extrasaction="ignore"
     )
     history_writer.writeheader()
