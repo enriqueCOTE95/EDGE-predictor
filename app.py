@@ -1431,23 +1431,36 @@ if st.session_state.edge_football_rows:
         height=420,
     )
 
-    # La exportación completa se mantiene disponible; la tabla visible no
-    # materializa un segundo DataFrame con los 10k+ registros.
-    csv_buffer = io.StringIO()
-    history_fields = list(st.session_state.edge_football_rows[0].keys())
-    history_writer = csv.DictWriter(
-        csv_buffer, fieldnames=history_fields, extrasaction="ignore"
+    # La exportación completa se prepara solo cuando se solicita para no
+    # reconstruir el CSV de toda la base en cada rerun de Streamlit.
+    history_signature = (
+        total_history_rows,
+        str(st.session_state.edge_football_rows[-1].get("ID partido", "")),
+        str(st.session_state.edge_football_rows[-1].get("Estado", "")),
+        str(st.session_state.edge_football_rows[-1].get("Goles local", "")),
+        str(st.session_state.edge_football_rows[-1].get("Goles visitante", "")),
     )
-    history_writer.writeheader()
-    history_writer.writerows(st.session_state.edge_football_rows)
-    csv_data = csv_buffer.getvalue().encode("utf-8-sig")
+    if st.session_state.get("edge_history_export_signature") != history_signature:
+        st.session_state.pop("edge_history_csv_download", None)
+        st.session_state["edge_history_export_signature"] = history_signature
 
-    st.download_button(
-        label="⬇️ DESCARGAR BASE HISTÓRICA COMPLETA CSV",
-        data=csv_data,
-        file_name="EDGE_futbol_historico.csv",
-        mime="text/csv",
-    )
+    if st.button("Preparar descarga completa CSV", key="prepare_full_history_export"):
+        csv_buffer = io.StringIO()
+        history_fields = list(st.session_state.edge_football_rows[0].keys())
+        history_writer = csv.DictWriter(
+            csv_buffer, fieldnames=history_fields, extrasaction="ignore"
+        )
+        history_writer.writeheader()
+        history_writer.writerows(st.session_state.edge_football_rows)
+        st.session_state["edge_history_csv_download"] = csv_buffer.getvalue().encode("utf-8-sig")
+
+    if st.session_state.get("edge_history_csv_download"):
+        st.download_button(
+            label="⬇️ DESCARGAR BASE HISTÓRICA COMPLETA CSV",
+            data=st.session_state["edge_history_csv_download"],
+            file_name="EDGE_futbol_historico.csv",
+            mime="text/csv",
+        )
 
 
 # Reiniciar recopilación
