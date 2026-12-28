@@ -12,6 +12,8 @@ import requests
 BASE_URL = "https://api.sportmonks.com/v3/football"
 DEFAULT_INCLUDES = (
     "participants;"
+    "league;"
+    "season;"
     "lineups.player;"
     "lineups.type;"
     "formations;"
