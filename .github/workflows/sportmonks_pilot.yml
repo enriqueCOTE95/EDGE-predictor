@@ -1,4 +1,5 @@
 name: EDGE V2 - Sportmonks pilot
+run-name: "Sportmonks coverage audit / ${{ github.ref_name }}"
 
 on:
   push:
