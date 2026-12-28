@@ -9,7 +9,8 @@ from typing import Any
 
 import requests
 
-BASE_URL = "https://api.sportmonks.com/v3/football"
+API_ROOT = "https://api.sportmonks.com/v3"
+BASE_URL = f"{API_ROOT}/football"
 DEFAULT_INCLUDES = (
     "participants;"
     "league;"
@@ -37,14 +38,15 @@ def get_api_token(environ=None) -> str:
 
 
 def _request(path: str, params: dict[str, Any] | None = None, *,
-             token: str | None = None, session=None) -> dict[str, Any]:
+             token: str | None = None, session=None,
+             base_url: str = BASE_URL) -> dict[str, Any]:
     if not path or path.startswith("/") or ".." in path:
         raise ValueError("La ruta de Sportmonks no es válida.")
     api_token = token or get_api_token()
     client = session or requests
     try:
         response = client.get(
-            f"{BASE_URL}/{path}",
+            f"{base_url}/{path}",
             headers={"Authorization": api_token, "Accept": "application/json"},
             params=params or {},
             timeout=30,
@@ -75,6 +77,41 @@ def _request(path: str, params: dict[str, Any] | None = None, *,
         # No incluir el request URL ni parámetros que pudieran revelar credenciales.
         raise SportmonksAPIError(f"Sportmonks reportó errores de API: {errors}")
     return payload
+
+
+
+def get_my_leagues(*, token: str | None = None, session=None) -> list[dict[str, Any]]:
+    """Devuelve las ligas incluidas en la suscripción Sportmonks."""
+    payload = _request("my/leagues", token=token, session=session, base_url=API_ROOT)
+    data = payload.get("data")
+    if not isinstance(data, list):
+        raise SportmonksAPIError(
+            "Sportmonks no devolvió una lista válida de ligas de la suscripción."
+        )
+    if any(not isinstance(item, dict) for item in data):
+        raise SportmonksAPIError("Sportmonks devolvió una liga con formato inválido.")
+    return data
+
+
+def summarize_leagues(leagues: list[dict[str, Any]]) -> dict[str, Any]:
+    """Resume la cobertura contratada sin asumir que todos los partidos tienen datos."""
+    normalized = []
+    for league in leagues:
+        country = league.get("country") or {}
+        normalized.append({
+            "id": league.get("id"),
+            "name": league.get("name"),
+            "country": country.get("name") if isinstance(country, dict) else None,
+            "active": league.get("active"),
+            "type": league.get("type"),
+            "sub_type": league.get("sub_type"),
+            "last_played_at": league.get("last_played_at"),
+        })
+    return {
+        "total_leagues": len(normalized),
+        "active_leagues": sum(item["active"] is True for item in normalized),
+        "leagues": normalized,
+    }
 
 
 def get_fixtures_by_date(match_date: str, *, token: str | None = None,
