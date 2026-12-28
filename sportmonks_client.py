@@ -220,6 +220,93 @@ def get_fixtures_by_date(match_date: str, *, token: str | None = None,
     return fixtures
 
 
+
+def normalize_fixture_snapshot(fixture: dict[str, Any], observed_at: str) -> dict[str, Any]:
+    """Normaliza un fixture para auditoría; no escribe ni persiste datos."""
+    if not isinstance(fixture, dict):
+        raise ValueError("El fixture debe ser un objeto.")
+    if not observed_at or not isinstance(observed_at, str):
+        raise ValueError("observed_at debe ser una fecha/hora ISO-8601 explícita.")
+
+    participants = fixture.get("participants") or []
+    teams = []
+    team_names: dict[int, str] = {}
+    for participant in participants:
+        if not isinstance(participant, dict):
+            continue
+        meta = participant.get("meta") or {}
+        location = meta.get("location") if isinstance(meta, dict) else None
+        team_id = participant.get("id")
+        if team_id is not None:
+            team_names[int(team_id)] = participant.get("name") or str(team_id)
+        teams.append({
+            "team_id": team_id,
+            "name": participant.get("name"),
+            "venue_role": location if location in ("home", "away") else None,
+        })
+
+    lineup_rows = []
+    for row in fixture.get("lineups") or []:
+        if not isinstance(row, dict):
+            continue
+        player = row.get("player") or {}
+        lineup_rows.append({
+            "player_id": row.get("player_id"),
+            "player_name": row.get("player_name") or (
+                player.get("name") if isinstance(player, dict) else None
+            ),
+            "team_id": row.get("team_id"),
+            "team_name": team_names.get(int(row["team_id"])) if row.get("team_id") is not None else None,
+            "participation_type_id": row.get("type_id"),
+            "participation_type": (
+                "starter" if row.get("type_id") == 11 else
+                "substitute" if row.get("type_id") == 12 else "other"
+            ),
+            "position_id": row.get("position_id"),
+            "detailed_position_id": row.get("detailed_position_id"),
+            "formation_field": row.get("formation_field"),
+            "formation_position": row.get("formation_position"),
+            "jersey_number": row.get("jersey_number"),
+        })
+
+    sidelined_rows = []
+    for row in fixture.get("sidelined") or []:
+        if not isinstance(row, dict):
+            continue
+        player = row.get("player") or {}
+        sideline_type = row.get("type") or {}
+        sidelined_rows.append({
+            "player_id": row.get("player_id"),
+            "player_name": (
+                player.get("name") if isinstance(player, dict) else None
+            ),
+            "team_id": row.get("participant_id"),
+            "sideline_id": row.get("sideline_id"),
+            "status_type_id": row.get("type_id"),
+            "status_type": (
+                sideline_type.get("name") if isinstance(sideline_type, dict) else None
+            ),
+        })
+
+    league = fixture.get("league") or {}
+    season = fixture.get("season") or {}
+    return {
+        "provider": "sportmonks",
+        "observed_at": observed_at,
+        "fixture_id": fixture.get("id"),
+        "starting_at": fixture.get("starting_at"),
+        "state_id": fixture.get("state_id"),
+        "league_id": fixture.get("league_id"),
+        "league_name": league.get("name") if isinstance(league, dict) else None,
+        "season_id": fixture.get("season_id"),
+        "season_name": season.get("name") if isinstance(season, dict) else None,
+        "teams": teams,
+        "lineups": lineup_rows,
+        "sidelined": sidelined_rows,
+        "lineup_confirmation": "unknown",
+    }
+
+
 def summarize_fixtures(fixtures: list[dict[str, Any]]) -> dict[str, Any]:
     """Resume disponibilidad sin guardar ni imprimir datos personales del token."""
     by_league: dict[str, int] = {}
