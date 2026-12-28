@@ -16,7 +16,9 @@ from sportmonks_client import (
     SportmonksAPIError,
     get_api_token,
     get_fixtures_by_date,
+    get_my_leagues,
     summarize_fixtures,
+    summarize_leagues,
 )
 
 
@@ -31,8 +33,10 @@ def main() -> int:
 
     try:
         token = get_api_token()
+        leagues = get_my_leagues(token=token)
         fixtures = get_fixtures_by_date(args.date, token=token)
         summary = summarize_fixtures(fixtures)
+        league_inventory = summarize_leagues(leagues)
     except (SportmonksAPIError, ValueError) as exc:
         print(json.dumps({"ok": False, "date": args.date, "error": str(exc)},
                          ensure_ascii=False))
@@ -42,6 +46,7 @@ def main() -> int:
         "ok": True,
         "provider": "Sportmonks Football API v3",
         "date": args.date,
+        "subscription_coverage": league_inventory,
         "summary": summary,
         "note": (
             "Auditoría de cobertura únicamente. No se guardan datos, "
