@@ -1,0 +1,79 @@
+import unittest
+from unittest.mock import Mock
+
+from sportmonks_client import (
+    SportmonksAPIError,
+    get_api_token,
+    get_fixtures_by_date,
+    summarize_fixtures,
+)
+
+
+class SportmonksClientTests(unittest.TestCase):
+    def test_token_is_required_without_revealing_it(self):
+        with self.assertRaisesRegex(SportmonksAPIError, "SPORTMONKS_API_TOKEN"):
+            get_api_token({})
+        self.assertEqual(get_api_token({"SPORTMONKS_API_TOKEN": " secret "}), "secret")
+
+    def test_date_format_is_validated_before_request(self):
+        with self.assertRaises(ValueError):
+            get_fixtures_by_date("27-12-2026", token="test")
+
+    def test_fixture_request_uses_authorization_header_and_includes(self):
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = {"data": [{"id": 123, "lineups": []}]}
+        session = Mock()
+        session.get.return_value = response
+
+        fixtures = get_fixtures_by_date("2026-12-27", token="test-token", session=session)
+
+        self.assertEqual(len(fixtures), 1)
+        args, kwargs = session.get.call_args
+        self.assertTrue(args[0].endswith("/fixtures/date/2026-12-27"))
+        self.assertEqual(kwargs["headers"]["Authorization"], "test-token")
+        self.assertIn("lineups.player", kwargs["params"]["include"])
+        self.assertIn("sidelined.player", kwargs["params"]["include"])
+        self.assertNotIn("test-token", str(kwargs["params"]))
+
+    def test_pagination_is_followed(self):
+        first = Mock(status_code=200)
+        first.json.return_value = {
+            "data": [{"id": 1}],
+            "pagination": {"has_more": True},
+        }
+        second = Mock(status_code=200)
+        second.json.return_value = {"data": [{"id": 2}], "pagination": {"has_more": False}}
+        session = Mock()
+        session.get.side_effect = [first, second]
+
+        result = get_fixtures_by_date("2026-12-27", token="test", session=session)
+        self.assertEqual([x["id"] for x in result], [1, 2])
+        self.assertEqual(session.get.call_count, 2)
+        self.assertEqual(session.get.call_args_list[1].kwargs["params"]["page"], 2)
+
+    def test_summary_counts_starters_substitutes_and_sidelined(self):
+        fixtures = [{
+            "league": {"name": "Scottish Premiership"},
+            "lineups": [
+                {"type_id": 11}, {"type_id": 11}, {"type_id": 12}
+            ],
+            "sidelined": [{"player_id": 7}],
+        }]
+        summary = summarize_fixtures(fixtures)
+        self.assertEqual(summary["fixtures"], 1)
+        self.assertEqual(summary["fixtures_with_lineups"], 1)
+        self.assertEqual(summary["starting_players"], 2)
+        self.assertEqual(summary["substitutes"], 1)
+        self.assertEqual(summary["sidelined_records"], 1)
+
+    def test_authentication_error_is_clear(self):
+        response = Mock(status_code=401)
+        session = Mock()
+        session.get.return_value = response
+        with self.assertRaisesRegex(SportmonksAPIError, "autenticación"):
+            get_fixtures_by_date("2026-12-27", token="bad", session=session)
+
+
+if __name__ == "__main__":
+    unittest.main()
