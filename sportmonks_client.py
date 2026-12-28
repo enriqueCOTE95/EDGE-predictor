@@ -102,6 +102,7 @@ def summarize_leagues(leagues: list[dict[str, Any]]) -> dict[str, Any]:
             "id": league.get("id"),
             "name": league.get("name"),
             "country": country.get("name") if isinstance(country, dict) else None,
+            "country_id": league.get("country_id"),
             "active": league.get("active"),
             "type": league.get("type"),
             "sub_type": league.get("sub_type"),
