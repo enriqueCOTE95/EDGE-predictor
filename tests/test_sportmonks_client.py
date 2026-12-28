@@ -5,7 +5,9 @@ from sportmonks_client import (
     SportmonksAPIError,
     get_api_token,
     get_my_leagues,
+    get_all_seasons,
     summarize_leagues,
+    summarize_seasons,
     get_fixtures_by_date,
     summarize_fixtures,
 )
@@ -97,6 +99,46 @@ class SportmonksClientTests(unittest.TestCase):
         self.assertEqual(summary["total_leagues"], 3)
         self.assertEqual(summary["active_leagues"], 2)
         self.assertEqual(summary["leagues"][0]["id"], 501)
+
+
+    def test_all_seasons_paginates_and_includes_league(self):
+        first = Mock(status_code=200)
+        first.json.return_value = {
+            "data": [{"id": 1, "name": "2024/2025", "league_id": 8,
+                      "league": {"id": 8, "name": "Premier League"}}],
+            "pagination": {"has_more": True},
+        }
+        second = Mock(status_code=200)
+        second.json.return_value = {
+            "data": [{"id": 2, "name": "2025/2026", "league_id": 8,
+                      "league": {"id": 8, "name": "Premier League"}, "is_current": True}],
+            "pagination": {"has_more": False},
+        }
+        session = Mock()
+        session.get.side_effect = [first, second]
+
+        seasons = get_all_seasons(token="test-token", session=session)
+
+        self.assertEqual(len(seasons), 2)
+        self.assertEqual(session.get.call_count, 2)
+        self.assertEqual(session.get.call_args_list[0].kwargs["params"]["include"], "league")
+        self.assertEqual(session.get.call_args_list[1].kwargs["params"]["page"], 2)
+
+    def test_season_summary_groups_by_league(self):
+        summary = summarize_seasons([
+            {"id": 1, "name": "2024/2025", "league_id": 8,
+             "league": {"id": 8, "name": "Premier League"}, "finished": True},
+            {"id": 2, "name": "2025/2026", "league_id": 8,
+             "league": {"id": 8, "name": "Premier League"}, "is_current": True},
+            {"id": 3, "name": "2025", "league_id": 501,
+             "league": {"id": 501, "name": "Premiership"}},
+        ])
+        self.assertEqual(summary["total_seasons"], 3)
+        self.assertEqual(summary["leagues_with_seasons"], 2)
+        premier = next(x for x in summary["by_league"] if x["league_id"] == 8)
+        self.assertEqual(premier["seasons"], 2)
+        self.assertEqual(premier["finished_seasons"], 1)
+        self.assertEqual(premier["current_seasons"], 1)
 
     def test_authentication_error_is_clear(self):
         response = Mock(status_code=401)
