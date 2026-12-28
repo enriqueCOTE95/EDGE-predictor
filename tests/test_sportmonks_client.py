@@ -6,6 +6,7 @@ from sportmonks_client import (
     get_api_token,
     get_my_leagues,
     get_all_seasons,
+    normalize_fixture_snapshot,
     summarize_leagues,
     summarize_seasons,
     get_fixtures_by_date,
@@ -139,6 +140,44 @@ class SportmonksClientTests(unittest.TestCase):
         self.assertEqual(premier["seasons"], 2)
         self.assertEqual(premier["finished_seasons"], 1)
         self.assertEqual(premier["current_seasons"], 1)
+
+
+    def test_fixture_snapshot_normalizes_roles_without_persisting(self):
+        fixture = {
+            "id": 123,
+            "starting_at": "2026-12-27 15:00:00",
+            "state_id": 1,
+            "league_id": 8,
+            "league": {"name": "Premier League"},
+            "season_id": 2026,
+            "season": {"name": "2026/2027"},
+            "participants": [
+                {"id": 10, "name": "Home FC", "meta": {"location": "home"}},
+                {"id": 20, "name": "Away FC", "meta": {"location": "away"}},
+            ],
+            "lineups": [
+                {"player_id": 1, "player_name": "Player A", "team_id": 10, "type_id": 11},
+                {"player_id": 2, "player_name": "Player B", "team_id": 20, "type_id": 12},
+            ],
+            "sidelined": [
+                {"player_id": 3, "participant_id": 10, "sideline_id": 4,
+                 "type_id": 5, "player": {"name": "Player C"},
+                 "type": {"name": "Injured"}},
+            ],
+        }
+        snapshot = normalize_fixture_snapshot(fixture, "2026-12-27T12:00:00Z")
+        self.assertEqual(snapshot["fixture_id"], 123)
+        self.assertEqual(snapshot["teams"][0]["venue_role"], "home")
+        self.assertEqual(snapshot["lineups"][0]["participation_type"], "starter")
+        self.assertEqual(snapshot["lineups"][0]["team_name"], "Home FC")
+        self.assertEqual(snapshot["lineups"][1]["participation_type"], "substitute")
+        self.assertEqual(snapshot["sidelined"][0]["status_type"], "Injured")
+        self.assertEqual(snapshot["lineup_confirmation"], "unknown")
+        self.assertNotIn("raw_response", snapshot)
+
+    def test_fixture_snapshot_requires_observation_timestamp(self):
+        with self.assertRaises(ValueError):
+            normalize_fixture_snapshot({"id": 1}, "")
 
     def test_authentication_error_is_clear(self):
         response = Mock(status_code=401)
