@@ -4,6 +4,8 @@ from unittest.mock import Mock
 from sportmonks_client import (
     SportmonksAPIError,
     get_api_token,
+    get_my_leagues,
+    summarize_leagues,
     get_fixtures_by_date,
     summarize_fixtures,
 )
@@ -66,6 +68,35 @@ class SportmonksClientTests(unittest.TestCase):
         self.assertEqual(summary["starting_players"], 2)
         self.assertEqual(summary["substitutes"], 1)
         self.assertEqual(summary["sidelined_records"], 1)
+
+
+    def test_my_leagues_uses_subscription_endpoint(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "data": [
+                {"id": 501, "name": "Premiership", "active": True,
+                 "country_id": 1161, "type": "league", "sub_type": "domestic"}
+            ]
+        }
+        session = Mock()
+        session.get.return_value = response
+
+        leagues = get_my_leagues(token="test-token", session=session)
+
+        self.assertEqual(leagues[0]["id"], 501)
+        args, kwargs = session.get.call_args
+        self.assertEqual(args[0], "https://api.sportmonks.com/v3/my/leagues")
+        self.assertEqual(kwargs["headers"]["Authorization"], "test-token")
+
+    def test_league_summary_counts_active_and_preserves_ids(self):
+        summary = summarize_leagues([
+            {"id": 501, "name": "Premiership", "active": True, "country_id": 1161},
+            {"id": 8, "name": "Premier League", "active": True, "country_id": 462},
+            {"id": 99, "name": "Old league", "active": False},
+        ])
+        self.assertEqual(summary["total_leagues"], 3)
+        self.assertEqual(summary["active_leagues"], 2)
+        self.assertEqual(summary["leagues"][0]["id"], 501)
 
     def test_authentication_error_is_clear(self):
         response = Mock(status_code=401)
