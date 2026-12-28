@@ -250,9 +250,21 @@ def summarize_fixtures(fixtures: list[dict[str, Any]]) -> dict[str, Any]:
             fixtures_with_sidelined += 1
             sidelined_records += len(sidelined)
 
+    sample = fixtures[0] if fixtures else {}
+    participants = sample.get("participants") or []
+    lineups = sample.get("lineups") or []
+    sidelined = sample.get("sidelined") or []
+    sample_schema = {
+        "fixture_fields": sorted(sample.keys()),
+        "participant_fields": sorted(participants[0].keys()) if participants and isinstance(participants[0], dict) else [],
+        "lineup_fields": sorted(lineups[0].keys()) if lineups and isinstance(lineups[0], dict) else [],
+        "sidelined_fields": sorted(sidelined[0].keys()) if sidelined and isinstance(sidelined[0], dict) else [],
+    }
+
     return {
         "fixtures": len(fixtures),
         "competitions": by_league,
+        "sample_schema": sample_schema,
         "fixtures_with_lineups": fixtures_with_lineups,
         "starting_players": starters,
         "substitutes": substitutes,
