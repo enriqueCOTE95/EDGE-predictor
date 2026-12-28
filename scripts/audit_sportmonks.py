@@ -1,0 +1,49 @@
+"""Auditoría de solo lectura para validar Sportmonks y su cobertura gratuita."""
+from __future__ import annotations
+
+import argparse
+import json
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from sportmonks_client import (
+    SportmonksAPIError,
+    get_api_token,
+    get_fixtures_by_date,
+    summarize_fixtures,
+)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--date",
+        default=datetime.now(ZoneInfo("America/Mexico_City")).date().isoformat(),
+        help="Fecha de fixtures en formato YYYY-MM-DD (por defecto, hoy en México).",
+    )
+    args = parser.parse_args()
+
+    try:
+        token = get_api_token()
+        fixtures = get_fixtures_by_date(args.date, token=token)
+        summary = summarize_fixtures(fixtures)
+    except (SportmonksAPIError, ValueError) as exc:
+        print(json.dumps({"ok": False, "date": args.date, "error": str(exc)},
+                         ensure_ascii=False))
+        return 1
+
+    print(json.dumps({
+        "ok": True,
+        "provider": "Sportmonks Football API v3",
+        "date": args.date,
+        "summary": summary,
+        "note": (
+            "Auditoría de cobertura únicamente. No se guardan datos, "
+            "no se modifica el historial y no se generan pronósticos."
+        ),
+    }, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
