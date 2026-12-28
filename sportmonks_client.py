@@ -115,6 +115,74 @@ def summarize_leagues(leagues: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+
+def get_all_seasons(*, token: str | None = None, session=None) -> list[dict[str, Any]]:
+    """Devuelve temporadas históricas y actuales disponibles en la suscripción."""
+    page = 1
+    seasons: list[dict[str, Any]] = []
+    while True:
+        payload = _request(
+            "seasons",
+            {"include": "league", "per_page": 50, "page": page},
+            token=token,
+            session=session,
+        )
+        data = payload.get("data")
+        if not isinstance(data, list):
+            raise SportmonksAPIError(
+                "Sportmonks no devolvió una lista válida de temporadas."
+            )
+        if any(not isinstance(item, dict) for item in data):
+            raise SportmonksAPIError("Sportmonks devolvió una temporada con formato inválido.")
+        seasons.extend(data)
+        pagination = (payload.get("pagination") or
+                      (payload.get("meta") or {}).get("pagination") or {})
+        if not pagination.get("has_more"):
+            break
+        page += 1
+        if page > 100:
+            raise SportmonksAPIError("La paginación de temporadas excedió el límite de seguridad.")
+    return seasons
+
+
+def summarize_seasons(seasons: list[dict[str, Any]]) -> dict[str, Any]:
+    """Agrupa temporadas por liga para medir profundidad histórica disponible."""
+    by_league: dict[str, dict[str, Any]] = {}
+    for season in seasons:
+        league = season.get("league") or {}
+        league_id = season.get("league_id") or league.get("id")
+        league_name = league.get("name") or f"Liga {league_id or 'sin identificar'}"
+        key = str(league_id or league_name)
+        item = by_league.setdefault(key, {
+            "league_id": league_id,
+            "league": league_name,
+            "seasons": 0,
+            "current_seasons": 0,
+            "finished_seasons": 0,
+            "years": [],
+        })
+        item["seasons"] += 1
+        if season.get("is_current") is True:
+            item["current_seasons"] += 1
+        if season.get("finished") is True:
+            item["finished_seasons"] += 1
+        name = season.get("name")
+        if name:
+            item["years"].append(str(name))
+
+    rows = sorted(by_league.values(), key=lambda item: (item["league"].lower(), str(item["league_id"])))
+    for item in rows:
+        item["years"] = sorted(set(item["years"]))
+        item["oldest_season"] = item["years"][0] if item["years"] else None
+        item["newest_season"] = item["years"][-1] if item["years"] else None
+        del item["years"]
+    return {
+        "total_seasons": len(seasons),
+        "leagues_with_seasons": len(rows),
+        "by_league": rows,
+    }
+
+
 def get_fixtures_by_date(match_date: str, *, token: str | None = None,
                          include: str = DEFAULT_INCLUDES,
                          session=None) -> list[dict[str, Any]]:
